@@ -1,3 +1,4 @@
+import { validateStageLotteryEntries } from '../utils/stageLottery';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { canSuperviseTenant, resolveSuperadminTargetTenant } from '../utils/superadminGuard';
 import {
@@ -350,6 +351,11 @@ interface MtqContextType {
     }[];
     drawLog?: LotteryDrawLogItem;
   };
+  /** Atur nomor undian babak secara manual (Bank Soal & Maqra → Nomor Undian). */
+  setStageLotteryNumbers: (
+    stageId: string,
+    entries: Array<{ stageParticipationId: string; lotteryNumber: string }>
+  ) => Promise<{ success: boolean; message: string; changed: number }>;
   drawLotteryServer: (options: {
     stageName: string;
     branchName?: string;
@@ -2144,6 +2150,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     let unsubscribeSupabase = () => {};
     if (realtimeActive) {
+      // Hakim hanya menerima lembar nilainya sendiri (lembar hakim lain hanya untuk Monitoring/Rekap admin)
+      const judgeProfileId = currentUser.role === 'judge' && isValidUuid(currentUser.id) ? currentUser.id : undefined;
       unsubscribeSupabase = supabaseDataService.subscribeToTenantRealtime(currentTenantId, (event) => {
         if (event.table === 'judge_assessments') {
           const applied = applyRealtimeAssessmentRowRef.current(event);
@@ -2165,7 +2173,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
         scheduleFullRefresh(`Sinkronisasi Realtime (${event.table})...`);
-      });
+      }, { judgeProfileId });
     }
 
     // Pengaman: muat ulang data sesekali (tiap 30 menit, hanya saat tab terlihat) bila ada event yang terlewat.
@@ -2186,7 +2194,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (bc) bc.close();
       } catch {}
     };
-  }, [isLiveDbActive, isLiveAccessAuthorized, currentTenantId]);
+  }, [isLiveDbActive, isLiveAccessAuthorized, currentTenantId, currentUser.role, currentUser.id]);
 
   /**
    * Helper to retrieve all questions assigned to a participant on a specific stage.
@@ -6252,6 +6260,58 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
+  const setStageLotteryNumbers = async (
+    stageId: string,
+    entries: Array<{ stageParticipationId: string; lotteryNumber: string }>
+  ): Promise<{ success: boolean; message: string; changed: number }> => {
+    const stage = stages.find((st) => st.id === stageId && st.tenantId === currentTenantId);
+    if (!stage) return { success: false, message: 'Babak tidak ditemukan.', changed: 0 };
+    if (stage.isFinalized) {
+      return { success: false, message: `Babak "${stage.name}" sudah disahkan; nomor undian tidak dapat diubah.`, changed: 0 };
+    }
+    const check = validateStageLotteryEntries(
+      stageParticipations.filter((sp) => sp.tenantId === currentTenantId && sp.stageId === stageId),
+      entries
+    );
+    if (!check.valid) return { success: false, message: check.message, changed: 0 };
+
+    const nextById = new Map(entries.map((e) => [e.stageParticipationId, e.lotteryNumber.trim()]));
+    const changedRows = stageParticipations.filter(
+      (sp) => nextById.has(sp.id) && (sp.lotteryNumber || '').trim() !== nextById.get(sp.id)
+    );
+    if (changedRows.length === 0) return { success: true, message: 'Tidak ada nomor undian yang berubah.', changed: 0 };
+
+    if (isLiveDbActive) {
+      const res = await supabaseDataService.setStageLotteryNumbersRpc({
+        stageId: toDeterministicUuid(stageId),
+        entries: changedRows.map((sp) => ({
+          stageParticipationId: toDeterministicUuid(sp.id),
+          lotteryNumber: nextById.get(sp.id) || ''
+        }))
+      });
+      if (!res.success) return { success: false, message: res.message, changed: 0 };
+    }
+
+    setStageParticipations((prev) =>
+      prev.map((sp) => (nextById.has(sp.id) && sp.tenantId === currentTenantId ? { ...sp, lotteryNumber: nextById.get(sp.id) || '' } : sp))
+    );
+    const newLog: ActivityLogItem = {
+      id: generateUniqueLogId('act'),
+      tenantId: currentTenantId,
+      type: 'config',
+      title: 'Nomor Undian Diatur Manual',
+      description: `${changedRows.length} nomor undian diubah pada babak ${stage.name} (${stage.branchName || 'Semua Cabang'}).`,
+      timestamp: getWibTime(),
+      actorName: currentUser.name
+    };
+    setActivityLogs((prev) => [newLog, ...prev.filter((l) => l.id !== newLog.id).slice(0, 20)]);
+    return {
+      success: true,
+      message: `${changedRows.length} nomor undian babak ${stage.name} tersimpan.`,
+      changed: changedRows.length
+    };
+  };
+
   const drawLotteryServer = async (options: {
     stageName: string;
     branchName?: string;
@@ -8729,6 +8789,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         removeQuestionFromParticipant,
         conductLotteryDraw,
         drawLotteryServer,
+        setStageLotteryNumbers,
         commitLotteryDrawResults,
         updateCategoryDeduction,
         addErrorCategory,

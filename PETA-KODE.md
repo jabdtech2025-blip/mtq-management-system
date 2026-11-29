@@ -323,3 +323,19 @@ Baca PETA-KODE.md sebelum mengubah kode.
 - Tanggal lahir: `participants.birth_date` (YYYY-MM-DD), util `src/utils/birthDate.ts`. Layar Live hanya menerima `age` (dihitung server di `live_session_build_display`), tanggal lahir tidak dikirim ke publik.
 - Ekspor Excel peserta: `exportParticipantsExcel` (excelHelper). Judul kolom sama dengan template impor sehingga bisa diimpor kembali; `Nomor_Undian_Babak`, `Usia`, `Verifikasi` diabaikan saat impor.
 - Impor peserta memperbarui peserta lama: cocok lewat Kode Peserta, atau Nama + Grup + Cabang (harus tepat satu). Sel kosong tidak menghapus data; pratinjau menandai Baru / Diperbarui (kolom) / Tanpa perubahan.
+
+## Paket A (20261201): nomor undian per babak, penilaian, data
+- Nomor undian melekat pada BABAK (`stage_participations.lottery_number`). `applyStageLotteryNumbers` tidak lagi memakai nomor pendaftaran sebagai cadangan; babak belum diundi = kosong ("Belum diundi"). Form/impor/template peserta tidak lagi punya kolom nomor undian.
+- `advance_stage_qualifiers`: peserta lolos masuk babak berikutnya tanpa nomor undian (diundi / diatur manual).
+- Atur manual: Bank Soal & Maqra → tab Nomor Undian (`StageLotteryManualPanel.tsx`) → `setStageLotteryNumbers` (MtqContext) → RPC `set_stage_lottery_numbers` (unik per babak, terkunci setelah disahkan, audit LOTTERY_MANUAL_SET). Validasi klien: `src/utils/stageLottery.ts`.
+- Realtime: perangkat hakim berlangganan `judge_assessments` dengan filter `judge_profile_id` (lihat `subscribeToTenantRealtime`).
+- Monitoring: pilihan hakim = `selectAssignedJudges` (judgeAssignmentLabels.ts), hanya hakim dengan penugasan aktif sesuai filter cabang/babak.
+- Penilaian Mushaf: pembatas panel `useResizablePanel` (src/hooks), lebar disimpan di localStorage `mtq_scoring_panel_width`; kartu peserta menampilkan nama ayah, usia, dan paket maqra lengkap.
+- Dasbor: kartu Sesi Penilaian Aktif memakai `filterParticipantsInActiveStages`.
+- Master Data: Salin kategori dari rubrik lain (`CopyErrorCategoriesModal.tsx`, `src/utils/errorCategoryCopy.ts`); kode salinan = KODE-AKHIRAN karena kode kategori unik per penyelenggara.
+
+## Paket B (20261202): layar Live
+- Pengaturan layar Live: Superadmin → Konten Situs → Halaman Live (`LiveSettingsEditor.tsx`), disimpan di `site_content` key `live`; bentuk & bawaan di `src/live/liveSettings.ts` (`normalizeLiveSettings`). Halaman /live membaca lewat `fetchLiveSettings` (REST anon, disimpan juga di localStorage).
+- Logo pendukung: kolom `tenants.live_sponsor_logos` (maks. 6, divalidasi `valid_live_sponsor_logos`), diisi di Manajemen Penyelenggara → Edit (`TenantSponsorLogosField.tsx`).
+- Logo penyelenggara + pendukung disalin trigger ke `tenant_live_branding` (boleh dibaca anon) dan dibaca SEKALI lewat RPC `get_live_branding(kode)` (`fetchLiveBranding`). Logo tidak lagi ada di `live_sessions` / realtime / `get_live_sessions`.
+- `LiveFrame` menerima `sponsorLogos`, `sponsorAlign` ('info' saat maqra tampil, 'center' saat tersembunyi), dan `settings` (atribusi, ukuran via CSS var `--live-scale`).

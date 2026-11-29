@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { detectLocalMushaf, getKnownLocalMushafAvailability, getMushafPageSources } from '../services/mushafSource';
 import { LiveDisplay, formatLiveMaqra, liveMushafPages } from '../services/liveScoring';
+import { DEFAULT_LIVE_SETTINGS, LiveSettings } from './liveSettings';
 
 /** Satu halaman mushaf dengan sumber cadangan (lokal → pihak ketiga). */
 const MushafPageImage: React.FC<{ page: number; hasLocal: boolean }> = ({ page, hasLocal }) => {
@@ -122,14 +123,14 @@ const sizes = (compact: boolean) =>
         gap: 'gap-3'
       }
     : {
-        sub: 'text-base sm:text-xl lg:text-[clamp(16px,min(2.4vh,1.35vw),36px)]',
-        label: 'text-[11px] sm:text-xs lg:text-[clamp(11px,min(1.4vh,0.79vw),20px)] tracking-[3px]',
-        lot: 'text-4xl lg:text-[clamp(36px,min(5.6vh,3.15vw),84px)]',
-        name: 'text-2xl sm:text-3xl lg:text-[clamp(28px,min(4.6vh,2.59vw),72px)]',
-        father: 'text-base sm:text-lg lg:text-[clamp(15px,min(2.1vh,1.18vw),32px)]',
-        origin: 'text-base sm:text-lg lg:text-[clamp(16px,min(2.3vh,1.29vw),34px)]',
-        maqra: 'text-lg sm:text-xl lg:text-[clamp(18px,min(2.5vh,1.41vw),38px)]',
-        pages: 'text-sm sm:text-base lg:text-[clamp(14px,min(1.8vh,1.01vw),26px)]',
+        sub: 'text-base sm:text-xl lg:text-[calc(var(--live-scale,1)*clamp(16px,min(2.4vh,1.35vw),36px))]',
+        label: 'text-[11px] sm:text-xs lg:text-[calc(var(--live-scale,1)*clamp(11px,min(1.4vh,0.79vw),20px))] tracking-[3px]',
+        lot: 'text-4xl lg:text-[calc(var(--live-scale,1)*clamp(36px,min(5.6vh,3.15vw),84px))]',
+        name: 'text-2xl sm:text-3xl lg:text-[calc(var(--live-scale,1)*clamp(28px,min(4.6vh,2.59vw),72px))]',
+        father: 'text-base sm:text-lg lg:text-[calc(var(--live-scale,1)*clamp(15px,min(2.1vh,1.18vw),32px))]',
+        origin: 'text-base sm:text-lg lg:text-[calc(var(--live-scale,1)*clamp(16px,min(2.3vh,1.29vw),34px))]',
+        maqra: 'text-lg sm:text-xl lg:text-[calc(var(--live-scale,1)*clamp(18px,min(2.5vh,1.41vw),38px))]',
+        pages: 'text-sm sm:text-base lg:text-[calc(var(--live-scale,1)*clamp(14px,min(1.8vh,1.01vw),26px))]',
         gap: 'gap-3.5 lg:gap-[2vh]'
       };
 
@@ -143,8 +144,13 @@ export const LiveDisplayCard: React.FC<{
   display: LiveDisplay;
   compact?: boolean;
   showMushaf?: boolean;
-}> = ({ display, compact = false, showMushaf = true }) => {
+  settings?: LiveSettings;
+  /** Sisakan ruang di bawah untuk deretan logo pendukung (layar lebar) */
+  reserveFooter?: boolean;
+}> = ({ display, compact = false, showMushaf = true, settings = DEFAULT_LIVE_SETTINGS, reserveFooter = false }) => {
   const p = display.participant;
+  const L = settings.labels;
+  const show = settings.show;
   const pages = p?.maqra ? liveMushafPages([p.maqra], 4) : [];
   const withMushaf = showMushaf && pages.length > 0;
   const centered = !withMushaf;
@@ -166,20 +172,22 @@ export const LiveDisplayCard: React.FC<{
       </div>
       {hr}
       {!p ? (
-        <div className={`text-emerald-100 ${compact ? 'py-3 text-sm' : 'py-8 text-lg lg:text-[clamp(16px,min(2.4vh,1.35vw),36px)]'}`}>
+        <div className={`text-emerald-100 ${compact ? 'py-3 text-sm' : 'py-8 text-lg lg:text-[calc(var(--live-scale,1)*clamp(16px,min(2.4vh,1.35vw),36px))]'}`}>
           Menunggu peserta berikutnya…
         </div>
       ) : (
         <>
-          <div>
-            <div className={label}>Nomor Undian</div>
-            <div
-              className={`mt-1 font-extrabold tabular-nums leading-none text-emerald-300 ${s.lot}`}
-              data-testid="live-lottery"
-            >
-              {p.lotteryNumber}
+          {show.lottery && (
+            <div>
+              <div className={label}>{L.lottery}</div>
+              <div
+                className={`mt-1 font-extrabold tabular-nums leading-none text-emerald-300 ${s.lot}`}
+                data-testid="live-lottery"
+              >
+                {p.lotteryNumber}
+              </div>
             </div>
-          </div>
+          )}
           <div>
             <div
               className={`font-extrabold tracking-tight leading-[1.06] break-words [text-wrap:balance] ${s.name}`}
@@ -187,26 +195,28 @@ export const LiveDisplayCard: React.FC<{
             >
               {p.name ?? <span className="italic text-emerald-200/80">Nama disembunyikan</span>}
             </div>
-            {p.fatherName && (
+            {show.father && p.fatherName && (
               <div className={`mt-2 font-semibold text-emerald-200 ${s.father}`} data-testid="live-father">
-                Nama Ayah: <b className="font-bold text-white">{p.fatherName}</b>
+                {L.father}: <b className="font-bold text-white">{p.fatherName}</b>
               </div>
             )}
-            {p.age !== null && p.age !== undefined && (
+            {show.age && p.age !== null && p.age !== undefined && (
               <div className={`mt-1 font-semibold text-emerald-200 ${s.father}`} data-testid="live-age">
-                Usia: <b className="font-bold text-white">{p.age} tahun</b>
+                {L.age}: <b className="font-bold text-white">{p.age} tahun</b>
               </div>
             )}
           </div>
-          <div className={`font-bold ${s.origin}`} data-testid="live-origin">
-            {p.origin}
-          </div>
+          {show.origin && (
+            <div className={`font-bold ${s.origin}`} data-testid="live-origin">
+              {p.origin}
+            </div>
+          )}
           {p.maqra && (
             <>
               {hr}
               <div data-testid="live-maqra">
                 <div className={`${label} mb-1.5`}>
-                  Maqra{p.maqraCount > 1 ? ` ${p.maqra.index} dari ${p.maqraCount}` : ''}
+                  {L.maqra}{p.maqraCount > 1 ? ` ${p.maqra.index} dari ${p.maqraCount}` : ''}
                 </div>
                 <div className={`font-extrabold ${s.maqra}`}>{maqraSurah}</div>
                 {maqraPages && <div className={`mt-1 font-semibold text-emerald-200 ${s.pages}`}>{maqraPages}</div>}
@@ -222,7 +232,9 @@ export const LiveDisplayCard: React.FC<{
     <main
       className={`flex-1 min-h-0 ${
         compact ? 'p-4' : 'px-4 py-5 sm:px-6 lg:px-[2.5vw] lg:pt-[2.8vh] lg:pb-[2.4vh]'
-      } ${withMushaf ? '' : 'flex items-center justify-center'}`}
+      } ${withMushaf ? '' : 'flex items-center justify-center'} ${
+        reserveFooter && !compact && !withMushaf ? 'lg:pb-[calc(var(--live-scale,1)*12vh)]' : ''
+      }`}
       data-testid="live-display-card"
     >
       {withMushaf ? (
@@ -235,7 +247,15 @@ export const LiveDisplayCard: React.FC<{
           <div className={compact ? 'order-2' : 'order-2 lg:order-1 lg:min-h-0'}>
             <MushafPanel pages={pages} compact={compact} />
           </div>
-          <div className={compact ? 'order-1' : 'order-1 lg:order-2 flex lg:pb-[3.5vh]'}>{info}</div>
+          <div
+            className={
+              compact
+                ? 'order-1'
+                : `order-1 lg:order-2 flex ${reserveFooter ? 'lg:pb-[calc(var(--live-scale,1)*13vh)]' : 'lg:pb-[3.5vh]'}`
+            }
+          >
+            {info}
+          </div>
         </div>
       ) : (
         <div className="w-full max-w-5xl">{info}</div>

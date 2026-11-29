@@ -99,11 +99,11 @@ export function resolveDrawnLotteryNumbers(
 }
 
 /**
- * Salinan peserta untuk tampilan dengan `lotteryNumber` = nomor hasil undian babak peserta saat ini
- * (stage_participations), atau nomor pendaftaran bila babaknya belum diundi.
+ * Salinan peserta untuk tampilan dengan `lotteryNumber` = nomor undian BABAK peserta saat ini
+ * (stage_participations). Nomor undian melekat pada babak, bukan pada peserta: babak yang belum
+ * diundi tampil kosong ("Belum diundi"), tidak memakai nomor pendaftaran lama.
  *
- * Hanya untuk tampilan baca (Rekap, Monitoring, Penilaian). Jangan dipakai untuk menyimpan peserta:
- * nomor pendaftaran dan nomor hasil undian disimpan di tempat berbeda.
+ * Hanya untuk tampilan baca (Rekap, Monitoring, Penilaian, Dasbor). Jangan dipakai untuk menyimpan peserta.
  */
 export function applyStageLotteryNumbers<
   P extends { id: string; tenantId: string; lotteryNumber: string; stageId?: string; stageName: string }
@@ -114,15 +114,61 @@ export function applyStageLotteryNumbers<
   const byKey = new Map<string, string>();
   stageParticipations.forEach((sp) => {
     const num = (sp.lotteryNumber || '').trim();
-    if (!num) return;
     if (sp.stageId) byKey.set(`${sp.tenantId}::${sp.participantId}::id::${sp.stageId}`, num);
-    byKey.set(`${sp.tenantId}::${sp.participantId}::name::${sp.stageName}`, num);
+    const nameKey = `${sp.tenantId}::${sp.participantId}::name::${sp.stageName}`;
+    if (num || !byKey.has(nameKey)) byKey.set(nameKey, num);
   });
-  if (byKey.size === 0) return participants as P[];
   return participants.map((p) => {
-    const drawn =
-      (p.stageId && byKey.get(`${p.tenantId}::${p.id}::id::${p.stageId}`)) ||
-      byKey.get(`${p.tenantId}::${p.id}::name::${p.stageName}`);
-    return drawn && drawn !== p.lotteryNumber ? { ...p, lotteryNumber: drawn } : p;
+    const idKey = p.stageId ? `${p.tenantId}::${p.id}::id::${p.stageId}` : '';
+    const nameKey = `${p.tenantId}::${p.id}::name::${p.stageName}`;
+    const drawn = idKey && byKey.has(idKey) ? byKey.get(idKey)! : byKey.has(nameKey) ? byKey.get(nameKey)! : '';
+    return drawn === p.lotteryNumber ? p : { ...p, lotteryNumber: drawn };
+  });
+}
+
+/**
+ * Riwayat nomor undian peserta per babak (urut sesuai urutan babak), mis.
+ * [{stageName:'Penyisihan', number:'18'}, {stageName:'Final', number:'03'}]. Babak yang belum diundi: number ''.
+ */
+export function stageLotteryHistory(
+  participantId: string,
+  stageParticipations: ReadonlyArray<{ participantId: string; stageId?: string; stageName: string; lotteryNumber?: string }>,
+  stages: ReadonlyArray<{ id: string; name: string; order?: number }>
+): Array<{ stageName: string; number: string; order: number }> {
+  return stageParticipations
+    .filter((sp) => sp.participantId === participantId)
+    .map((sp) => ({
+      stageName: sp.stageName,
+      number: (sp.lotteryNumber || '').trim(),
+      order: stages.find((st) => (sp.stageId && st.id === sp.stageId) || (!sp.stageId && st.name === sp.stageName))?.order ?? 0
+    }))
+    .sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Peserta yang babaknya masih berjalan: babak saat ini belum disahkan dan tidak berstatus Selesai.
+ * Dipakai kartu "Sesi Penilaian Aktif" di Dasbor.
+ */
+export function filterParticipantsInActiveStages<
+  P extends { id: string; stageId?: string; stageName: string; branchId?: string; branchName: string }
+>(
+  participants: readonly P[],
+  stages: ReadonlyArray<{ id: string; name: string; branchId?: string; branchName?: string; status?: string; isFinalized?: boolean }>,
+  stageParticipations: ReadonlyArray<{ participantId: string; stageId?: string; stageName: string; finalizedAt?: string }> = []
+): P[] {
+  return participants.filter((p) => {
+    const stage =
+      (p.stageId && stages.find((st) => st.id === p.stageId)) ||
+      stages.find(
+        (st) =>
+          st.name === p.stageName &&
+          ((p.branchId && st.branchId === p.branchId) || (st.branchName || '') === p.branchName)
+      );
+    if (stage && (stage.isFinalized || stage.status === 'Selesai')) return false;
+    const sp = stageParticipations.find(
+      (item) => item.participantId === p.id && ((p.stageId && item.stageId === p.stageId) || item.stageName === p.stageName)
+    );
+    if (sp?.finalizedAt) return false;
+    return true;
   });
 }

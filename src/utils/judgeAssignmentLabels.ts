@@ -179,3 +179,45 @@ export function resolveRekapJudgeColumns(params: {
 
   return columns;
 }
+
+/**
+ * Hakim untuk pilihan "Dewan Hakim" di Monitoring: hanya hakim yang punya penugasan AKTIF
+ * (judge_assignments) pada penyelenggara ini, sesuai filter cabang dan babak.
+ * Penugasan tanpa cabang/babak (atau "Semua Cabang") berlaku untuk semua.
+ * Bila penyelenggara belum punya penugasan sama sekali, semua akun hakim ditampilkan (data lama).
+ */
+export function selectAssignedJudges<U extends { id: string; name: string }>(params: {
+  judges: U[];
+  assignments: JudgeAssignment[];
+  tenantId: string;
+  branchName?: string;
+  stageName?: string;
+}): Array<U | { id: string; name: string }> {
+  const active = params.assignments.filter(
+    (a) => a.tenantId === params.tenantId && a.status !== 'Nonaktif' && a.judgeId
+  );
+  if (active.length === 0) return params.judges;
+  const allBranch = !params.branchName || params.branchName === 'Semua Cabang';
+  const allStage = !params.stageName || params.stageName === 'Semua Babak';
+  const matching = active.filter(
+    (a) =>
+      (allBranch || !a.branchName || a.branchName === 'Semua Cabang' || a.branchName === params.branchName) &&
+      (allStage || !a.stageName || a.stageName === params.stageName)
+  );
+  const out: Array<U | { id: string; name: string }> = [];
+  const seen = new Set<string>();
+  params.judges.forEach((u) => {
+    if (matching.some((a) => a.judgeId === u.id) && !seen.has(u.id)) {
+      seen.add(u.id);
+      out.push(u);
+    }
+  });
+  // Penugasan yang akunnya belum termuat di daftar pengguna tetap ditampilkan dengan nama dari penugasan
+  matching.forEach((a) => {
+    if (!seen.has(a.judgeId)) {
+      seen.add(a.judgeId);
+      out.push({ id: a.judgeId, name: a.judgeName || 'Dewan Hakim' });
+    }
+  });
+  return out;
+}

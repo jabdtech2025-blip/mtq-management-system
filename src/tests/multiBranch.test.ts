@@ -20,8 +20,12 @@ import {
   sortParticipantsForDisplay
 } from '../utils/participantSort';
 import { shouldShowSessionRestore } from '../lib/supabaseClient';
-import { safeTenantLogoUrl, validateTenantLogoLink } from '../utils/tenantLogo';
-import { applyStageLotteryNumbers } from '../utils/participantSort';
+import { normalizeSponsorLogos, safeTenantLogoUrl, validateTenantLogoLink } from '../utils/tenantLogo';
+import { DEFAULT_LIVE_SETTINGS, normalizeLiveSettings } from '../live/liveSettings';
+import { applyStageLotteryNumbers, filterParticipantsInActiveStages, stageLotteryHistory } from '../utils/participantSort';
+import { findDuplicateLotteryNumbers, lotteryNumberError, sequentialLotteryNumbers, validateStageLotteryEntries } from '../utils/stageLottery';
+import { planErrorCategoryCopy } from '../utils/errorCategoryCopy';
+import { selectAssignedJudges } from '../utils/judgeAssignmentLabels';
 import {
   buildViewFilterKey,
   readViewFilters,
@@ -898,7 +902,7 @@ export function runMultiBranchTests(): { passed: number; failed: number; results
     expect(withLogo.tenantLogoUrl === 'https://a.id/l.png' && badLogo.tenantLogoUrl === '', 'logo di state publik disaring');
   });
 
-  check('LT-01. Nomor undian di Rekap/Monitoring = hasil undian babak peserta saat ini; belum diundi memakai nomor pendaftaran', () => {
+  check('LT-01. Nomor undian melekat pada babak: tampilan memakai nomor babak peserta saat ini; babak belum diundi tampil kosong (bukan nomor pendaftaran)', () => {
     const base = { tenantId: 't', questionId: '', assignedMaqra: '', pageNumber: 1 };
     const ps = [
       { ...base, id: 'a', lotteryNumber: '', stageId: 's2', stageName: 'Final' },
@@ -914,9 +918,126 @@ export function runMultiBranchTests(): { passed: number; failed: number; results
     ];
     const out = applyStageLotteryNumbers(ps, sps);
     expect(out[0].lotteryNumber === '01', `babak saat ini (Final): ${out[0].lotteryNumber}`);
-    expect(out[1].lotteryNumber === '15', `belum diundi: nomor pendaftaran (${out[1].lotteryNumber})`);
+    expect(out[1].lotteryNumber === '', `belum diundi: kosong, bukan nomor pendaftaran (${out[1].lotteryNumber})`);
     expect(out[2].lotteryNumber === '07', `cocok lewat nama babak: ${out[2].lotteryNumber}`);
     expect(ps[0].lotteryNumber === '', 'data asli tidak diubah');
+  });
+
+  check('ML-01. Nomor undian manual: validasi format, nomor kembar per babak, isi berurutan, riwayat per babak', () => {
+    expect(lotteryNumberError('07') === null && lotteryNumberError('A-1') === null && lotteryNumberError('') === null, 'format valid');
+    expect(Boolean(lotteryNumberError('1;DROP')) && Boolean(lotteryNumberError('12345678901')), 'format salah');
+    const sps = [
+      { id: 'sp1', lotteryNumber: '01' },
+      { id: 'sp2', lotteryNumber: '02' },
+      { id: 'sp3', lotteryNumber: '' }
+    ];
+    expect(findDuplicateLotteryNumbers(sps, [{ stageParticipationId: 'sp3', lotteryNumber: '02' }]).has('02'), 'kembar dengan yang tersimpan');
+    expect(findDuplicateLotteryNumbers(sps, [{ stageParticipationId: 'sp2', lotteryNumber: '03' }, { stageParticipationId: 'sp3', lotteryNumber: '02' }]).size === 0, 'tukar nomor tidak kembar');
+    expect(!validateStageLotteryEntries(sps, [{ stageParticipationId: 'lain', lotteryNumber: '05' }]).valid, 'peserta babak lain ditolak');
+    expect(validateStageLotteryEntries(sps, [{ stageParticipationId: 'sp1', lotteryNumber: '' }]).valid, 'boleh dikosongkan');
+    expect(sequentialLotteryNumbers(3).join(',') === '01,02,03' && sequentialLotteryNumbers(120)[0] === '001', 'isi berurutan');
+    const hist = stageLotteryHistory(
+      'p1',
+      [
+        { participantId: 'p1', stageId: 'final', stageName: 'Final', lotteryNumber: '03' },
+        { participantId: 'p1', stageId: 'pen', stageName: 'Penyisihan', lotteryNumber: '18' }
+      ],
+      [{ id: 'pen', name: 'Penyisihan', order: 1 }, { id: 'final', name: 'Final', order: 2 }]
+    );
+    expect(hist.map((h) => `${h.stageName}#${h.number}`).join(',') === 'Penyisihan#18,Final#03', `riwayat: ${JSON.stringify(hist)}`);
+  });
+
+  check('DB-11. Kartu Sesi Penilaian Aktif: peserta dari babak yang sudah disahkan/selesai tidak ditampilkan', () => {
+    const ps = [
+      { id: 'a', stageId: 'pen', stageName: 'Penyisihan', branchName: 'X' },
+      { id: 'b', stageId: 'fin', stageName: 'Final', branchName: 'X' },
+      { id: 'c', stageName: 'Final', branchName: 'Y' }
+    ];
+    const st = [
+      { id: 'pen', name: 'Penyisihan', branchName: 'X', isFinalized: true, status: 'Selesai' },
+      { id: 'fin', name: 'Final', branchName: 'X', status: 'Aktif' },
+      { id: 'finY', name: 'Final', branchName: 'Y', status: 'Selesai' }
+    ];
+    const out = filterParticipantsInActiveStages(ps, st).map((p) => p.id).join(',');
+    expect(out === 'b', `aktif: ${out}`);
+  });
+
+  check('MJ-07. Pilihan hakim di Monitoring: hanya hakim yang ditugaskan sesuai cabang & babak', () => {
+    const judges = [
+      { id: 'j1', name: 'Hakim Satu' },
+      { id: 'j2', name: 'Hakim Dua' },
+      { id: 'j3', name: 'Akun Lain' }
+    ];
+    const base = { tenantId: 't', judgeField: 'Tajwid', status: 'Aktif' as const };
+    const assignments = [
+      { ...base, id: 'a1', judgeId: 'j1', judgeName: 'Hakim Satu', stageName: 'Penyisihan', branchName: 'Ibtidaiyyah' },
+      { ...base, id: 'a2', judgeId: 'j2', judgeName: 'Hakim Dua', stageName: 'Final', branchName: 'Ibtidaiyyah' },
+      { ...base, id: 'a3', judgeId: 'j4', judgeName: 'Hakim Tanpa Akun', stageName: 'Penyisihan', branchName: 'Ibtidaiyyah' },
+      { ...base, id: 'a4', judgeId: 'j3', judgeName: 'Akun Lain', stageName: 'Penyisihan', branchName: 'Ibtidaiyyah', status: 'Nonaktif' as const }
+    ];
+    const all = selectAssignedJudges({ judges, assignments, tenantId: 't' }).map((j) => j.id).join(',');
+    expect(all === 'j1,j2,j4', `semua: ${all}`);
+    const pen = selectAssignedJudges({ judges, assignments, tenantId: 't', branchName: 'Ibtidaiyyah', stageName: 'Penyisihan' }).map((j) => j.id).join(',');
+    expect(pen === 'j1,j4', `penyisihan: ${pen}`);
+    const legacy = selectAssignedJudges({ judges, assignments: [], tenantId: 't' }).length;
+    expect(legacy === 3, 'tanpa penugasan: semua hakim (data lama)');
+  });
+
+  check('CK-12. Salin kategori kesalahan: cocok lewat nama bidang, kode baru unik, kategori yang sudah ada dilewati', () => {
+    const rubric = (id: string, branchCode: string, fields: Array<[string, string]>) => ({
+      id, tenantId: 't', code: `R-${branchCode}`, name: `Rubrik ${branchCode}`, branchCode, branchName: branchCode,
+      version: '1', description: '', status: 'Aktif' as const, startingScore: 100, createdAt: '',
+      fields: fields.map(([fid, name], i) => ({ id: fid, code: name.slice(0, 3).toUpperCase(), name, maxScore: 50, minScore: 0, order: i + 1 }))
+    }) as unknown as Parameters<typeof planErrorCategoryCopy>[0]['sourceRubric'];
+    const src = rubric('rs', 'IBT', [['fs1', 'Tajwid'], ['fs2', 'Itqan']]);
+    const dst = rubric('rd', 'MTW', [['fd1', 'tajwid'], ['fd3', 'Fashahah']]);
+    const cat = (id: string, code: string, name: string, fieldId: string, order: number) => ({
+      id, tenantId: 't', code, name, scope: '', fieldId, defaultDeduction: 0.5, methodType: 'Pengurangan tetap' as const, status: 'Aktif' as const, order
+    });
+    const categories = [
+      cat('c1', 'TJW', 'Mad', 'fs1', 1),
+      cat('c2', 'GHN', 'Ghunnah', 'fs1', 2),
+      cat('c3', 'ITQ', 'Lupa Ayat', 'fs2', 3),
+      cat('c4', 'MAD-MTW', 'Mad', 'fd1', 4),
+      cat('c5', 'GHN-MTW', 'Lain', 'fd3', 5)
+    ];
+    const plan = planErrorCategoryCopy({ categories, sourceRubric: src, targetRubric: dst, codeSuffix: 'mtw' });
+    const byId = Object.fromEntries(plan.map((p) => [p.source.id, p]));
+    expect(byId.c1.status === 'exists', 'Mad sudah ada di bidang Tajwid tujuan');
+    expect(byId.c2.status === 'copy' && byId.c2.targetFieldId === 'fd1' && byId.c2.newCode === 'GHN-MTW-2', `kode unik: ${byId.c2.newCode}`);
+    expect(byId.c3.status === 'no_field', 'bidang Itqan tidak ada di tujuan');
+    expect(plan.length === 3, 'hanya kategori rubrik sumber');
+  });
+
+  check('LS-01. Pengaturan Halaman Live: bawaan bila kosong, nilai tidak valid diganti bawaan, teks dipangkas', () => {
+    const empty = normalizeLiveSettings(undefined);
+    expect(JSON.stringify(empty) === JSON.stringify(DEFAULT_LIVE_SETTINGS), 'kosong = bawaan');
+    const custom = normalizeLiveSettings({
+      scale: 'besar',
+      show: { age: false, father: 'ya' },
+      labels: { lottery: '  No.   Tampil  ', maqra: '' },
+      attribution: { show: false, prefix: '', name: 'X'.repeat(100) },
+      messages: { noSession: 'Tunggu sebentar' }
+    });
+    expect(custom.scale === 'besar' && custom.show.age === false && custom.show.father === true, 'skala & sakelar');
+    expect(custom.labels.lottery === 'No. Tampil' && custom.labels.maqra === 'Maqra', 'label dipangkas / bawaan');
+    expect(custom.attribution.show === false && custom.attribution.prefix === '' && custom.attribution.name.length === 40, 'atribusi');
+    expect(custom.messages.noSession === 'Tunggu sebentar' && custom.messages.loading === DEFAULT_LIVE_SETTINGS.messages.loading, 'pesan');
+    expect(normalizeLiveSettings({ scale: 'raksasa' }).scale === 'sedang', 'skala tidak dikenal = sedang');
+  });
+
+  check('SP-04. Logo pendukung: maks. 6, hanya https:// atau data URI gambar kecil, nama dipangkas', () => {
+    const logos = normalizeSponsorLogos([
+      { url: 'https://a.id/1.png', name: '  Ma\'had   Al Faruq ' },
+      { url: 'javascript:alert(1)' },
+      { url: 'data:image/png;base64,' + 'A'.repeat(90000) },
+      { url: 'data:image/png;base64,iVBORw0KGgo=' },
+      'bukan objek',
+      ...Array.from({ length: 8 }, (_, i) => ({ url: `https://a.id/x${i}.png` }))
+    ]);
+    expect(logos.length === 6, `maks 6: ${logos.length}`);
+    expect(logos[0].name === "Ma'had Al Faruq" && logos[1].url.startsWith('data:image/png'), 'urutan & nama');
+    expect(normalizeSponsorLogos(null).length === 0 && normalizeSponsorLogos({}).length === 0, 'bukan array');
   });
 
   check('RF-01. Refresh/F5: layar memuat (bukan halaman login) selama sesi tersimpan dipulihkan', () => {

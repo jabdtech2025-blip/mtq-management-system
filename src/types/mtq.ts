@@ -10,6 +10,8 @@ export interface Tenant {
   groupLabel?: string;
   /** Logo penyelenggara: tautan https:// atau data URI gambar (kolom tenants.logo_url) */
   logoUrl?: string;
+  /** Logo pendukung di bagian bawah layar Live (maks. 6), kolom tenants.live_sponsor_logos */
+  liveSponsorLogos?: Array<{ url: string; name?: string }>;
   status: 'Aktif' | 'Nonaktif';
   userCount?: number;
 }

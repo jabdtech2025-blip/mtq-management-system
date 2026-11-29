@@ -28,7 +28,7 @@ test.describe('E2E: Logo Penyelenggara di Form Superadmin', () => {
     await expect(preview.locator('img')).toHaveAttribute('src', /^data:image\/(webp|png);base64,/);
 
     // Tautan: http ditolak, https diterima
-    await page.getByRole('tab', { name: /Tautan/ }).click();
+    await page.getByRole('tab', { name: /Tautan/ }).first().click();
     const link = page.getByLabel('Tautan logo');
     await link.fill('http://contoh.id/logo.png');
     await expect(page.getByText('Tautan logo harus diawali https://')).toBeVisible();
@@ -45,5 +45,51 @@ test.describe('E2E: Logo Penyelenggara di Form Superadmin', () => {
     await expect(page.getByLabel('Tautan logo')).toHaveValue('https://contoh.id/logo.png');
     await page.getByRole('button', { name: /Hapus logo/ }).click();
     await expect(preview).toContainText('Belum ada logo');
+  });
+
+  test('02. Logo pendukung: tambah lewat tautan dan unggah, geser, hapus, lalu simpan', async ({ page }) => {
+    await page.getByTitle('Edit MTQ').first().click();
+    const box = page.getByTestId('tenant-sponsor-logos');
+    await expect(box).toBeVisible();
+    // Unggah
+    await page.getByTestId('sponsor-logo-file').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG_1PX });
+    await expect(box.locator('img')).toHaveCount(1);
+    // Tautan: http ditolak, https diterima
+    await box.getByRole('tab', { name: /Tautan/ }).click();
+    await box.getByLabel('Tautan logo pendukung').fill('http://contoh.id/b.png');
+    await page.getByTestId('sponsor-logo-add-link').click();
+    await expect(box.getByText('Tautan logo harus diawali https://')).toBeVisible();
+    await box.getByLabel('Nama logo pendukung baru').fill('Website');
+    await box.getByLabel('Tautan logo pendukung').fill('https://contoh.id/b.png');
+    await page.getByTestId('sponsor-logo-add-link').click();
+    await expect(box.locator('img')).toHaveCount(2);
+    await expect(box.getByLabel('Nama logo pendukung 2')).toHaveValue('Website');
+    // Geser logo kedua ke kiri
+    await box.getByRole('button', { name: 'Geser ke kiri' }).nth(1).click();
+    await expect(box.getByLabel('Nama logo pendukung 1')).toHaveValue('Website');
+    await page.getByRole('button', { name: 'Simpan Penyelenggara' }).click();
+    await expect(page.getByText('Edit Data Penyelenggara MTQ')).toHaveCount(0);
+    // Dibuka lagi: tersimpan, lalu hapus satu
+    await page.getByTitle('Edit MTQ').first().click();
+    await expect(box.locator('img')).toHaveCount(2);
+    await box.getByRole('button', { name: 'Hapus logo pendukung 1' }).click();
+    await expect(box.locator('img')).toHaveCount(1);
+  });
+
+  test('03. Konten Situs → Halaman Live: pengaturan langsung terlihat di pratinjau', async ({ page }) => {
+    await page.getByRole('button', { name: /Konten Situs/i }).first().click();
+    await page.getByRole('tab', { name: /Halaman Live/ }).or(page.getByRole('button', { name: /Halaman Live/ })).first().click();
+    const editor = page.getByTestId('live-settings-editor');
+    await expect(editor).toBeVisible();
+    const preview = editor.getByTestId('live-frame');
+    await expect(preview.getByTestId('live-age')).toBeVisible();
+    await page.getByTestId('live-show-age').uncheck();
+    await expect(preview.getByTestId('live-age')).toHaveCount(0);
+    await page.getByTestId('live-label-lottery').fill('No. Tampil');
+    await expect(preview.getByText('No. Tampil')).toBeVisible();
+    await page.getByTestId('live-attribution-show').uncheck();
+    await expect(preview.getByTestId('live-attribution')).toHaveCount(0);
+    await page.getByTestId('live-scale-besar').click();
+    await expect(preview).toHaveAttribute('data-live-scale', 'besar');
   });
 });

@@ -2,6 +2,7 @@ import { stageBelongsToBranch } from '../../services/stageResolver';
 import { buildStageOrderLookup, sortParticipantsForDisplay, applyStageLotteryNumbers } from '../../utils/participantSort';
 import { buildViewFilterKey, readViewFilters, writeViewFilters } from '../../utils/viewFilterStorage';
 import { resolveRequiredJudgeIdsForStage } from '../../services/completion';
+import { selectAssignedJudges } from '../../utils/judgeAssignmentLabels';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   BookmarkCheck,
@@ -157,13 +158,27 @@ export const PenilaianHakimListView: React.FC = () => {
     }
   }, [stageFilter, tenantStageNames]);
 
-  // Reset otomatis jika hakim monitoring tersimpan sudah tidak ada pada tenant ini
+  // Pilihan hakim di Monitoring: hanya hakim yang ditugaskan (sesuai filter cabang & babak)
+  const assignedJudges = useMemo(
+    () =>
+      selectAssignedJudges({
+        judges: tenantJudges,
+        assignments: judgeAssignments,
+        tenantId: currentTenant.id,
+        branchName: branchFilter,
+        stageName: stageFilter
+      }),
+    [tenantJudges, judgeAssignments, currentTenant.id, branchFilter, stageFilter]
+  );
+
+  // Reset otomatis jika hakim monitoring tersimpan tidak ditugaskan pada filter ini
   useEffect(() => {
-    if (currentUser.role === 'judge' || tenantJudges.length === 0) return;
-    if (!tenantJudges.some((j) => j.id === adminSelectedJudgeId)) {
-      setAdminSelectedJudgeId(tenantJudges[0].id);
+    if (currentUser.role === 'judge' || assignedJudges.length === 0) return;
+    if (!assignedJudges.some((j) => j.id === adminSelectedJudgeId)) {
+      setAdminSelectedJudgeId(assignedJudges[0].id);
+      setMonitoringJudgeId(assignedJudges[0].id);
     }
-  }, [currentUser.role, tenantJudges, adminSelectedJudgeId]);
+  }, [currentUser.role, assignedJudges, adminSelectedJudgeId, setMonitoringJudgeId]);
 
   const activeJudgeId = currentUser.role === 'judge' ? currentUser.id : adminSelectedJudgeId;
   const activeJudge = users.find((u) => u.id === activeJudgeId) || {
@@ -416,7 +431,12 @@ export const PenilaianHakimListView: React.FC = () => {
           containerClassName="flex-[2] min-w-[240px]"
         />
 
-        {currentUser.role !== 'judge' && tenantJudges.length > 0 && (
+        {currentUser.role !== 'judge' && assignedJudges.length === 0 && (
+          <div className="flex-1 min-w-[180px] text-xs text-slate-500 self-center" data-testid="monitoring-no-assigned-judge">
+            Belum ada hakim yang ditugaskan pada cabang/babak ini.
+          </div>
+        )}
+        {currentUser.role !== 'judge' && assignedJudges.length > 0 && (
           <Select
             value={adminSelectedJudgeId}
             onChange={(e) => {
@@ -427,7 +447,7 @@ export const PenilaianHakimListView: React.FC = () => {
             title="Pilih Dewan Hakim"
             containerClassName="flex-1 min-w-[180px]"
           >
-            {tenantJudges.map((j) => (
+            {assignedJudges.map((j) => (
               <option key={j.id} value={j.id} title={j.name}>
                 {j.name}
               </option>

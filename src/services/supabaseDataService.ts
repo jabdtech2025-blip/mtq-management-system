@@ -1,3 +1,4 @@
+import { normalizeSponsorLogos } from '../utils/tenantLogo';
 import {
   supabase,
   isSupabaseConfigured,
@@ -1072,6 +1073,7 @@ export const supabaseDataService = {
         primaryAdminId: '',
         groupLabel: t.group_label ? String(t.group_label) : 'Kafilah / Utusan',
         logoUrl: 'logo_url' in t ? String(t.logo_url || '') : undefined,
+        liveSponsorLogos: 'live_sponsor_logos' in t ? normalizeSponsorLogos(t.live_sponsor_logos) : undefined,
         status: (t.status as 'Aktif' | 'Nonaktif') || 'Aktif',
         userCount: userCountByTenant.get(tId) || 0
       };
@@ -2281,6 +2283,40 @@ export const supabaseDataService = {
   /**
    * 3.2 & 3.3 Undian Nomor Tampil & Maqra di Server via draw_lottery_server RPC.
    */
+  /** Atur nomor undian babak secara manual (RPC set_stage_lottery_numbers, migrasi 20261201). */
+  async setStageLotteryNumbersRpc(params: {
+    stageId: string;
+    entries: Array<{ stageParticipationId: string; lotteryNumber: string }>;
+  }): Promise<{ success: boolean; message: string; changed?: number; assessmentsStarted?: boolean }> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, message: 'Koneksi database tidak tersedia.' };
+    }
+    const { data, error } = await client.rpc('set_stage_lottery_numbers', {
+      p_stage_id: params.stageId,
+      p_entries: params.entries.map((e) => ({
+        stage_participation_id: e.stageParticipationId,
+        lottery_number: e.lotteryNumber
+      }))
+    });
+    if (error) {
+      const msg = error.message || 'Gagal menyimpan nomor undian.';
+      return {
+        success: false,
+        message: /set_stage_lottery_numbers/.test(msg) && /function|not find|does not exist/i.test(msg)
+          ? 'Fitur nomor undian manual belum aktif di database. Jalankan migrasi 20261201_stage_lottery_manual.sql di SQL Editor Supabase.'
+          : msg.replace(/^[A-Z_]+:\s*/, '')
+      };
+    }
+    const res = (data || {}) as { changed?: number; assessments_started?: boolean };
+    return {
+      success: true,
+      message: 'Nomor undian tersimpan.',
+      changed: Number(res.changed || 0),
+      assessmentsStarted: Boolean(res.assessments_started)
+    };
+  },
+
   async drawLotteryServerRpc(params: {
     tenantId: string;
     stageId: string;
@@ -3573,6 +3609,7 @@ export const supabaseDataService = {
       period: tenant.period?.trim() || null,
       group_label: (tenant.groupLabel || 'Kafilah / Utusan').trim(),
       ...(tenant.logoUrl !== undefined ? { logo_url: tenant.logoUrl.trim() || null } : {}),
+      ...(tenant.liveSponsorLogos !== undefined ? { live_sponsor_logos: normalizeSponsorLogos(tenant.liveSponsorLogos) } : {}),
       status: tenant.status,
       updated_at: new Date().toISOString()
     };
@@ -3619,7 +3656,11 @@ export const supabaseDataService = {
         return {
           success: false,
           mode: 'supabase_live',
-          message: /logo_url/i.test(msg)
+          message: /live_sponsor_logos/i.test(msg)
+            ? /check constraint/i.test(msg)
+              ? 'Logo pendukung tidak valid (maks. 6 logo, tautan https:// atau gambar unggahan yang kecil).'
+              : 'Kolom logo pendukung belum tersedia di database. Jalankan migrasi 20261202_live_branding_settings.sql di SQL Editor Supabase.'
+            : /logo_url/i.test(msg)
             ? /check constraint/i.test(msg)
               ? 'Logo tidak valid. Gunakan tautan https:// atau unggah gambar yang lebih kecil.'
               : 'Kolom logo belum tersedia di database. Jalankan migrasi 20261129_tenant_logo.sql di SQL Editor Supabase.'
@@ -4504,7 +4545,17 @@ export const supabaseDataService = {
    *   memuat ulang sekali untuk menutup celah perubahan yang terlewat.
    * Catatan: tabel harus terdaftar di publikasi supabase_realtime (lihat migrasi 20261119).
    */
-  subscribeToTenantRealtime(tenantId: string, onChange: (event: TenantRealtimeEvent) => void): () => void {
+  subscribeToTenantRealtime(
+    tenantId: string,
+    onChange: (event: TenantRealtimeEvent) => void,
+    options: {
+      /**
+       * Perangkat hakim: hanya menerima lembar nilai miliknya sendiri. Lembar hakim lain hanya
+       * dibutuhkan Monitoring/Rekap (admin), jadi tidak perlu dikirim ke perangkat hakim (hemat egress).
+       */
+      judgeProfileId?: string;
+    } = {}
+  ): () => void {
     const client = getActiveClient();
     if (!this.isLive() || !client || !isValidUuid(tenantId) || typeof client.channel !== 'function') {
       return () => {};
@@ -4524,10 +4575,21 @@ export const supabaseDataService = {
     };
 
     const filter = `tenant_id=eq.${tenantId}`;
+    const judgeOnly = Boolean(options.judgeProfileId && isValidUuid(options.judgeProfileId));
     let wasDisconnected = false;
     const channel = client
-      .channel(`mtq-live-tenant-${tenantId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_assessments', filter }, forward('judge_assessments'))
+      .channel(`mtq-live-tenant-${tenantId}${judgeOnly ? `-judge-${options.judgeProfileId}` : ''}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'judge_assessments',
+          // Filter realtime hanya mendukung satu kolom; RLS tetap membatasi ke penyelenggara yang sama
+          filter: judgeOnly ? `judge_profile_id=eq.${options.judgeProfileId}` : filter
+        },
+        forward('judge_assessments')
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stage_participations', filter }, forward('stage_participations'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stages', filter }, forward('stages'))
       .subscribe((status: string) => {
@@ -4556,7 +4618,7 @@ export const supabaseDataService = {
 
   /* ---------------------------- CMS ringan (Superadmin) ---------------------------- */
 
-  async fetchSiteContentAdmin(key: 'landing'): Promise<RpcServiceResult<{ content: Record<string, unknown>; updatedAt?: string }>> {
+  async fetchSiteContentAdmin(key: 'landing' | 'live'): Promise<RpcServiceResult<{ content: Record<string, unknown>; updatedAt?: string }>> {
     const client = getActiveClient();
     if (!this.isLive() || !client) {
       return { success: false, mode: 'local_offline_fallback', message: 'Konten situs hanya tersedia saat terhubung ke database.' };
@@ -4571,14 +4633,22 @@ export const supabaseDataService = {
     };
   },
 
-  async saveSiteContent(key: 'landing', content: Record<string, unknown>): Promise<RpcServiceResult> {
+  async saveSiteContent(key: 'landing' | 'live', content: Record<string, unknown>): Promise<RpcServiceResult> {
     const client = getActiveClient();
     if (!this.isLive() || !client) {
       return { success: false, mode: 'local_offline_fallback', message: 'Mode Demo: konten tidak disimpan ke database.' };
     }
     const { error } = await client.from('site_content').upsert({ key, content }, { onConflict: 'key' });
-    if (error) return { success: false, mode: 'supabase_live', message: error.message };
-    return { success: true, mode: 'supabase_live', message: 'Konten landing page tersimpan.' };
+    if (error) {
+      return {
+        success: false,
+        mode: 'supabase_live',
+        message: key === 'live' && /site_content_key_check|check constraint/i.test(error.message)
+          ? 'Pengaturan Halaman Live belum aktif di database. Jalankan migrasi 20261202_live_branding_settings.sql di SQL Editor Supabase.'
+          : error.message
+      };
+    }
+    return { success: true, mode: 'supabase_live', message: key === 'live' ? 'Pengaturan Halaman Live tersimpan.' : 'Konten landing page tersimpan.' };
   },
 
   async fetchSitePagesAdmin(): Promise<RpcServiceResult<Record<string, unknown>[]>> {

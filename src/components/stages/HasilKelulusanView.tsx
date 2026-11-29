@@ -643,7 +643,7 @@ export const HasilKelulusanView: React.FC = () => {
     if (!q) return evaluatedParticipants;
     return evaluatedParticipants.filter((item) => {
       const p = item.participant;
-      const lottery = String(item.participation?.lotteryNumber || p.lotteryNumber || '').toLowerCase();
+      const lottery = String(item.participation?.lotteryNumber || '').toLowerCase();
       return (
         p.name.toLowerCase().includes(q) ||
         p.participantId.toLowerCase().includes(q) ||
@@ -957,7 +957,7 @@ export const HasilKelulusanView: React.FC = () => {
                           id: sr.participantId,
                           name: sr.participantName || partMatch?.name || 'Peserta',
                           kafilahName: sr.kafilahName || partMatch?.kafilahName || '-',
-                          lotteryNumber: sr.lotteryNumber || partMatch?.lotteryNumber || '-',
+                          lotteryNumber: sr.lotteryNumber || '-',
                           participantCode: partMatch?.participantId || sr.participantId,
                           score: sr.totalScore,
                           rank: sr.championRank || sr.rank,
@@ -968,7 +968,7 @@ export const HasilKelulusanView: React.FC = () => {
                       id: item.participant.id,
                       name: item.participant.name,
                       kafilahName: item.participant.kafilahName,
-                      lotteryNumber: item.participation?.lotteryNumber || item.participant.lotteryNumber,
+                      lotteryNumber: item.participation?.lotteryNumber || '-',
                       participantCode: item.participant.participantId,
                       score: item.displayScore,
                       rank: item.championRank || idx + 1,
@@ -1200,7 +1200,7 @@ export const HasilKelulusanView: React.FC = () => {
                         <label key={r.participantId} className="flex items-center justify-between gap-3 text-sm p-2 rounded-sm bg-slate-50 border border-slate-200/70">
                           <span className="font-medium text-slate-800">
                             <span className="font-mono tabular-nums font-bold">
-                              #{stageLotteryOf(r.participantId) || part?.lotteryNumber || '-'}
+                              #{stageLotteryOf(r.participantId) || '-'}
                             </span>{' '}
                             {part?.name || r.participantId}
                           </span>
@@ -1335,7 +1335,7 @@ export const HasilKelulusanView: React.FC = () => {
 
                       {/* Lottery */}
                       <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-slate-900 text-sm">
-                        #{item.participation?.lotteryNumber || p.lotteryNumber}
+                        #{item.participation?.lotteryNumber || '-'}
                       </td>
 
                       {/* Participant identity */}
@@ -1645,7 +1645,7 @@ export const HasilKelulusanView: React.FC = () => {
               className="flex justify-between py-1 border-b border-slate-100 last:border-0"
             >
               <span className="font-semibold text-slate-900">
-                {idx + 1}. #{item.participation?.lotteryNumber || item.participant.lotteryNumber} {item.participant.name}
+                {idx + 1}. #{item.participation?.lotteryNumber || '-'} {item.participant.name}
                 {!nextStage && idx < 3 ? ` (${idx === 0 ? 'Juara 1' : idx === 1 ? 'Juara 2' : 'Juara 3'})` : ''}
               </span>
               <span className="font-mono tabular-nums text-emerald-800 font-bold">

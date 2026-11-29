@@ -3,13 +3,18 @@ import {
   LivePublicState,
   LiveRealtimeStatus,
   applyLiveSessionChange,
+  fetchLiveBranding,
   fetchLivePublicState,
+  fetchLiveSettings,
+  getCachedLiveSettings,
+  LiveBranding,
   isLiveScoringConfigured,
   liveSessionLabel,
   subscribeLiveSessions
 } from '../services/liveScoring';
 import { LiveDisplayCard } from './LiveDisplayCard';
 import { LiveFrame } from './LiveFrame';
+import { LiveSettings } from './liveSettings';
 
 /** Muat ulang cadangan bila realtime tidak tersedia, dan pemeriksaan berkala bila tersedia. */
 const FALLBACK_POLL_MS = 20_000;
@@ -34,6 +39,19 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
   const [rtStatus, setRtStatus] = useState<LiveRealtimeStatus>('connecting');
   const [selectedStageId, setSelectedStageId] = useState<string | null>(() => readSelectedFromUrl());
   const rtStatusRef = useRef<LiveRealtimeStatus>('connecting');
+  const [settings, setSettings] = useState<LiveSettings>(() => getCachedLiveSettings());
+  const [branding, setBranding] = useState<LiveBranding | null>(null);
+
+  // Pengaturan layar (Konten Situs) dan logo dibaca sekali saat halaman dibuka, bukan di setiap pembaruan
+  useEffect(() => {
+    let cancelled = false;
+    void fetchLiveSettings().then((next) => {
+      if (!cancelled) setSettings(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const robots = document.createElement('meta');
@@ -62,6 +80,17 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
 
   // Realtime: setiap perubahan sesi diterapkan langsung tanpa meminta ulang data
   const tenantId = state?.tenantId;
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    void fetchLiveBranding(tenantCode).then((b) => {
+      if (!cancelled && b) setBranding(b);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId, tenantCode]);
+
   useEffect(() => {
     if (!tenantId) return;
     return subscribeLiveSessions(
@@ -137,18 +166,29 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
       </nav>
     ) : null;
 
+  const hasMaqra = Boolean(selected?.display?.participant?.maqra);
+  const sponsorLogos = branding?.sponsorLogos || [];
+  const hasSponsors = settings.show.sponsors && sponsorLogos.length > 0;
+
   return (
-    <LiveFrame organizerName={state?.tenantName} organizerLogoUrl={state?.tenantLogoUrl} headerExtra={sessionNav}>
+    <LiveFrame
+      organizerName={state?.tenantName}
+      organizerLogoUrl={branding?.logoUrl || state?.tenantLogoUrl}
+      sponsorLogos={sponsorLogos}
+      sponsorAlign={hasMaqra ? 'info' : 'center'}
+      settings={settings}
+      headerExtra={sessionNav}
+    >
       {!isLiveScoringConfigured() ? (
         <Notice text="Live scoring belum tersedia." />
       ) : loading ? (
-        <Notice text="Memuat…" status />
+        <Notice text={settings.messages.loading} status />
       ) : failed && !state ? (
-        <Notice text="Tidak dapat terhubung. Halaman akan mencoba lagi secara otomatis." />
+        <Notice text={settings.messages.offline} />
       ) : !state?.found || !selected?.display ? (
-        <Notice text="Belum ada sesi live yang berjalan. Halaman ini akan tampil otomatis begitu panitia memulai sesi." />
+        <Notice text={settings.messages.noSession} />
       ) : (
-        <LiveDisplayCard display={selected.display} />
+        <LiveDisplayCard display={selected.display} settings={settings} reserveFooter={hasSponsors} />
       )}
     </LiveFrame>
   );

@@ -27,6 +27,8 @@ import {
   Hand
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
+import { useResizablePanel } from '../../hooks/useResizablePanel';
+import { ageFromBirthDate } from '../../utils/birthDate';
 import { CanvasStroke, NormalizedPoint, AssignedMaqraItem } from '../../types/mtq';
 import {
   calculateAssessmentScore,
@@ -41,6 +43,20 @@ import {
   getMushafPageSources,
   prefetchMushafPages
 } from '../../services/mushafSource';
+
+/** Label maqra lengkap: "QS. At-Taghabun (64): 1–9 · Hal. 556" */
+const formatMaqraLabel = (q: AssignedMaqraItem): string => {
+  if (!q.surahName) return q.title || q.code || 'Maqra';
+  const surah = `QS. ${q.surahName}${q.surahNumber ? ` (${q.surahNumber})` : ''}`;
+  const ayat =
+    q.startAyah !== undefined && q.startAyah !== null
+      ? `: ${q.startAyah}${q.endAyah !== undefined && q.endAyah !== null && q.endAyah !== q.startAyah ? `–${q.endAyah}` : ''}`
+      : '';
+  const ps = q.pageStart || q.pageNumber;
+  const pe = q.pageEnd || ps;
+  const page = ps ? ` · Hal. ${ps}${pe && pe !== ps ? `–${pe}` : ''}` : '';
+  return `${surah}${ayat}${page}`;
+};
 
 export const PenilaianDualPanelView: React.FC = () => {
   const {
@@ -75,6 +91,9 @@ export const PenilaianDualPanelView: React.FC = () => {
     () => applyStageLotteryNumbers(rawParticipants, stageParticipations),
     [rawParticipants, stageParticipations]
   );
+
+  // Pembatas mushaf ↔ panel penilaian yang bisa digeser (lebar disimpan per perangkat)
+  const scoringPanel = useResizablePanel({ storageKey: 'mtq_scoring_panel_width' });
 
   // Find current participant (handle empty state gracefully)
   const currentParticipant =
@@ -614,7 +633,10 @@ export const PenilaianDualPanelView: React.FC = () => {
       </div>
 
       {/* Main Dual-Panel Content */}
-      <div className="flex-1 flex overflow-hidden bg-white">
+      <div
+        ref={scoringPanel.containerRef}
+        className={`flex-1 flex overflow-hidden bg-white ${scoringPanel.dragging ? 'select-none cursor-col-resize' : ''}`}
+      >
         {/* Left Panel: Mushaf Viewer & Annotation Canvas */}
         <div
           className={`flex-1 flex flex-col bg-white border-r border-slate-200 relative min-w-0 ${
@@ -936,8 +958,21 @@ export const PenilaianDualPanelView: React.FC = () => {
           </div>
         </div>
 
+        {/* Pembatas yang bisa digeser (layar lebar saja) */}
+        <div
+          {...scoringPanel.separatorProps}
+          data-testid="scoring-panel-separator"
+          className={`hidden md:flex w-2 shrink-0 cursor-col-resize items-center justify-center bg-slate-100 hover:bg-emerald-100 focus:bg-emerald-100 focus:outline-none transition-colors group touch-none ${
+            scoringPanel.dragging ? 'bg-emerald-200' : ''
+          }`}
+        >
+          <span className="h-10 w-0.5 rounded-full bg-slate-300 group-hover:bg-emerald-600 group-focus:bg-emerald-600" />
+        </div>
+
         {/* Right Panel: Scoring & Deduction Controls */}
         <div
+          data-resizable-panel
+          style={scoringPanel.panelStyle}
           className={`w-full md:w-[390px] lg:w-[430px] xl:w-[460px] 2xl:w-[490px] shrink-0 bg-white text-slate-800 border-l border-slate-200 flex flex-col justify-between overflow-y-auto ${
             tabletActiveTab === 'mushaf' ? 'hidden md:flex' : 'flex'
           }`}
@@ -1005,14 +1040,55 @@ export const PenilaianDualPanelView: React.FC = () => {
               <p className="font-bold text-sm sm:text-base text-white leading-snug">
                 {currentParticipant.name}
               </p>
+              {(currentParticipant.fatherName || ageFromBirthDate(currentParticipant.birthDate) !== undefined) && (
+                <p className="text-xs text-emerald-100 mt-0.5" data-testid="scoring-participant-father-age">
+                  {currentParticipant.fatherName && (
+                    <>
+                      Nama Ayah: <span className="font-semibold text-white">{currentParticipant.fatherName}</span>
+                    </>
+                  )}
+                  {currentParticipant.fatherName && ageFromBirthDate(currentParticipant.birthDate) !== undefined && ' · '}
+                  {ageFromBirthDate(currentParticipant.birthDate) !== undefined && (
+                    <>
+                      Usia: <span className="font-semibold text-white">{ageFromBirthDate(currentParticipant.birthDate)} tahun</span>
+                    </>
+                  )}
+                </p>
+              )}
               <p className="text-xs text-emerald-100/90 mt-0.5 font-medium">
-                {currentParticipant.kafilahName} · Undian #{currentParticipant.lotteryNumber} · Babak {activeStageName}
+                {currentParticipant.kafilahName} ·{' '}
+                {currentParticipant.lotteryNumber?.trim() ? `Undian #${currentParticipant.lotteryNumber}` : 'Belum diundi'} · Babak{' '}
+                {activeStageName}
               </p>
-              <div className="mt-2.5 pt-2 border-t border-emerald-700/50 flex items-center justify-between text-xs">
-                <span className="text-emerald-200 font-medium">Paket Maqra:</span>
-                <span className="text-white font-semibold truncate max-w-[210px] text-right">
-                  {activeQuestionObj?.title || currentParticipant.assignedMaqra}
+              <div className="mt-2.5 pt-2 border-t border-emerald-700/50 text-xs" data-testid="scoring-maqra-package">
+                <span className="text-emerald-200 font-medium block mb-1">
+                  Paket Maqra{participantAssignedQuestions.length > 1 ? ` (${participantAssignedQuestions.length})` : ''}:
                 </span>
+                {participantAssignedQuestions.length === 0 ? (
+                  <span className="text-white font-semibold">{currentParticipant.assignedMaqra || 'Belum Ditetapkan'}</span>
+                ) : (
+                  <ol className="space-y-0.5">
+                    {participantAssignedQuestions.map((q: AssignedMaqraItem, idx: number) => {
+                      const isActive = q.questionId === activeQuestionId;
+                      return (
+                        <li
+                          key={`${q.id || q.questionId}-pkg-${idx}`}
+                          className={`flex items-start gap-1.5 ${isActive ? 'text-white font-bold' : 'text-emerald-100/85'}`}
+                        >
+                          <span className="font-mono tabular-nums shrink-0">{idx + 1}.</span>
+                          <span className="min-w-0">
+                            {formatMaqraLabel(q)}
+                            {isActive && participantAssignedQuestions.length > 1 && (
+                              <span className="ml-1.5 px-1.5 py-px rounded bg-white/15 text-[10px] font-semibold uppercase tracking-wide">
+                                dinilai
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </div>
             </div>
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { safeTenantLogoUrl } from '../utils/tenantLogo';
+import { safeTenantLogoUrl, SponsorLogo } from '../utils/tenantLogo';
+import { DEFAULT_LIVE_SETTINGS, LIVE_SCALE_FACTOR, LiveSettings } from './liveSettings';
 
 /** Pola bintang samar di latar layar Live (SVG sebaris, tanpa berkas tambahan). */
 const STAR_PATTERN = `url("data:image/svg+xml,${encodeURIComponent(
@@ -33,7 +34,7 @@ const OrganizerLogo: React.FC<{ url?: string; compact: boolean }> = ({ url, comp
   return (
     <div
       className={`shrink-0 overflow-hidden bg-white flex items-center justify-center shadow-md shadow-black/20 ${
-        compact ? 'w-9 h-9 rounded-md p-1' : 'w-11 h-11 sm:w-12 sm:h-12 lg:w-[clamp(44px,min(6.2vh,3.49vw),80px)] lg:h-[clamp(44px,min(6.2vh,3.49vw),80px)] rounded-lg p-1 lg:p-[0.6vh]'
+        compact ? 'w-9 h-9 rounded-md p-1' : 'w-11 h-11 sm:w-12 sm:h-12 lg:w-[calc(var(--live-scale,1)*clamp(44px,min(6.2vh,3.49vw),80px))] lg:h-[calc(var(--live-scale,1)*clamp(44px,min(6.2vh,3.49vw),80px))] rounded-lg p-1 lg:p-[0.6vh]'
       }`}
     >
       <img
@@ -47,68 +48,157 @@ const OrganizerLogo: React.FC<{ url?: string; compact: boolean }> = ({ url, comp
   );
 };
 
+/** Satu logo pendukung (kotak putih seragam); hilang bila gambar gagal dimuat. */
+const SponsorBadge: React.FC<{ logo: SponsorLogo; compact: boolean }> = ({ logo, compact }) => {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <div
+      className={`shrink-0 overflow-hidden bg-white flex items-center justify-center shadow-md shadow-black/20 ${
+        compact
+          ? 'w-7 h-7 rounded p-0.5'
+          : 'w-10 h-10 rounded-lg p-1 lg:w-[calc(var(--live-scale,1)*clamp(40px,min(6.2vh,3.49vw),76px))] lg:h-[calc(var(--live-scale,1)*clamp(40px,min(6.2vh,3.49vw),76px))] lg:p-[0.5vh]'
+      }`}
+      title={logo.name || undefined}
+    >
+      <img
+        src={logo.url}
+        alt={logo.name || 'Logo pendukung'}
+        className="block w-full h-full object-contain"
+        onError={() => setBroken(true)}
+        data-testid="live-sponsor-logo"
+      />
+    </div>
+  );
+};
+
 /**
  * Bingkai layar Live publik (preset "Kaca Bermotif"): latar hijau zamrud bermotif,
- * header kaca berisi logo + nama penyelenggara, area isi, dan atribusi aplikasi di kanan bawah.
- * Dipakai halaman /live/<KODE> (layar penuh) dan pratinjau admin (`compact`).
+ * header kaca berisi logo + nama penyelenggara, area isi, deretan logo pendukung, dan atribusi aplikasi.
+ * Dipakai halaman /live/<KODE> (layar penuh) dan pratinjau admin / Konten Situs (`compact`).
+ *
+ * `sponsorAlign`: 'info' = logo pendukung sejajar kolom identitas (maqra tampil, mushaf di kiri);
+ * 'center' = di tengah (maqra tersembunyi).
  */
 export const LiveFrame: React.FC<{
   organizerName?: string;
   organizerLogoUrl?: string;
+  sponsorLogos?: SponsorLogo[];
+  sponsorAlign?: 'info' | 'center';
+  settings?: LiveSettings;
   compact?: boolean;
   /** Elemen tambahan di sisi kanan header (mis. pilihan sesi) */
   headerExtra?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ organizerName, organizerLogoUrl, compact = false, headerExtra, children }) => (
-  <div
-    className={`relative flex flex-col text-white font-sans overflow-hidden ${
-      compact ? 'rounded-2xl shadow-xl' : 'min-h-screen lg:h-screen'
-    }`}
-    style={{ background: 'linear-gradient(135deg,#065f46 0%,#064e3b 48%,#022c22 100%)' }}
-    data-testid="live-frame"
-  >
-    <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: STAR_PATTERN }} aria-hidden />
-
-    <header
-      className={`relative flex items-center bg-white/[0.08] border-b border-emerald-200/35 backdrop-blur ${
-        compact ? 'gap-2.5 px-4 py-2.5' : 'gap-3 sm:gap-4 px-4 py-2.5 sm:px-6 lg:px-[2.5vw] lg:py-[1.3vh] lg:gap-[1.2vw]'
+}> = ({
+  organizerName,
+  organizerLogoUrl,
+  sponsorLogos = [],
+  sponsorAlign = 'center',
+  settings = DEFAULT_LIVE_SETTINGS,
+  compact = false,
+  headerExtra,
+  children
+}) => {
+  const sponsors = settings.show.sponsors ? sponsorLogos.slice(0, 6) : [];
+  const attribution = settings.attribution;
+  const scale = LIVE_SCALE_FACTOR[settings.scale] ?? 1;
+  return (
+    <div
+      className={`relative flex flex-col text-white font-sans overflow-hidden ${
+        compact ? 'rounded-2xl shadow-xl' : 'min-h-screen lg:h-screen'
       }`}
+      style={{
+        background: 'linear-gradient(135deg,#065f46 0%,#064e3b 48%,#022c22 100%)',
+        ['--live-scale' as string]: String(scale)
+      } as React.CSSProperties}
+      data-testid="live-frame"
+      data-live-scale={settings.scale}
     >
-      <OrganizerLogo key={organizerLogoUrl || "none"} url={organizerLogoUrl} compact={compact} />
-      <h1
-        className={`min-w-0 font-extrabold tracking-tight leading-tight ${
-          compact ? 'text-sm' : 'text-lg sm:text-2xl lg:text-[clamp(22px,min(3.6vh,2.02vw),52px)]'
-        }`}
-        data-testid="live-organizer"
-      >
-        {organizerName || 'Live Musabaqah'}
-      </h1>
-      {headerExtra && <div className="ml-auto pl-2 shrink-0">{headerExtra}</div>}
-    </header>
+      <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: STAR_PATTERN }} aria-hidden />
 
-    <div className="relative flex-1 min-h-0 flex flex-col">{children}</div>
-
-    <footer
-      className={`relative flex items-center gap-2 font-semibold text-emerald-100/75 ${
-        compact
-          ? 'justify-end px-4 pb-2.5 text-[10px]'
-          : 'justify-center px-4 pb-4 text-xs lg:absolute lg:right-[2.5vw] lg:bottom-[1.8vh] lg:p-0 lg:text-[clamp(11px,min(1.4vh,0.79vw),18px)]'
-      }`}
-      data-testid="live-attribution"
-    >
-      <span>Didukung oleh</span>
-      <span
-        className={`inline-flex items-center justify-center rounded-md bg-emerald-800 border border-emerald-200/35 ${
-          compact ? 'w-4 h-4' : 'w-[22px] h-[22px]'
+      <header
+        className={`relative flex items-center bg-white/[0.08] border-b border-emerald-200/35 backdrop-blur ${
+          compact ? 'gap-2.5 px-4 py-2.5' : 'gap-3 sm:gap-4 px-4 py-2.5 sm:px-6 lg:px-[2.5vw] lg:py-[1.3vh] lg:gap-[1.2vw]'
         }`}
       >
-        <AppGlyph className={compact ? 'w-3 h-3' : 'w-[15px] h-[15px]'} />
-      </span>
-      <b className="font-extrabold text-white">Manajemen MTQ</b>
-      <span className="opacity-50">·</span>
-      <span>mtqsystem.web.id</span>
-    </footer>
-  </div>
-);
+        <OrganizerLogo key={organizerLogoUrl || 'none'} url={organizerLogoUrl} compact={compact} />
+        <h1
+          className={`min-w-0 font-extrabold tracking-tight leading-tight ${
+            compact ? 'text-sm' : 'text-lg sm:text-2xl lg:text-[calc(var(--live-scale,1)*clamp(22px,min(3.6vh,2.02vw),52px))]'
+          }`}
+          data-testid="live-organizer"
+        >
+          {organizerName || 'Live Musabaqah'}
+        </h1>
+        {headerExtra && <div className="ml-auto pl-2 shrink-0">{headerExtra}</div>}
+      </header>
+
+      <div className="relative flex-1 min-h-0 flex flex-col">{children}</div>
+
+      {(sponsors.length > 0 || attribution.show) && (
+        <footer
+          className={`relative ${
+            compact
+              ? 'flex items-end justify-between gap-3 px-4 pb-2.5'
+              : 'flex flex-col items-center gap-3 px-4 pb-4 lg:block lg:absolute lg:left-[2.5vw] lg:right-[2.5vw] lg:bottom-[1.8vh] lg:p-0'
+          }`}
+          data-testid="live-footer"
+        >
+          {sponsors.length > 0 && (
+            <div
+              className={
+                compact
+                  ? 'min-w-0'
+                  : `flex flex-col items-center ${
+                      sponsorAlign === 'info' ? 'lg:items-start lg:pl-[calc(44%+3.2vw)]' : 'lg:w-full'
+                    }`
+              }
+              data-testid="live-sponsors"
+            >
+              <span
+                className={`font-mono font-bold uppercase text-emerald-300 ${
+                  compact ? 'block text-[8px] tracking-[2px] mb-0.5' : 'block text-[10px] tracking-[3px] mb-1.5 lg:text-[calc(var(--live-scale,1)*clamp(10px,min(1.2vh,0.68vw),16px))]'
+                }`}
+              >
+                {settings.labels.sponsors}
+              </span>
+              <div
+                className={`flex flex-wrap ${
+                  compact ? 'gap-1' : `gap-2 justify-center lg:gap-[0.7vw] ${sponsorAlign === 'info' ? 'lg:justify-start' : ''}`
+                }`}
+              >
+                {sponsors.map((logo, i) => (
+                  <SponsorBadge key={`${i}-${logo.url.slice(0, 40)}`} logo={logo} compact={compact} />
+                ))}
+              </div>
+            </div>
+          )}
+          {attribution.show && (
+            <div
+              className={`flex items-center gap-2 font-semibold text-emerald-100/75 ${
+                compact
+                  ? 'ml-auto text-[10px]'
+                  : 'text-xs lg:absolute lg:right-0 lg:bottom-[0.6vh] lg:text-[calc(var(--live-scale,1)*clamp(11px,min(1.4vh,0.79vw),18px))]'
+              }`}
+              data-testid="live-attribution"
+            >
+              {attribution.prefix && <span>{attribution.prefix}</span>}
+              <span
+                className={`inline-flex items-center justify-center rounded-[22%] bg-emerald-800 border border-emerald-200/35 ${
+                  compact ? 'w-4 h-4' : 'w-6 h-6'
+                }`}
+                data-testid="live-attribution-tile"
+              >
+                <AppGlyph className={compact ? 'w-3 h-3' : 'w-4 h-4'} />
+              </span>
+              <b className="font-extrabold text-white">{attribution.name}</b>
+            </div>
+          )}
+        </footer>
+      )}
+    </div>
+  );
+};
 
 export default LiveFrame;

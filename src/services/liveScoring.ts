@@ -6,7 +6,8 @@
  * Data yang tampil dibuat server (RPC live_session_control, migrasi 20261127), bukan oleh browser.
  */
 
-import { safeTenantLogoUrl } from '../utils/tenantLogo';
+import { normalizeSponsorLogos, safeTenantLogoUrl, SponsorLogo } from '../utils/tenantLogo';
+import { LiveSettings, normalizeLiveSettings } from '../live/liveSettings';
 
 const env = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {}) as Record<string, string | undefined>;
 const SUPABASE_URL = (env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -283,6 +284,82 @@ export async function fetchLivePublicState(tenantCode: string, timeoutMs = 8000)
     return normalizeLivePublicState(await res.json());
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export interface LiveBranding {
+  logoUrl: string;
+  sponsorLogos: SponsorLogo[];
+}
+
+const restHeaders = () => ({
+  apikey: SUPABASE_ANON_KEY,
+  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  'Content-Type': 'application/json',
+  Accept: 'application/json'
+});
+
+/**
+ * Logo penyelenggara + logo pendukung (RPC get_live_branding, migrasi 20261202). Dibaca SEKALI saat
+ * halaman dibuka, terpisah dari data sesi, agar gambar tidak terunduh ulang di setiap pembaruan.
+ * null = gagal / belum tersedia (pakai logo dari data lama bila ada).
+ */
+export async function fetchLiveBranding(tenantCode: string, timeoutMs = 8000): Promise<LiveBranding | null> {
+  if (!isLiveScoringConfigured() || typeof fetch === 'undefined') return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_live_branding`, {
+      method: 'POST',
+      headers: restHeaders(),
+      body: JSON.stringify({ p_tenant_code: tenantCode }),
+      signal: controller?.signal
+    });
+    if (!res.ok) return null;
+    const r = ((await res.json()) || {}) as Record<string, unknown>;
+    return { logoUrl: safeTenantLogoUrl(r.tenant_logo_url), sponsorLogos: normalizeSponsorLogos(r.sponsor_logos) };
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const LIVE_SETTINGS_CACHE = 'mtq_live_settings_v1';
+
+/** Pengaturan layar Live tersimpan di perangkat (tampil langsung saat dibuka lagi). */
+export function getCachedLiveSettings(): LiveSettings {
+  try {
+    const raw = localStorage.getItem(LIVE_SETTINGS_CACHE);
+    return normalizeLiveSettings(raw ? JSON.parse(raw) : {});
+  } catch {
+    return normalizeLiveSettings({});
+  }
+}
+
+/** Pengaturan layar Live dari Konten Situs (site_content key 'live'); bawaan bila belum ada. */
+export async function fetchLiveSettings(timeoutMs = 6000): Promise<LiveSettings> {
+  if (!isLiveScoringConfigured() || typeof fetch === 'undefined') return getCachedLiveSettings();
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/site_content?key=eq.live&select=content`, {
+      headers: restHeaders(),
+      signal: controller?.signal
+    });
+    if (!res.ok) return getCachedLiveSettings();
+    const rows = (await res.json()) as Array<{ content?: unknown }>;
+    const content = rows?.[0]?.content ?? {};
+    try {
+      localStorage.setItem(LIVE_SETTINGS_CACHE, JSON.stringify(content));
+    } catch {
+      /* abaikan */
+    }
+    return normalizeLiveSettings(content);
+  } catch {
+    return getCachedLiveSettings();
   } finally {
     if (timer) clearTimeout(timer);
   }

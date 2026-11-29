@@ -525,7 +525,7 @@ export async function parseWorkbookToRows(
  * Impor juga dipakai untuk MEMPERBARUI peserta yang sudah ada:
  * - dicocokkan lewat Kode Peserta; bila kode kosong, lewat Nama + Grup + Cabang (harus tepat satu);
  * - sel yang terisi menggantikan data lama, sel KOSONG tidak menghapus apa pun;
- * - nomor hasil undian babak tidak pernah disentuh (kolom "Nomor Undian Babak" diabaikan).
+ * - nomor undian tidak diimpor: nomor undian melekat pada babak (kolom nomor undian di berkas diabaikan).
  */
 export function validateParticipantImportRows(
   rawRows: Record<string, unknown>[],
@@ -540,7 +540,6 @@ export function validateParticipantImportRows(
 ): ImportBatchValidationSummary<ParsedParticipantImportRow> {
   const seenParticipantCodes = new Set<string>();
   const seenExistingIds = new Set<string>();
-  const seenBranchLottery = new Set<string>();
   const lower = (v?: string) => (v || '').trim().toLowerCase();
 
   const existingByCode = new Map(
@@ -582,7 +581,8 @@ export function validateParticipantImportRows(
       'participant_code',
       'nomor_peserta',
     ]).toUpperCase();
-    const lotteryRaw = findCellValue(raw, ['nomor_undian', 'no_undian', 'undian', 'lottery_number']);
+    // Kolom nomor undian di berkas lama diabaikan: nomor undian melekat pada babak
+    // (diundi / diatur manual di Bank Soal & Maqra → Nomor Undian), bukan pada data peserta.
     const nameRaw = findCellValue(raw, ['nama_lengkap', 'nama_peserta', 'nama', 'name']);
     const fatherRaw = findCellValue(raw, ['nama_ayah', 'bin_binti', 'ayah', 'father_name']);
     const birthRaw = findCellValue(raw, ['tanggal_lahir', 'tgl_lahir', 'tanggal_kelahiran', 'birth_date']);
@@ -651,7 +651,7 @@ export function validateParticipantImportRows(
     const name = nameRaw || existing?.name || '';
     const fatherName = fatherRaw || existing?.fatherName || '';
     const adminSequenceNumber = adminSequenceRaw || existing?.adminSequenceNumber || (existing ? '' : String(idx + 1));
-    const lotteryNumber = lotteryRaw || existing?.lotteryNumber || '';
+    const lotteryNumber = existing?.lotteryNumber || '';
     const originInstitution = institutionRaw || existing?.originInstitution || '';
 
     let birthDate = existing?.birthDate || '';
@@ -664,7 +664,6 @@ export function validateParticipantImportRows(
 
     if (!name) errors.push('Nama lengkap peserta wajib diisi.');
     if (!participantId) errors.push('ID/Kode peserta wajib diisi.');
-    if (!existing && !lotteryNumber) warnings.push('Nomor undian kosong; nomor akan diberikan saat undian babak.');
 
     let gender: 'Putra' | 'Putri' = existing?.gender || 'Putra';
     if (genderRaw || !existing) {
@@ -733,14 +732,6 @@ export function validateParticipantImportRows(
       }
     }
 
-    if (matchedBranch && lotteryRaw) {
-      const branchLotteryKey = `${matchedBranch.id}::${lotteryRaw}`;
-      if (seenBranchLottery.has(branchLotteryKey)) {
-        errors.push(`Duplikasi Nomor Undian "${lotteryRaw}" pada cabang "${matchedBranch.name}" di dalam file.`);
-      }
-      seenBranchLottery.add(branchLotteryKey);
-    }
-
     const validStatuses = ['Menunggu', 'Berlangsung', 'Lolos', 'Gugur', 'Final'] as const;
     const matchedStatus =
       validStatuses.find((st) => st.toLowerCase() === statusRaw.toLowerCase()) ||
@@ -786,7 +777,6 @@ export function validateParticipantImportRows(
       };
       diff('Kode Peserta', existing.participantId, data.participantId);
       diff('No Urut', existing.adminSequenceNumber, data.adminSequenceNumber);
-      diff('Nomor Undian Pendaftaran', existing.lotteryNumber, data.lotteryNumber);
       diff('Nama', existing.name, data.name);
       diff('Nama Ayah', existing.fatherName, data.fatherName);
       diff('Tanggal Lahir', existing.birthDate, data.birthDate);
@@ -1205,7 +1195,6 @@ export async function downloadParticipantExcelTemplate(context: {
     {
       No_Urut_Administratif: '001',
       ID_Peserta: 'TLW-101',
-      Nomor_Undian: '15',
       Nama_Lengkap: 'Ahmad Zaki Mubarak',
       Nama_Ayah: 'H. Abdullah Mubarak',
       Tanggal_Lahir: '31/12/2012',

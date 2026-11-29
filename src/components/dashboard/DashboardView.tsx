@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { applyStageLotteryNumbers } from '../../utils/participantSort';
+import { applyStageLotteryNumbers, filterParticipantsInActiveStages } from '../../utils/participantSort';
 import {
   Users,
   Building,
@@ -26,7 +26,8 @@ export const DashboardView: React.FC = () => {
     setSelectedParticipantId,
     activityLogs,
     getParticipantProgress,
-    questions
+    questions,
+    stages
   } = useMtq();
   // Nomor undian yang tampil = hasil undian babak (bila sudah diundi)
   const participants = useMemo(
@@ -51,8 +52,15 @@ export const DashboardView: React.FC = () => {
   const completionPercentage =
     totalUniqueParticipants > 0 ? Math.round((lengkapCount / totalUniqueParticipants) * 100) : 0;
 
+  // Peserta yang babaknya masih berjalan (babak yang sudah disahkan/selesai tidak ditampilkan di kartu sesi aktif)
+  const activeStageParticipants = React.useMemo(
+    () => filterParticipantsInActiveStages(tenantParticipants, stages, tenantStageParticipations),
+    [tenantParticipants, stages, tenantStageParticipations]
+  );
+
   // Real ongoing participant actively being scored or latest active
   const ongoingParticipant = React.useMemo(() => {
+    const tenantParticipants = activeStageParticipants;
     const inProgPart = tenantParticipants.find(
       (p) =>
         getParticipantProgress(p.id) === 'Berlangsung' ||
@@ -91,7 +99,7 @@ export const DashboardView: React.FC = () => {
     }
 
     return tenantParticipants[0] || null;
-  }, [tenantParticipants, assessments, currentTenant.id, getParticipantProgress, selectedParticipantId]);
+  }, [activeStageParticipants, assessments, currentTenant.id, getParticipantProgress, selectedParticipantId]);
 
   const handleOpenActiveScoring = () => {
     if (ongoingParticipant) {
@@ -150,7 +158,7 @@ export const DashboardView: React.FC = () => {
             {ongoingParticipant ? (
               <div className="space-y-1">
                 <p className="text-xs text-emerald-300 font-mono tabular-nums">
-                  NOMOR UNDIAN #{ongoingParticipant.lotteryNumber} · {ongoingParticipant.participantId}
+                  {ongoingParticipant.lotteryNumber?.trim() ? `NOMOR UNDIAN #${ongoingParticipant.lotteryNumber}` : 'BELUM DIUNDI'} · {ongoingParticipant.participantId} · BABAK {ongoingParticipant.stageName.toUpperCase()}
                 </p>
                 <h3 className="text-2xl font-extrabold text-white">
                   {ongoingParticipant.name}
@@ -162,10 +170,12 @@ export const DashboardView: React.FC = () => {
             ) : (
               <div className="py-2">
                 <p className="text-base font-bold text-emerald-100">
-                  Tidak ada peserta yang sedang dinilai saat ini
+                  {activeStageParticipants.length === 0 ? 'Tidak ada sesi penilaian aktif' : 'Tidak ada peserta yang sedang dinilai saat ini'}
                 </p>
                 <p className="text-xs text-emerald-300/80 mt-1">
-                  Pilih peserta dari antrean penjurian dewan hakim untuk memulai penilaian mimbar musabaqah.
+                  {activeStageParticipants.length === 0
+                    ? 'Semua babak yang berisi peserta sudah disahkan atau selesai.'
+                    : 'Pilih peserta dari antrean penjurian dewan hakim untuk memulai penilaian mimbar musabaqah.'}
                 </p>
               </div>
             )}
@@ -206,7 +216,7 @@ export const DashboardView: React.FC = () => {
             <div className="space-y-2">
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
                 <span className="font-medium text-slate-700">Babak Aktif:</span>
-                <span className="font-bold text-emerald-800 font-mono">Penyisihan</span>
+                <span className="font-bold text-emerald-800 font-mono">{ongoingParticipant?.stageName || '-'}</span>
               </div>
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
                 <span className="font-medium text-slate-700">Peserta Lengkap:</span>

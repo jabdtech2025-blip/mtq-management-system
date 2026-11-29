@@ -22,7 +22,7 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { Kafilah, Participant } from '../../types/mtq';
 import { ageFromBirthDate, formatBirthDate, validateBirthDate } from '../../utils/birthDate';
-import { resolveDrawnLotteryNumbers } from '../../utils/participantSort';
+import { applyStageLotteryNumbers, stageLotteryHistory } from '../../utils/participantSort';
 import { AppModal } from '../common/AppModal';
 import {
   downloadParticipantExcelTemplate,
@@ -62,19 +62,19 @@ export const KafilahPesertaView: React.FC = () => {
 
   const groupLabel = currentTenant?.groupLabel || 'Kafilah / Utusan';
 
-  // Nomor undian resmi hasil undian babak (disimpan per babak). Diambil dari babak terakhir
-  // (urutan babak tertinggi) yang sudah punya nomor; bila belum ada, pakai nomor pendaftaran.
-  const drawnLotteryByParticipant = useMemo(
-    () => resolveDrawnLotteryNumbers(stageParticipations, stages, currentTenant?.id || ''),
-    [stageParticipations, stages, currentTenant?.id]
-  );
+  // Nomor undian melekat pada BABAK (stage_participations): yang tampil adalah nomor undian babak
+  // peserta saat ini. Babak yang belum diundi tampil "Belum diundi".
+  const stageLotteryById = useMemo(() => {
+    const map = new Map<string, string>();
+    applyStageLotteryNumbers(participants, stageParticipations).forEach((p) => map.set(p.id, p.lotteryNumber));
+    return map;
+  }, [participants, stageParticipations]);
 
-  /** Nomor undian yang ditampilkan: hasil undian babak terakhir, atau nomor pendaftaran. */
-  const lotteryOf = (p: Participant): { number: string; stageName?: string } => {
-    const drawn = drawnLotteryByParticipant.get(p.id);
-    if (drawn) return { number: drawn.number, stageName: drawn.stageName };
-    return { number: (p.lotteryNumber || '').trim() };
-  };
+  /** Nomor undian babak peserta saat ini (kosong = belum diundi). */
+  const lotteryOf = (p: Participant): { number: string; stageName?: string } => ({
+    number: (stageLotteryById.get(p.id) || '').trim(),
+    stageName: p.stageName
+  });
   const canVerifyParticipants = currentUser?.role === 'admin' || currentUser?.role === 'superadmin';
 
   // Dual View Mode: 'peserta' (Per Peserta - 1st option) | 'grup' (Per Grup / Kafilah - 2nd option)
@@ -178,7 +178,6 @@ export const KafilahPesertaView: React.FC = () => {
   const [partBranchName, setPartBranchName] = useState<string>('');
   const [partStageName, setPartStageName] = useState<string>('');
   const [partStatus, setPartStatus] = useState<'Menunggu' | 'Berlangsung' | 'Lolos' | 'Gugur' | 'Final'>('Menunggu');
-  const [partLottery, setPartLottery] = useState<string>('');
   const [partFormError, setPartFormError] = useState<string>('');
   // Babak yang tersedia di formulir: milik cabang terpilih atau babak umum, diurutkan, tanpa nama kembar
   const stagesForSelectedBranch = useMemo(() => {
@@ -256,7 +255,7 @@ export const KafilahPesertaView: React.FC = () => {
         }
         return a.name.localeCompare(b.name);
       });
-  }, [participants, searchQuery, filterKafilahId, filterBranch, filterStage, filterStatus, filterVerification, sortBy, drawnLotteryByParticipant]);
+  }, [participants, searchQuery, filterKafilahId, filterBranch, filterStage, filterStatus, filterVerification, sortBy, stageLotteryById]);
 
   const totalPages = Math.max(1, Math.ceil(filteredParticipants.length / pageSize));
   const paginatedParticipants = useMemo(() => {
@@ -285,7 +284,6 @@ export const KafilahPesertaView: React.FC = () => {
     setPartBranchName(defaultCabang);
     setPartStageName(defaultStage);
     setPartStatus('Menunggu');
-    setPartLottery(String(participants.length + 1).padStart(2, '0'));
     setPartFormError('');
     setIsAddParticipantOpen(true);
   };
@@ -305,7 +303,6 @@ export const KafilahPesertaView: React.FC = () => {
     setPartBranchName(p.branchName);
     setPartStageName(p.stageName || 'Penyisihan');
     setPartStatus(p.status);
-    setPartLottery(p.lotteryNumber);
     setPartFormError('');
     setIsAddParticipantOpen(false);
   };
@@ -355,8 +352,7 @@ export const KafilahPesertaView: React.FC = () => {
         branchName: partBranchName,
         stageId: matchedStage?.id,
         stageName: partStageName,
-        status: partStatus,
-        lotteryNumber: partLottery.trim()
+        status: partStatus
       });
       if (!updRes.success) {
         setPartFormError(updRes.message);
@@ -373,8 +369,8 @@ export const KafilahPesertaView: React.FC = () => {
     const res = addParticipant({
       adminSequenceNumber: partAdminSeq.trim() || `ADM-${String(participants.length + 1).padStart(3, '0')}`,
       participantId: partIdCode.trim() || `PST-${String(participants.length + 1).padStart(3, '0')}`,
-      // Boleh kosong: nomor undian resmi diberikan saat undian babak di Bank Soal & Maqra
-      lotteryNumber: partLottery.trim(),
+      // Nomor undian melekat pada babak: diberikan lewat undian / atur manual di Bank Soal & Maqra
+      lotteryNumber: '',
       name: partName.trim(),
       fatherName: partFatherName.trim(),
       birthDate: partBirthDate || undefined,
@@ -1519,12 +1515,15 @@ export const KafilahPesertaView: React.FC = () => {
               <span className="text-xs font-bold uppercase text-slate-400 block">14. Nomor Tampil / Undian</span>
               <span className="font-mono font-bold text-slate-900 mt-0.5 block">
                 {lotteryOf(detailParticipant).number || 'Belum diundi'}
-                {lotteryOf(detailParticipant).stageName && (
-                  <span className="ml-1 font-sans font-medium text-slate-500">
-                    (hasil undian babak {lotteryOf(detailParticipant).stageName})
-                  </span>
-                )}
+                <span className="ml-1 font-sans font-medium text-slate-500">(babak {detailParticipant.stageName})</span>
               </span>
+              {stageLotteryHistory(detailParticipant.id, stageParticipations, stages).length > 1 && (
+                <span className="block mt-1 text-xs text-slate-600" data-testid="detail-lottery-history">
+                  {stageLotteryHistory(detailParticipant.id, stageParticipations, stages)
+                    .map((h) => `${h.stageName} ${h.number ? `#${h.number}` : '(belum diundi)'}`)
+                    .join(' · ')}
+                </span>
+              )}
             </div>
             <div className="sm:col-span-2 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
               <span className="text-xs font-bold uppercase text-emerald-800 block">
@@ -1606,16 +1605,15 @@ export const KafilahPesertaView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  14. Nomor Undian Tampil <span className="font-normal text-slate-400">(opsional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={partLottery}
-                  onChange={(e) => setPartLottery(e.target.value)}
-                  placeholder="Kosongkan bila belum diundi"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono outline-none focus:ring-1 focus:ring-emerald-700"
-                />
+                <span className="block text-xs font-semibold text-slate-700 mb-1">14. Nomor Undian</span>
+                <div className="w-full px-3 py-2 text-xs border border-dashed border-slate-200 rounded-lg bg-slate-50 text-slate-600">
+                  {editingParticipant && lotteryOf(editingParticipant).number
+                    ? `#${lotteryOf(editingParticipant).number} (Babak ${editingParticipant.stageName})`
+                    : 'Belum diundi'}
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    Nomor undian melekat pada babak. Atur di Bank Soal &amp; Maqra → Nomor Undian.
+                  </span>
+                </div>
               </div>
             </div>
 

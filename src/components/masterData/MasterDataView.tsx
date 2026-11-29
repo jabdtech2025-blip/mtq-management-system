@@ -22,6 +22,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
+import { CopyErrorCategoriesModal } from './CopyErrorCategoriesModal';
 import {
   eligibleCombinedSourceStages,
   formatCombinedFormula,
@@ -103,6 +104,7 @@ export const MasterDataView: React.FC = () => {
   // Categories Modal State
   const [editingCategory, setEditingCategory] = useState<ErrorCategory | null>(null);
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
+  const [isCopyCategoriesOpen, setIsCopyCategoriesOpen] = useState(false);
   const [catName, setCatName] = useState('');
   const [catCode, setCatCode] = useState('');
   const [catScope, setCatScope] = useState('');
@@ -755,6 +757,16 @@ export const MasterDataView: React.FC = () => {
                 Setiap kategori wajib terhubung ke bidang rubrik yang valid untuk memastikan potongan nilai terisolasi dan tidak salah potong.
               </p>
             </div>
+            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCopyCategoriesOpen(true)}
+              data-testid="open-copy-categories"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Salin dari Rubrik Lain</span>
+            </button>
             <button
               onClick={() => {
                 setEditingCategory(null);
@@ -770,6 +782,7 @@ export const MasterDataView: React.FC = () => {
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Kategori</span>
             </button>
+            </div>
           </div>
 
           <table className="w-full text-left border-collapse text-xs">
@@ -1554,6 +1567,12 @@ export const MasterDataView: React.FC = () => {
           </table>
         </div>
       )}
+
+      <CopyErrorCategoriesModal
+        isOpen={isCopyCategoriesOpen}
+        onClose={() => setIsCopyCategoriesOpen(false)}
+        onDone={(text) => setFeedbackMessage({ type: 'success', text })}
+      />
 
       {/* Add / Edit Category Modal with Relational Field Selector */}
       {isAddCategoryOpen && (

@@ -584,6 +584,14 @@ export async function runSupabaseTests(): Promise<{
     path.resolve(process.cwd(), 'supabase/migrations/20261130_birth_date_lottery_guard.sql'),
     'utf-8'
   );
+  const stageLottery20261201Sql = fs.readFileSync(
+    path.resolve(process.cwd(), 'supabase/migrations/20261201_stage_lottery_manual.sql'),
+    'utf-8'
+  );
+  const liveBranding20261202Sql = fs.readFileSync(
+    path.resolve(process.cwd(), 'supabase/migrations/20261202_live_branding_settings.sql'),
+    'utf-8'
+  );
   const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8');
 
   // 36. Honest connection state & schema_missing detection
@@ -714,6 +722,8 @@ export async function runSupabaseTests(): Promise<{
       await pg.exec(optionalLottery20261128Sql);
       await pg.exec(tenantLogo20261129Sql);
       await pg.exec(birthDate20261130Sql);
+      await pg.exec(stageLottery20261201Sql);
+      await pg.exec(liveBranding20261202Sql);
       // Data uji lama menyisipkan stage_participations langsung (sebagai superuser) ke babak-babak acak.
       // Flag sesi ini mengizinkan setup tersebut; tes K1 mematikannya secara eksplisit.
       await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
@@ -3963,6 +3973,8 @@ export async function runSupabaseTests(): Promise<{
       await asSuper(optionalLottery20261128Sql);
       await asSuper(tenantLogo20261129Sql);
       await asSuper(birthDate20261130Sql);
+      await asSuper(stageLottery20261201Sql);
+      await asSuper(liveBranding20261202Sql);
     } catch (e: any) {
       t7RerunOk = false;
       t7RerunError = String(e?.message || e);
@@ -4554,9 +4566,10 @@ export async function runSupabaseTests(): Promise<{
       runAs(who, `UPDATE tenants SET logo_url = ${value === null ? 'NULL' : `'${value}'`} WHERE id = '${tenantJabarId}' RETURNING logo_url`);
     const lgLink = await lgSet(mvSuperId, 'https://contoh.id/logo.png');
     const lgSessLink = await pg.query<{ u: string }>(`SELECT tenant_logo_url AS u FROM live_sessions WHERE stage_id = '${lvStage}'`);
-    const lgPublicLink = await lvGet();
+    const lvBrand = () => lvAnon(`SELECT get_live_branding('${lvCode?.toLowerCase()}') AS r`);
+    const lgPublicLink = await lvBrand();
     const lgData = await lgSet(mvSuperId, lgPng);
-    const lgPublicData = await lvGet();
+    const lgPublicData = await lvBrand();
     const lgBadJs = await lgSet(mvSuperId, 'javascript:alert(1)');
     const lgBadHttp = await lgSet(mvSuperId, 'http://contoh.id/logo.png');
     const lgBadSvg = await lgSet(mvSuperId, 'data:image/svg+xml;base64,PHN2Zz4=');
@@ -4571,19 +4584,22 @@ export async function runSupabaseTests(): Promise<{
     const lgSessNew = await pg.query<{ u: string }>(`SELECT tenant_logo_url AS u FROM live_sessions WHERE stage_id = '${lgStage2}'`);
     await runAs(igAdminId, `SELECT live_session_control('${lgStage2}'::uuid, 'stop', NULL, NULL, NULL) AS r`);
     const lgClear = await lgSet(mvSuperId, null);
-    const lgPublicCleared = await lvGet();
+    const lgPublicCleared = await lvBrand();
+    const lgSessionsJson = JSON.stringify((await lvGet()).rows[0]?.r || {});
     assert(
-      '97j. Logo Penyelenggara: superadmin menyimpan tautan https:// atau data URI gambar; logo tersalin ke sesi Live dan terbaca publik lewat get_live_sessions; javascript:, http://, SVG, dan logo terlalu besar ditolak; anon tidak bisa mengubah',
+      '97j. Logo Penyelenggara: superadmin menyimpan tautan https:// atau data URI gambar; logo terbaca publik lewat get_live_branding (dibaca sekali) tetapi tidak ada di get_live_sessions maupun di data sesi Live (realtime); javascript:, http://, SVG, dan logo terlalu besar ditolak; anon tidak bisa mengubah',
       lgLink.ok && lgLink.rows[0]?.logo_url === 'https://contoh.id/logo.png' &&
-        lgSessLink.rows[0]?.u === 'https://contoh.id/logo.png' &&
+        // Sejak 20261202 logo tidak lagi disimpan di data sesi Live (tidak ikut realtime)
+        (lgSessLink.rows[0]?.u ?? null) === null &&
         lgPublicLink.rows[0]?.r?.tenant_logo_url === 'https://contoh.id/logo.png' &&
         lgData.ok && lgPublicData.rows[0]?.r?.tenant_logo_url === lgPng &&
         !lgBadJs.ok && /tenants_logo_url_check/.test(lgBadJs.error) &&
         !lgBadHttp.ok && !lgBadSvg.ok && !lgBadBig.ok &&
         lgAfterBad.rows[0]?.u === lgPng &&
         lgAfterAnon.rows[0]?.u === lgPng &&
-        lgSessNew.rows[0]?.u === lgPng &&
-        lgClear.ok && lgPublicCleared.rows[0]?.r?.tenant_logo_url === null,
+        (lgSessNew.rows[0]?.u ?? null) === null &&
+        lgClear.ok && lgPublicCleared.rows[0]?.r?.tenant_logo_url === null &&
+        !lgSessionsJson.includes('tenant_logo_url'),
       `link: ${lgLink.error} ${JSON.stringify(lgLink.rows)}; sess: ${JSON.stringify(lgSessLink.rows)}; pub: ${JSON.stringify(lgPublicLink.rows[0]?.r?.tenant_logo_url)} ${lgPublicLink.error}; data: ${lgData.error}; js: ${lgBadJs.error}; http: ${lgBadHttp.ok}; svg: ${lgBadSvg.ok}; big: ${lgBadBig.ok}; after: ${lgAfterBad.rows[0]?.u?.slice(0, 30)}; anon: ${lgAnonUpdate.ok} ${lgAnonUpdate.error} ${lgAfterAnon.rows[0]?.u?.slice(0, 30)}; new: ${JSON.stringify(lgSessNew.rows)}; clear: ${lgClear.error} ${JSON.stringify(lgPublicCleared.rows[0]?.r?.tenant_logo_url)}`
     );
 
@@ -4628,6 +4644,86 @@ export async function runSupabaseTests(): Promise<{
         bdAfterEmpty === '1931' && bdAfterChange === '07' &&
         bdRestored === '04' && bdKeptA === '07',
       `birth: ${bdSetBirth.error} ${JSON.stringify(bdSetBirth.rows)}; old: ${bdOldError}; start: ${bdStart.error} age=${bdAge}; public: ${bdPublic.slice(0, 300)}; hide: ${JSON.stringify(bdHide.rows[0]?.r?.display?.participant)}; empty: ${bdAfterEmpty}; change: ${bdAfterChange}; restored: ${bdRestored}; keptA: ${bdKeptA}`
+    );
+
+    // ---------- 97l. Nomor undian melekat pada babak + atur manual ----------
+    const slNextRows = await pg.query<{ id: string; participant_id: string; l: string }>(
+      `SELECT id, participant_id, COALESCE(lottery_number, '') AS l FROM stage_participations WHERE stage_id = '${mfNext}' ORDER BY participant_id`
+    );
+    const slA = slNextRows.rows.find((r) => r.participant_id === mfA.pId);
+    const slB = slNextRows.rows.find((r) => r.participant_id === mfB.pId);
+    const slSet = (who: string, stageId: string, entries: Array<{ id?: string; n: string }>) =>
+      runAs(
+        who,
+        `SELECT set_stage_lottery_numbers('${stageId}'::uuid, '${JSON.stringify(entries.map((e) => ({ stage_participation_id: e.id, lottery_number: e.n })))}'::jsonb) AS r`
+      );
+    const slOk = await slSet(igAdminId, mfNext, [{ id: slA?.id, n: '02' }, { id: slB?.id, n: '01' }]);
+    const slAfterOk = await pg.query<{ id: string; l: string }>(`SELECT id, lottery_number AS l FROM stage_participations WHERE stage_id = '${mfNext}'`);
+    const slDup = await slSet(igAdminId, mfNext, [{ id: slA?.id, n: '01' }]);
+    const slBad = await slSet(igAdminId, mfNext, [{ id: slA?.id, n: '1;DROP' }]);
+    const slOther = await slSet(igAdminId, mfNext, [{ id: mfA.spId, n: '09' }]);
+    const slJudge = await slSet(igJudgeAllId, mfNext, [{ id: slA?.id, n: '07' }]);
+    const slAnon = await lvAnon(`SELECT set_stage_lottery_numbers('${mfNext}'::uuid, '[]'::jsonb) AS r`);
+    const slLocked = await slSet(igAdminId, mfStage, [{ id: mfA.spId, n: '99' }]);
+    const slClear = await slSet(igAdminId, mfNext, [{ id: slA?.id, n: '' }]);
+    const slAfterClear = (await pg.query<{ l: string }>(`SELECT lottery_number AS l FROM stage_participations WHERE id = '${slA?.id}'`)).rows[0]?.l;
+    const slAudit = await pg.query<{ summary: string }>(
+      `SELECT summary FROM audit_logs WHERE action = 'LOTTERY_MANUAL_SET' AND target LIKE 'IG Final Multi Bidang%' ORDER BY created_at`
+    );
+    assert(
+      '97l. Nomor Undian per Babak: peserta yang lolos masuk babak berikutnya tanpa nomor undian; admin mengatur nomor manual; nomor kembar, format salah, peserta babak lain, hakim, anon, dan babak yang sudah disahkan ditolak; nomor bisa dikosongkan lewat RPC; perubahan tercatat di audit',
+      slNextRows.rows.length === 2 && slA?.l === '' && slB?.l === '' &&
+        slOk.ok && slOk.rows[0]?.r?.changed === 2 &&
+        slAfterOk.rows.find((r) => r.id === slA?.id)?.l === '02' && slAfterOk.rows.find((r) => r.id === slB?.id)?.l === '01' &&
+        !slDup.ok && slDup.error.includes('LOTTERY_DUPLICATE') &&
+        !slBad.ok && slBad.error.includes('LOTTERY_INVALID') &&
+        !slOther.ok && slOther.error.includes('LOTTERY_INVALID_PARTICIPANT') &&
+        !slJudge.ok && slJudge.error.includes('Otorisasi ditolak') &&
+        !slAnon.ok && slAnon.error.includes('permission denied') &&
+        !slLocked.ok && slLocked.error.includes('STAGE_RESULT_LOCKED') &&
+        slClear.ok && slAfterClear === '' &&
+        slAudit.rows.length === 2 && slAudit.rows[0].summary.includes('MF Peserta A: - → 02'),
+      `next: ${JSON.stringify(slNextRows.rows)}; ok: ${slOk.error} ${JSON.stringify(slOk.rows[0]?.r?.changed)}; dup: ${slDup.error}; bad: ${slBad.error}; other: ${slOther.error}; judge: ${slJudge.error}; anon: ${slAnon.error}; locked: ${slLocked.error}; clear: ${slClear.error} ${slAfterClear}; audit: ${JSON.stringify(slAudit.rows)}`
+    );
+
+    // ---------- 97m. Logo pendukung & pengaturan layar Live (Konten Situs) ----------
+    const spLogos = JSON.stringify([
+      { url: 'https://contoh.id/mahad.png', name: "Ma'had" },
+      { url: 'data:image/png;base64,iVBORw0KGgo=', name: 'Tim' }
+    ]).replace(/'/g, "''");
+    const spSet = (who: string, value: string) =>
+      runAs(who, `UPDATE tenants SET live_sponsor_logos = '${value}'::jsonb WHERE id = '${tenantJabarId}' RETURNING live_sponsor_logos`);
+    const spOk = await spSet(mvSuperId, spLogos);
+    const spPublic = await lvAnon(`SELECT get_live_branding('${lvCode?.toLowerCase()}') AS r`);
+    const spTooMany = await spSet(mvSuperId, JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ url: `https://contoh.id/${i}.png` }))));
+    const spBadUrl = await spSet(mvSuperId, JSON.stringify([{ url: 'javascript:alert(1)' }]));
+    const spBigData = await spSet(mvSuperId, JSON.stringify([{ url: 'data:image/png;base64,' + 'A'.repeat(80001) }]));
+    const spAnonWrite = await lvAnon(`UPDATE tenant_live_branding SET sponsor_logos = '[]'::jsonb`);
+    const spAnonRead = await lvAnon(`SELECT jsonb_array_length(sponsor_logos) AS n FROM tenant_live_branding WHERE tenant_id = '${tenantJabarId}'`);
+    const spSessCol = await pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM live_sessions WHERE tenant_logo_url IS NOT NULL`);
+    const scLiveSuper = await runAs(mvSuperId, `INSERT INTO site_content (key, content) VALUES ('live', '{"scale":"besar"}'::jsonb) ON CONFLICT (key) DO UPDATE SET content = EXCLUDED.content RETURNING key`);
+    const scLiveAdmin = await runAs(igAdminId, `UPDATE site_content SET content = '{"scale":"kecil"}'::jsonb WHERE key = 'live' RETURNING key`);
+    const scLiveAnon = await lvAnon(`SELECT content ->> 'scale' AS s FROM site_content WHERE key = 'live'`);
+    let scBadKey = '';
+    try {
+      await asSuper(`INSERT INTO site_content (key, content) VALUES ('lain', '{}'::jsonb)`);
+    } catch (e: any) {
+      scBadKey = String(e?.message || e);
+    }
+    const spPublicLogos = spPublic.rows[0]?.r?.sponsor_logos || [];
+    assert(
+      '97m. Layar Live: superadmin menyimpan maks. 6 logo pendukung (https/data URI) yang terbaca publik lewat get_live_branding; >6 logo, javascript:, dan data URI terlalu besar ditolak; anon hanya bisa membaca; logo tidak tersimpan di sesi Live; pengaturan Konten Situs key "live" hanya bisa diubah superadmin dan terbaca publik',
+      spOk.ok && Array.isArray(spPublicLogos) && spPublicLogos.length === 2 && spPublicLogos[0]?.name === "Ma'had" &&
+        !spTooMany.ok && /tenants_live_sponsor_logos_check/.test(spTooMany.error) &&
+        !spBadUrl.ok && !spBigData.ok &&
+        !spAnonWrite.ok &&
+        spAnonRead.ok && Number(spAnonRead.rows[0]?.n) === 2 &&
+        Number(spSessCol.rows[0]?.n) === 0 &&
+        scLiveSuper.ok && scLiveSuper.rows[0]?.key === 'live' &&
+        (scLiveAdmin.ok ? scLiveAdmin.rows.length === 0 : true) &&
+        scLiveAnon.ok && scLiveAnon.rows[0]?.s === 'besar' &&
+        /site_content_key_check/.test(scBadKey),
+      `ok: ${spOk.error}; public: ${JSON.stringify(spPublicLogos).slice(0, 200)}; many: ${spTooMany.error}; bad: ${spBadUrl.ok}; big: ${spBigData.ok}; anonW: ${spAnonWrite.ok} ${spAnonWrite.error}; anonR: ${spAnonRead.error} ${JSON.stringify(spAnonRead.rows)}; sessCol: ${JSON.stringify(spSessCol.rows)}; scSuper: ${scLiveSuper.error}; scAdmin: ${scLiveAdmin.ok} ${JSON.stringify(scLiveAdmin.rows)} ${scLiveAdmin.error}; scAnon: ${JSON.stringify(scLiveAnon.rows)} ${scLiveAnon.error}; badKey: ${scBadKey}`
     );
 
     // ---------- 98. J6: tidak ada lagi tebakan bidang berdasarkan nama ----------

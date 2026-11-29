@@ -20,9 +20,10 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { CompetitionStage, Question } from '../../types/mtq';
 import { AppModal } from '../common/AppModal';
+import { StageLotteryManualPanel } from './StageLotteryManualPanel';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { validateMaqraAssignmentForParticipant } from '../../services/scoringEngine';
-import { sortParticipantsByName } from '../../utils/participantSort';
+import { sortParticipantsByName, applyStageLotteryNumbers } from '../../utils/participantSort';
 import { isSameStageId, resolveStageForBranch } from '../../services/stageResolver';
 import {
   getAllSurahs,
@@ -87,7 +88,8 @@ export const BankSoalView: React.FC = () => {
     addQuestion,
     updateQuestion,
     deleteQuestion,
-    participants,
+    participants: rawParticipants,
+    stageParticipations,
     addQuestionToParticipant,
     removeQuestionFromParticipant,
     commitLotteryDrawResults,
@@ -97,8 +99,13 @@ export const BankSoalView: React.FC = () => {
     stages,
     cabangList
   } = useMtq();
+  // Nomor undian yang tampil = nomor undian babak peserta saat ini
+  const participants = useMemo(
+    () => applyStageLotteryNumbers(rawParticipants, stageParticipations),
+    [rawParticipants, stageParticipations]
+  );
 
-  const [activeTab, setActiveTab] = useState<'daftar_soal' | 'penetapan_soal' | 'riwayat_undian'>('daftar_soal');
+  const [activeTab, setActiveTab] = useState<'daftar_soal' | 'penetapan_soal' | 'nomor_undian' | 'riwayat_undian'>('daftar_soal');
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('Semua Cabang');
@@ -961,6 +968,8 @@ export const BankSoalView: React.FC = () => {
                 ? 'Cari kode soal, nama surah, atau judul maqra...'
                 : activeTab === 'penetapan_soal'
                 ? 'Cari nama santri, nomor undian, atau kode maqra...'
+                : activeTab === 'nomor_undian'
+                ? 'Cari nama peserta, kode, grup, atau nomor undian...'
                 : 'Cari riwayat undian, babak, cabang, atau nama peserta...'
             }
             className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 focus:bg-white text-slate-800 placeholder-slate-400 transition-all"
@@ -1015,6 +1024,17 @@ export const BankSoalView: React.FC = () => {
           }`}
         >
           <span>Penetapan Soal</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('nomor_undian')}
+          data-testid="tab-nomor-undian"
+          className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
+            activeTab === 'nomor_undian'
+              ? 'border-emerald-800 text-emerald-800'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <span>Nomor Undian</span>
         </button>
         <button
           onClick={() => setActiveTab('riwayat_undian')}
@@ -1247,6 +1267,11 @@ export const BankSoalView: React.FC = () => {
             </table>
           </div>
         </div>
+      )}
+
+      {/* Tab: Nomor Undian per babak (atur manual) */}
+      {activeTab === 'nomor_undian' && (
+        <StageLotteryManualPanel branchName={selectedBranch} stageName={selectedStage} searchQuery={searchQuery} />
       )}
 
       {/* Tab 3: Riwayat & Audit Undian Maqra */}

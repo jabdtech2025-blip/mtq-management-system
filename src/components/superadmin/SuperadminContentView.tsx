@@ -14,8 +14,10 @@ import {
   CheckCircle2,
   Info,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Radio
 } from 'lucide-react';
+import { LiveSettingsEditor } from './LiveSettingsEditor';
 import { useMtq } from '../../context/MtqContext';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { mapSitePageRow } from '../../services/publicContent';
@@ -750,7 +752,7 @@ const StatusMessage: React.FC<{ type: 'success' | 'error' | 'info'; text: string
 
 export const SuperadminContentView: React.FC = () => {
   const { isLiveSupabaseMode } = useMtq();
-  const [tab, setTab] = useState<'landing' | 'pages'>('landing');
+  const [tab, setTab] = useState<'landing' | 'pages' | 'live'>('landing');
   const canSave = isLiveSupabaseMode;
 
   return (
@@ -763,7 +765,7 @@ export const SuperadminContentView: React.FC = () => {
           </Badge>
         }
         title="Konten Situs"
-        description="Ubah teks dan gambar landing page, serta kelola halaman Panduan, Kebijakan Privasi, dan Ketentuan Penggunaan."
+        description="Ubah teks dan gambar landing page, kelola halaman Panduan, Kebijakan Privasi, dan Ketentuan Penggunaan, serta atur tampilan layar Live."
       />
 
       {!canSave && (
@@ -773,13 +775,20 @@ export const SuperadminContentView: React.FC = () => {
       <Tabs
         items={[
           { id: 'landing', label: 'Landing Page', icon: <LayoutTemplate className="h-4 w-4" /> },
-          { id: 'pages', label: 'Halaman', icon: <FileText className="h-4 w-4" /> }
+          { id: 'pages', label: 'Halaman', icon: <FileText className="h-4 w-4" /> },
+          { id: 'live', label: 'Halaman Live', icon: <Radio className="h-4 w-4" /> }
         ]}
         activeTab={tab}
-        onChange={(id) => setTab(id as 'landing' | 'pages')}
+        onChange={(id) => setTab(id as 'landing' | 'pages' | 'live')}
       />
 
-      {tab === 'landing' ? <LandingEditor canSave={canSave} /> : <PagesEditor canSave={canSave} />}
+      {tab === 'landing' ? (
+        <LandingEditor canSave={canSave} />
+      ) : tab === 'pages' ? (
+        <PagesEditor canSave={canSave} />
+      ) : (
+        <LiveSettingsEditor canSave={canSave} />
+      )}
     </div>
   );
 };

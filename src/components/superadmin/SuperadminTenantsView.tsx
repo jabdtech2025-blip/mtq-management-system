@@ -23,6 +23,8 @@ import {
 } from '../../utils/superadminGuard';
 import { SupervisionModal } from './SupervisionModal';
 import { TenantLogoField } from './TenantLogoField';
+import { TenantSponsorLogosField } from './TenantSponsorLogosField';
+import { SponsorLogo } from '../../utils/tenantLogo';
 
 export const SuperadminTenantsView: React.FC = () => {
   const {
@@ -58,6 +60,7 @@ export const SuperadminTenantsView: React.FC = () => {
   const [formEdition, setFormEdition] = useState('');
   const [formPeriod, setFormPeriod] = useState('2025 - 2026');
   const [formLogoUrl, setFormLogoUrl] = useState('');
+  const [formSponsorLogos, setFormSponsorLogos] = useState<SponsorLogo[]>([]);
   const [logoLinkError, setLogoLinkError] = useState<string | null>(null);
 
   const activeTenantsCount = tenants.filter((t) => t.status === 'Aktif').length;
@@ -78,6 +81,7 @@ export const SuperadminTenantsView: React.FC = () => {
     setFormEdition('Edisi XXXI - 2025');
     setFormPeriod('2025 - 2026');
     setFormLogoUrl('');
+    setFormSponsorLogos([]);
     setLogoLinkError(null);
     setIsModalOpen(true);
   };
@@ -92,6 +96,7 @@ export const SuperadminTenantsView: React.FC = () => {
     setFormEdition(t.edition || '');
     setFormPeriod(t.period || '2025 - 2026');
     setFormLogoUrl(t.logoUrl || '');
+    setFormSponsorLogos(t.liveSponsorLogos || []);
     setLogoLinkError(null);
     setIsModalOpen(true);
   };
@@ -116,7 +121,8 @@ export const SuperadminTenantsView: React.FC = () => {
           region: formRegion.trim(),
           edition: formEdition.trim(),
           period: formPeriod.trim(),
-          logoUrl: formLogoUrl.trim()
+          logoUrl: formLogoUrl.trim(),
+          liveSponsorLogos: formSponsorLogos.map((l) => (l.name?.trim() ? { url: l.url, name: l.name.trim() } : { url: l.url }))
         });
       } else {
         res = await addTenant({
@@ -127,6 +133,7 @@ export const SuperadminTenantsView: React.FC = () => {
           edition: formEdition.trim(),
           period: formPeriod.trim(),
           logoUrl: formLogoUrl.trim(),
+          liveSponsorLogos: formSponsorLogos.map((l) => (l.name?.trim() ? { url: l.url, name: l.name.trim() } : { url: l.url })),
           status: 'Aktif',
           userCount: 1
         });
@@ -449,6 +456,8 @@ export const SuperadminTenantsView: React.FC = () => {
                 onLinkError={setLogoLinkError}
                 disabled={isSaving}
               />
+
+              <TenantSponsorLogosField value={formSponsorLogos} onChange={setFormSponsorLogos} disabled={isSaving} />
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button

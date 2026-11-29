@@ -37,7 +37,12 @@ export function validateTenantLogoLink(value: string): string | null {
  * Perkecil berkas gambar menjadi persegi maks. TENANT_LOGO_SIZE px berlatar putih,
  * lalu kembalikan data URI (WebP bila didukung, PNG bila tidak).
  */
-export async function resizeTenantLogoFile(file: File): Promise<string> {
+export async function resizeTenantLogoFile(
+  file: File,
+  options: { size?: number; maxLength?: number } = {}
+): Promise<string> {
+  const targetSize = options.size ?? TENANT_LOGO_SIZE;
+  const maxLength = options.maxLength ?? TENANT_LOGO_MAX_LENGTH;
   if (!/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(file.type)) {
     throw new Error('Format logo harus PNG, JPG, WebP, GIF, atau SVG.');
   }
@@ -52,9 +57,9 @@ export async function resizeTenantLogoFile(file: File): Promise<string> {
       el.onerror = () => reject(new Error('Berkas logo tidak dapat dibaca sebagai gambar.'));
       el.src = url;
     });
-    const w = img.naturalWidth || TENANT_LOGO_SIZE;
-    const h = img.naturalHeight || TENANT_LOGO_SIZE;
-    const scale = Math.min(1, TENANT_LOGO_SIZE / Math.max(w, h));
+    const w = img.naturalWidth || targetSize;
+    const h = img.naturalHeight || targetSize;
+    const scale = Math.min(1, targetSize / Math.max(w, h));
     const cw = Math.max(1, Math.round(w * scale));
     const ch = Math.max(1, Math.round(h * scale));
     const canvas = document.createElement('canvas');
@@ -67,10 +72,37 @@ export async function resizeTenantLogoFile(file: File): Promise<string> {
     ctx.drawImage(img, 0, 0, cw, ch);
     let out = canvas.toDataURL('image/webp', 0.9);
     if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
-    if (out.length > TENANT_LOGO_MAX_LENGTH) out = canvas.toDataURL('image/jpeg', 0.85);
-    if (out.length > TENANT_LOGO_MAX_LENGTH) throw new Error('Logo terlalu besar setelah diperkecil. Gunakan gambar yang lebih sederhana.');
+    if (out.length > maxLength) out = canvas.toDataURL('image/jpeg', 0.85);
+    if (out.length > maxLength) throw new Error('Logo terlalu besar setelah diperkecil. Gunakan gambar yang lebih sederhana.');
     return out;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/* ------------------------- Logo pendukung (layar Live) ------------------------- */
+
+export const SPONSOR_LOGO_MAX = 6;
+/** Logo pendukung diperkecil lebih kecil dari logo utama (tampil ±56 px) */
+export const SPONSOR_LOGO_SIZE = 160;
+export const SPONSOR_LOGO_MAX_LENGTH = 80_000;
+
+export interface SponsorLogo {
+  url: string;
+  name?: string;
+}
+
+/** Saring daftar logo pendukung: hanya tautan https:// atau data URI gambar, maks. 6. */
+export function normalizeSponsorLogos(raw: unknown): SponsorLogo[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SponsorLogo[] = [];
+  raw.forEach((item) => {
+    if (out.length >= SPONSOR_LOGO_MAX || !item || typeof item !== 'object') return;
+    const r = item as Record<string, unknown>;
+    const url = safeTenantLogoUrl(r.url);
+    if (!url || (url.startsWith('data:') && url.length > SPONSOR_LOGO_MAX_LENGTH)) return;
+    const name = typeof r.name === 'string' ? r.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    out.push(name ? { url, name } : { url });
+  });
+  return out;
 }

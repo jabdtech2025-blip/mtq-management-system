@@ -108,6 +108,10 @@ LANGUAGE plpgsql
 SET search_path = public, pg_temp
 AS $$
 BEGIN
+    -- Pengecualian: atur nomor undian manual (set_stage_lottery_numbers, migrasi 20261201)
+    IF COALESCE(current_setting('mtq.lottery_manual_active', true), 'false') = 'true' THEN
+        RETURN NEW;
+    END IF;
     IF btrim(COALESCE(OLD.lottery_number, '')) <> ''
        AND btrim(COALESCE(NEW.lottery_number, '')) = '' THEN
         NEW.lottery_number := OLD.lottery_number;

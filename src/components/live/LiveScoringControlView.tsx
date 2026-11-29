@@ -21,8 +21,11 @@ import {
   liveScoringPath,
   orderLiveEntries,
   orderLiveMaqras,
-  stepLiveEntry
+  stepLiveEntry,
+  fetchLiveSettings,
+  getCachedLiveSettings
 } from '../../services/liveScoring';
+import { LiveSettings } from '../../live/liveSettings';
 import { LiveDisplayCard } from '../../live/LiveDisplayCard';
 import { LiveFrame } from '../../live/LiveFrame';
 import { ageFromBirthDate } from '../../utils/birthDate';
@@ -48,6 +51,17 @@ export const LiveScoringControlView: React.FC = () => {
     getParticipantStageQuestions,
     isOfflineDemoSimulation
   } = useMtq();
+  // Pengaturan layar Live dari Konten Situs (Superadmin), agar pratinjau sama dengan layar publik
+  const [liveSettings, setLiveSettings] = useState<LiveSettings>(() => getCachedLiveSettings());
+  useEffect(() => {
+    let cancelled = false;
+    void fetchLiveSettings().then((next) => {
+      if (!cancelled) setLiveSettings(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isLive = supabaseDataService.isLive() && !isOfflineDemoSimulation;
   const canControl = currentUser.role === 'admin' || currentUser.role === 'superadmin';
@@ -93,7 +107,7 @@ export const LiveScoringControlView: React.FC = () => {
         );
         list.push({
           id: sp.id,
-          lotteryNumber: sp.lotteryNumber || p.lotteryNumber || '-',
+          lotteryNumber: sp.lotteryNumber?.trim() || '-',
           name: p.name,
           fatherName: p.fatherName,
           age: ageFromBirthDate(p.birthDate),
@@ -459,8 +473,14 @@ export const LiveScoringControlView: React.FC = () => {
         <div className="space-y-2">
           <div className="text-xs font-bold text-slate-700">Pratinjau layar publik</div>
           {display ? (
-            <LiveFrame organizerName={currentTenant.name} organizerLogoUrl={currentTenant.logoUrl} compact>
-              <LiveDisplayCard display={display} compact />
+            <LiveFrame
+              organizerName={currentTenant.name}
+              organizerLogoUrl={currentTenant.logoUrl}
+              sponsorLogos={currentTenant.liveSponsorLogos || []}
+              settings={liveSettings}
+              compact
+            >
+              <LiveDisplayCard display={display} settings={liveSettings} compact />
             </LiveFrame>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500">
