@@ -7,11 +7,11 @@ import {
   XCircle,
   Download,
   RefreshCw,
-  Eye,
-  X
+  Eye
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
+import { Badge, Modal, PageHeader, StatCard } from '../ui';
 
 interface NormalizedLogEntry {
   id: string;
@@ -34,6 +34,10 @@ export const ActivityLogView: React.FC = () => {
     currentTenant,
     refreshSupabaseConnection
   } = useMtq();
+
+  const groupLabel = currentTenant?.groupLabel || 'Grup';
+  const formatOutcomeLabel = (outcome: NormalizedLogEntry['outcome']) =>
+    outcome === 'Error' ? 'Gagal' : outcome === 'Warning' ? 'Peringatan' : 'Berhasil';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterOutcome, setFilterOutcome] = useState<string>('ALL');
@@ -211,59 +215,71 @@ export const ActivityLogView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-5 max-w-7xl mx-auto space-y-3.5">
-      {/* KPI Stats Cards - Monochrome White & Black per Enterprise Standard */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">Total Log Aktivitas</span>
-            <History className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
-            {stats.total}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">Seluruh rekaman sistem</p>
-        </div>
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Log Aktivitas"
+        description={`${currentTenant.name} · Rekaman audit operasional, penilaian, perubahan data, dan peristiwa sistem`}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm cursor-pointer transition-all"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-700' : ''}`} />
+              <span>Segarkan</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={filteredLogs.length === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-semibold shadow-sm cursor-pointer transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Ekspor CSV</span>
+            </button>
+          </>
+        }
+      />
 
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">Aktivitas Berhasil</span>
-            <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
-            {stats.success}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">Operasi sukses</p>
-        </div>
-
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">Peringatan</span>
-            <AlertTriangle className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
-            {stats.warnings}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">Perlu perhatian</p>
-        </div>
-
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">Error / Ditolak</span>
-            <XCircle className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-semibold text-slate-900 mt-1.5 font-mono tabular-nums">
-            {stats.errors}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">Penolakan / kegagalan</p>
-        </div>
+      {/* KPI Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Total Log Aktivitas"
+          value={stats.total}
+          subtitle="Seluruh rekaman sistem"
+          icon={<History />}
+          tone="slate"
+        />
+        <StatCard
+          label="Aktivitas Berhasil"
+          value={stats.success}
+          subtitle="Operasi sukses"
+          icon={<CheckCircle2 />}
+          tone="emerald"
+        />
+        <StatCard
+          label="Peringatan"
+          value={stats.warnings}
+          subtitle="Perlu perhatian"
+          icon={<AlertTriangle />}
+          tone="amber"
+        />
+        <StatCard
+          label="Error / Ditolak"
+          value={stats.errors}
+          subtitle="Penolakan / kegagalan"
+          icon={<XCircle />}
+          tone="rose"
+        />
       </div>
 
       {/* Filter Toolbar */}
-      <div className="p-3 bg-white rounded-xl border border-slate-200/90 shadow-sm flex flex-wrap items-center gap-2.5">
+      <div className="p-3.5 sm:p-4 bg-white rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
         {/* Search */}
-        <div className="relative flex-[2] min-w-[240px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="relative flex-[2] min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -272,94 +288,72 @@ export const ActivityLogView: React.FC = () => {
               setCurrentPage(1);
             }}
             placeholder="Cari aktor, hakim, admin, aksi, sasaran, atau rincian error..."
-            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white transition-all"
+            className="w-full h-10 pl-9 pr-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 transition-all"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none">
-          {/* Status Filter */}
-          <select
-            value={filterOutcome}
-            onChange={(e) => {
-              setFilterOutcome(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="flex-1 sm:flex-none min-w-[140px] px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-700 cursor-pointer"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="Success">Hanya Berhasil</option>
-            <option value="Warning">Hanya Peringatan</option>
-            <option value="Error">Hanya Error / Ditolak</option>
-          </select>
+        {/* Status Filter */}
+        <select
+          value={filterOutcome}
+          onChange={(e) => {
+            setFilterOutcome(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="flex-1 sm:flex-none min-w-[150px] h-10 px-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+        >
+          <option value="ALL">Semua Status</option>
+          <option value="Success">Hanya Berhasil</option>
+          <option value="Warning">Hanya Peringatan</option>
+          <option value="Error">Hanya Error / Ditolak</option>
+        </select>
 
-          {/* Module Filter */}
-          <select
-            value={filterModule}
-            onChange={(e) => {
-              setFilterModule(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="flex-1 sm:flex-none min-w-[150px] px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-700 cursor-pointer"
-          >
-            <option value="ALL">Semua Modul</option>
-            <option value="Penilaian">Penilaian</option>
-            <option value="Peserta">Peserta & Kafilah</option>
-            <option value="Babak">Babak & Hasil</option>
-            <option value="Master Data">Master Data & Soal</option>
-            <option value="Autentikasi">Autentikasi</option>
-            <option value="Sistem">Sistem & Platform</option>
-          </select>
+        {/* Module Filter */}
+        <select
+          value={filterModule}
+          onChange={(e) => {
+            setFilterModule(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="flex-1 sm:flex-none min-w-[160px] h-10 px-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+        >
+          <option value="ALL">Semua Modul</option>
+          <option value="Penilaian">Penilaian</option>
+          <option value="Peserta">Peserta & {groupLabel}</option>
+          <option value="Babak">Babak & Hasil</option>
+          <option value="Master Data">Master Data & Soal</option>
+          <option value="Autentikasi">Autentikasi</option>
+          <option value="Sistem">Sistem & Platform</option>
+        </select>
 
-          {(searchQuery || filterOutcome !== 'ALL' || filterModule !== 'ALL') && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setFilterOutcome('ALL');
-                setFilterModule('ALL');
-                setCurrentPage(1);
-              }}
-              className="text-xs font-medium text-slate-500 hover:text-rose-600 px-2 py-1.5 cursor-pointer transition-colors"
-            >
-              Reset
-            </button>
-          )}
-
+        {(searchQuery || filterOutcome !== 'ALL' || filterModule !== 'ALL') && (
           <button
             type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shadow-sm cursor-pointer transition-all"
+            onClick={() => {
+              setSearchQuery('');
+              setFilterOutcome('ALL');
+              setFilterModule('ALL');
+              setCurrentPage(1);
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
           >
-            <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin text-emerald-700' : ''}`} />
-            <span>Segarkan</span>
+            Reset
           </button>
-
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={filteredLogs.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-medium shadow-sm cursor-pointer transition-all"
-          >
-            <Download className="w-3 h-3" />
-            <span>Ekspor CSV</span>
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Horizontally Scrollable Log Table Without Text Truncation */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
+      {/* Log Table with Clean Wrapping & Sticky Header */}
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Waktu</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Aktor / Pengguna</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">Modul</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Aksi / Peristiwa</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Rincian Aktivitas</th>
-                <th className="py-2.5 px-3 text-center whitespace-nowrap">Status</th>
-                <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Aksi</th>
+          <table className="w-full min-w-[840px] text-left border-collapse text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
+                <th className="py-3 px-4 whitespace-nowrap w-36">Waktu</th>
+                <th className="py-3 px-4 whitespace-nowrap w-36">Aktor</th>
+                <th className="py-3 px-3 whitespace-nowrap w-28">Modul</th>
+                <th className="py-3 px-4 w-56">Aksi / Peristiwa</th>
+                <th className="py-3 px-4">Rincian Aktivitas</th>
+                <th className="py-3 px-3 text-center whitespace-nowrap w-28">Status</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap w-24">Detail</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -381,68 +375,59 @@ export const ActivityLogView: React.FC = () => {
                   return (
                     <tr
                       key={log.id}
-                      className="hover:bg-slate-50/60 transition-colors"
+                      className="hover:bg-slate-50/70 transition-colors align-top"
                     >
                       {/* Timestamp */}
-                      <td className="py-2.5 px-3.5 whitespace-nowrap font-mono text-xs text-slate-500">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-xs text-slate-500">
                         {formatTimestampDisplay(log.timestamp)}
                       </td>
 
-                      {/* Actor (plain text without avatar or event subtitle) */}
-                      <td className="py-2.5 px-3.5 whitespace-nowrap font-medium text-slate-900">
+                      {/* Actor */}
+                      <td className="py-3 px-4 font-semibold text-slate-900 break-words">
                         {log.actorName}
                       </td>
 
                       {/* Module */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
-                          {log.module}
-                        </span>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <Badge variant="neutral">{log.module}</Badge>
                       </td>
 
                       {/* Action */}
-                      <td className="py-2.5 px-3.5 whitespace-nowrap font-medium text-slate-900">
-                        <span>{log.action}</span>
+                      <td className="py-3 px-4 max-w-[240px] break-words">
+                        <p className="font-semibold text-slate-900 leading-snug">{log.action}</p>
                         {log.target && (
-                          <span className="ml-2 text-xs font-mono text-slate-500">
-                            (Target: {log.target})
-                          </span>
+                          <p className="text-[11px] font-mono text-slate-500 mt-0.5 break-all">
+                            {log.target}
+                          </p>
                         )}
                       </td>
 
                       {/* Summary */}
-                      <td className="py-2.5 px-3.5 whitespace-nowrap text-slate-600 text-xs">
-                        {log.summary}
+                      <td className="py-3 px-4 max-w-md text-slate-600 leading-relaxed">
+                        <p className="line-clamp-2 break-words" title={log.summary}>
+                          {log.summary}
+                        </p>
                       </td>
 
                       {/* Outcome Status */}
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        {isErr ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-900 border border-slate-300">
-                            <XCircle className="w-2.5 h-2.5 text-slate-700" />
-                            <span>{log.outcome}</span>
-                          </span>
-                        ) : isWarn ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-50 text-slate-800 border border-slate-200">
-                            <AlertTriangle className="w-2.5 h-2.5 text-slate-600" />
-                            <span>{log.outcome}</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs font-medium text-slate-700">
-                            {log.outcome}
-                          </span>
-                        )}
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <Badge
+                          variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}
+                          icon={isErr ? <XCircle /> : isWarn ? <AlertTriangle /> : <CheckCircle2 />}
+                        >
+                          {formatOutcomeLabel(log.outcome)}
+                        </Badge>
                       </td>
 
                       {/* Action Column */}
-                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setSelectedLog(log)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
                         >
-                          <Eye className="w-3 h-3 text-slate-500" />
-                          <span>Lihat Detail</span>
+                          <Eye className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Detail</span>
                         </button>
                       </td>
                     </tr>
@@ -487,94 +472,101 @@ export const ActivityLogView: React.FC = () => {
 
       {/* Modal Lihat Detail Log Aktivitas */}
       {selectedLog && (
-        <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <Modal
+          isOpen={Boolean(selectedLog)}
+          onClose={() => setSelectedLog(null)}
+          title="Detail Log Aktivitas"
+          subtitle={<span className="font-mono text-xs">{selectedLog.id}</span>}
+          maxWidthClass="max-w-lg"
+          footer={
+            <button
+              type="button"
+              onClick={() => setSelectedLog(null)}
+              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition-colors"
+            >
+              Tutup
+            </button>
+          }
+        >
+          <div className="space-y-3.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Detail Log Aktivitas</h3>
-                <p className="text-xs text-slate-500 font-mono mt-0.5">{selectedLog.id}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedLog(null)}
-                aria-label="Tutup detail log aktivitas"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
-                <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                    Waktu Kejadian
-                  </span>
-                  <span className="font-mono text-slate-800 font-medium mt-0.5 block">
-                    {formatTimestampDisplay(selectedLog.timestamp)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                    Status
-                  </span>
-                  <span className="font-medium text-slate-900 mt-0.5 block">
-                    {selectedLog.outcome}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                    Aktor / Pengguna
-                  </span>
-                  <span className="font-medium text-slate-900 mt-0.5 block">
-                    {selectedLog.actorName}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                    Modul Sistem
-                  </span>
-                  <span className="font-medium text-slate-800 mt-0.5 block">
-                    {selectedLog.module}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block mb-1">
-                  Aksi / Peristiwa
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
+                  Waktu Kejadian
                 </span>
-                <div className="p-3 rounded-lg border border-slate-200 bg-white font-medium text-slate-900">
-                  {selectedLog.action}
-                  {selectedLog.target && (
-                    <span className="block text-xs font-mono text-slate-500 mt-1">
-                      Sasaran / Target: {selectedLog.target}
-                    </span>
-                  )}
+                <span className="font-mono text-slate-800 font-medium mt-0.5 block">
+                  {formatTimestampDisplay(selectedLog.timestamp)}
+                </span>
+              </div>
+              <div>
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
+                  Status
+                </span>
+                <div className="mt-1">
+                  <Badge
+                    variant={
+                      selectedLog.outcome === 'Error'
+                        ? 'danger'
+                        : selectedLog.outcome === 'Warning'
+                        ? 'warning'
+                        : 'success'
+                    }
+                    icon={
+                      selectedLog.outcome === 'Error' ? (
+                        <XCircle />
+                      ) : selectedLog.outcome === 'Warning' ? (
+                        <AlertTriangle />
+                      ) : (
+                        <CheckCircle2 />
+                      )
+                    }
+                  >
+                    {formatOutcomeLabel(selectedLog.outcome)}
+                  </Badge>
                 </div>
               </div>
-
               <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block mb-1">
-                  Rincian Lengkap Aktivitas
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
+                  Aktor / Pengguna
                 </span>
-                <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
-                  {selectedLog.summary}
-                </div>
+                <span className="font-medium text-slate-900 mt-0.5 block">
+                  {selectedLog.actorName}
+                </span>
+              </div>
+              <div>
+                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
+                  Modul Sistem
+                </span>
+                <span className="font-medium text-slate-800 mt-0.5 block">
+                  {selectedLog.module}
+                </span>
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedLog(null)}
-                className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer transition-colors"
-              >
-                Tutup
-              </button>
+            <div>
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block mb-1">
+                Aksi / Peristiwa
+              </span>
+              <div className="p-3 rounded-lg border border-slate-200 bg-white font-medium text-slate-900">
+                {selectedLog.action}
+                {selectedLog.target && (
+                  <span className="block text-xs font-mono text-slate-500 mt-1">
+                    Sasaran / Target: {selectedLog.target}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block mb-1">
+                Rincian Lengkap Aktivitas
+              </span>
+              <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
+                {selectedLog.summary}
+              </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

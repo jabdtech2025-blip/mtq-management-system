@@ -103,10 +103,11 @@ export const LiveFrame: React.FC<{
   const sponsors = settings.show.sponsors ? sponsorLogos.slice(0, 6) : [];
   const attribution = settings.attribution;
   const scale = LIVE_SCALE_FACTOR[settings.scale] ?? 1;
+  const HeadingTag = compact ? 'p' : 'h1';
   return (
     <div
       className={`relative flex flex-col text-white font-sans overflow-hidden ${
-        compact ? 'rounded-2xl shadow-xl' : 'min-h-screen lg:h-screen'
+        compact ? 'rounded-xl shadow-lg' : 'min-h-screen lg:h-screen'
       }`}
       style={{
         background: 'linear-gradient(135deg,#065f46 0%,#064e3b 48%,#022c22 100%)',
@@ -123,14 +124,14 @@ export const LiveFrame: React.FC<{
         }`}
       >
         <OrganizerLogo key={organizerLogoUrl || 'none'} url={organizerLogoUrl} compact={compact} />
-        <h1
+        <HeadingTag
           className={`min-w-0 font-extrabold tracking-tight leading-tight ${
             compact ? 'text-sm' : 'text-lg sm:text-2xl lg:text-[calc(var(--live-scale,1)*clamp(22px,min(3.6vh,2.02vw),52px))]'
           }`}
           data-testid="live-organizer"
         >
           {organizerName || 'Live Musabaqah'}
-        </h1>
+        </HeadingTag>
         {headerExtra && <div className="ml-auto pl-2 shrink-0">{headerExtra}</div>}
       </header>
 
@@ -158,7 +159,7 @@ export const LiveFrame: React.FC<{
             >
               <span
                 className={`font-mono font-bold uppercase text-emerald-300 ${
-                  compact ? 'block text-[8px] tracking-[2px] mb-0.5' : 'block text-[10px] tracking-[3px] mb-1.5 lg:text-[calc(var(--live-scale,1)*clamp(10px,min(1.2vh,0.68vw),16px))]'
+                  compact ? 'block text-[10px] tracking-[2px] mb-0.5' : 'block text-[10px] tracking-[3px] mb-1.5 lg:text-[calc(var(--live-scale,1)*clamp(10px,min(1.2vh,0.68vw),16px))]'
                 }`}
               >
                 {settings.labels.sponsors}

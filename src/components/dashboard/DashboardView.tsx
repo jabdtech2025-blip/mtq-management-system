@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
-import { StatCard, Card, Button, Badge } from '../ui';
+import { StatCard, Card, Button, Badge, PageHeader } from '../ui';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -40,7 +40,10 @@ export const DashboardView: React.FC = () => {
   const tenantStageParticipations = stageParticipations.filter((sp) => sp.tenantId === currentTenant.id);
   const tenantKafilahs = kafilahs.filter((k) => k.tenantId === currentTenant.id);
   const tenantJudges = users.filter((u) => u.role === 'judge' && u.tenantId === currentTenant.id);
+  const tenantStages = stages.filter((s) => s.tenantId === currentTenant.id);
+  const finalizedStageCount = tenantStages.filter((s) => s.isFinalized).length;
 
+  const groupLabel = currentTenant?.groupLabel || 'Grup';
   const totalUniqueParticipants = tenantParticipants.length;
   const totalStageParticipations = tenantStageParticipations.length;
   const totalKafilah = tenantKafilahs.length;
@@ -110,6 +113,11 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Ringkasan Operasional MTQ"
+        description={`${currentTenant.name} · ${currentTenant.eventName}`}
+      />
+
       {/* 4 Stat Cards Row derived dynamically */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
@@ -120,9 +128,9 @@ export const DashboardView: React.FC = () => {
           tone="emerald"
         />
         <StatCard
-          label="Grup / Kafilah"
+          label={groupLabel}
           value={totalKafilah}
-          subtitle="Utusan daerah aktif"
+          subtitle={`${groupLabel} terdaftar aktif`}
           icon={<Building />}
           tone="sky"
         />
@@ -210,7 +218,7 @@ export const DashboardView: React.FC = () => {
               <span>Alur Musabaqah & Kelulusan</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Setelah babak penyisihan selesai, admin dapat memfinalisasi peringkat peserta dan meloloskan peserta terbaik (Top-N) ke babak Semifinal atau Final.
+              Finalisasi peringkat babak yang selesai untuk meloloskan peserta terbaik ke babak berikutnya.
             </p>
 
             <div className="space-y-2">
@@ -219,8 +227,8 @@ export const DashboardView: React.FC = () => {
                 <span className="font-bold text-emerald-800 font-mono">{ongoingParticipant?.stageName || '-'}</span>
               </div>
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
-                <span className="font-medium text-slate-700">Peserta Lengkap:</span>
-                <span className="font-bold text-slate-900 font-mono tabular-nums">{lengkapCount} / {totalUniqueParticipants}</span>
+                <span className="font-medium text-slate-700">Babak Disahkan:</span>
+                <span className="font-bold text-slate-900 font-mono tabular-nums">{finalizedStageCount} / {tenantStages.length}</span>
               </div>
             </div>
           </div>
@@ -278,7 +286,7 @@ export const DashboardView: React.FC = () => {
                 const statusLabel = a.status === 'finalized' ? 'Finalisasi Nilai Dewan Hakim' : 'Penyimpanan Lembar Penilaian';
                 const maqraCode = a.questionId ? questions.find((q) => q.id === a.questionId)?.code : undefined;
                 const contextLabel = [maqraCode, a.stageName].filter(Boolean).join(' · ');
-                const desc = `Hakim ${a.judgeName} (${a.judgeField}) - Nilai Akhir: ${a.finalScore.toFixed(2)} pts untuk ${partName}${contextLabel ? ` · ${contextLabel}` : ''}.`;
+                const desc = `Hakim ${a.judgeName} (${a.judgeField}) - Nilai Akhir: ${a.finalScore.toFixed(2)} poin untuk ${partName}${contextLabel ? ` · ${contextLabel}` : ''}.`;
                 const ts = a.finalizedAt || a.lastUpdated || 'Baru saja';
 
                 list.push({
@@ -314,7 +322,7 @@ export const DashboardView: React.FC = () => {
             return list.slice(0, 5).map((log, idx) => (
               <div
                 key={`${log.id}-${idx}`}
-                className="p-3 rounded-md bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3 text-xs"
+                className="p-3 rounded-md bg-slate-50 border border-slate-200 flex items-start justify-between gap-3 text-xs"
               >
                 <div>
                   <p className="font-bold text-slate-800">{log.title}</p>

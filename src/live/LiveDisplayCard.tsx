@@ -81,7 +81,7 @@ const MushafPanel: React.FC<{ pages: number[]; compact: boolean }> = ({ pages, c
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="fixed top-4 right-4 px-3 py-1.5 rounded-lg bg-emerald-200 text-emerald-950 text-xs font-bold shadow cursor-pointer"
+            className="fixed top-4 right-4 px-3 py-1.5 rounded-lg bg-emerald-200 hover:bg-emerald-100 text-emerald-950 text-xs font-bold shadow cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
           >
             Tutup layar penuh
           </button>
@@ -91,7 +91,8 @@ const MushafPanel: React.FC<{ pages: number[]; compact: boolean }> = ({ pages, c
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="absolute top-2 right-2 px-2.5 py-1 rounded-md bg-emerald-200 hover:bg-emerald-100 text-emerald-950 text-[11px] font-bold shadow cursor-pointer"
+          aria-label="Perbesar mushaf ke layar penuh"
+          className="absolute top-2 right-2 px-2.5 py-1 rounded-md bg-emerald-200 hover:bg-emerald-100 text-emerald-950 text-[11px] font-bold shadow cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
           data-testid="live-mushaf-fullscreen"
         >
           ⤢ Perbesar
@@ -228,8 +229,10 @@ export const LiveDisplayCard: React.FC<{
     </div>
   );
 
+  const ContainerTag = compact ? 'div' : 'main';
+
   return (
-    <main
+    <ContainerTag
       className={`flex-1 min-h-0 ${
         compact ? 'p-4' : 'px-4 py-5 sm:px-6 lg:px-[2.5vw] lg:pt-[2.8vh] lg:pb-[2.4vh]'
       } ${withMushaf ? '' : 'flex items-center justify-center'} ${
@@ -260,7 +263,7 @@ export const LiveDisplayCard: React.FC<{
       ) : (
         <div className="w-full max-w-5xl">{info}</div>
       )}
-    </main>
+    </ContainerTag>
   );
 };
 

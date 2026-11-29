@@ -1,8 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import '@fontsource/ibm-plex-sans/400.css';
-import '@fontsource/ibm-plex-sans/500.css';
-import '@fontsource/ibm-plex-sans/600.css';
-import '@fontsource/ibm-plex-sans/700.css';
 import { useMtq } from '../../context/MtqContext';
 import { LogoTile } from '../brand/Logo';
 import { landingContent, whatsappLink } from '../../content/landing';
@@ -116,7 +112,7 @@ const Spinner = () => (
 
 /* ---------- Komponen bentuk ---------- */
 const inputBase =
-  'h-12 w-full rounded-[10px] border bg-white px-3.5 text-[15px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition-shadow focus:border-[#159893] focus:shadow-[0_0_0_3px_rgba(21,152,147,0.18)] disabled:bg-[#F9FAFB]';
+  'h-11 w-full rounded-lg border bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-shadow focus:border-emerald-700 focus:ring-2 focus:ring-emerald-600/20 disabled:bg-slate-50';
 
 const Field: React.FC<{ id: string; label: string; aside?: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode }> = ({
   id,
@@ -125,9 +121,9 @@ const Field: React.FC<{ id: string; label: string; aside?: React.ReactNode; hint
   hint,
   children
 }) => (
-  <div className="flex flex-col gap-2">
+  <div className="flex flex-col gap-1.5">
     <div className="flex items-center justify-between gap-3">
-      <label htmlFor={id} className="text-sm font-semibold text-[#111827]">
+      <label htmlFor={id} className="text-sm font-semibold text-slate-900">
         {label}
       </label>
       {aside}
@@ -159,14 +155,14 @@ const PasswordInput: React.FC<{
         required
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={`${inputBase} pr-12 ${invalid ? 'border-[#DC2626]' : 'border-[#D1D5DB]'}`}
+        className={`${inputBase} pr-11 ${invalid ? 'border-rose-500' : 'border-slate-300'}`}
       />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
         aria-pressed={visible}
-        className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#159893]"
+        className="absolute right-1 top-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700"
       >
         <IconEye off={visible} />
       </button>
@@ -186,7 +182,7 @@ const PrimaryButton: React.FC<{ loading?: boolean; disabled?: boolean; children:
     onClick={onClick}
     disabled={disabled || loading}
     aria-busy={loading || undefined}
-    className="flex h-[50px] w-full items-center justify-center gap-2.5 rounded-[10px] bg-[#09403E] text-base font-bold text-white transition-colors hover:bg-[#06302E] disabled:cursor-not-allowed disabled:bg-[#9CA3AF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]"
+    className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-800 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
   >
     {loading && <Spinner />}
     {children}
@@ -197,7 +193,7 @@ const LinkButton: React.FC<{ onClick: () => void; children: React.ReactNode; cla
   <button
     type="button"
     onClick={onClick}
-    className={`inline-flex items-center gap-1.5 rounded text-sm font-semibold text-[#0E6F6B] hover:text-[#09403E] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893] ${className}`}
+    className={`inline-flex cursor-pointer items-center gap-1.5 rounded text-sm font-semibold text-emerald-800 hover:text-emerald-950 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${className}`}
   >
     {children}
   </button>
@@ -205,13 +201,13 @@ const LinkButton: React.FC<{ onClick: () => void; children: React.ReactNode; cla
 
 const Alert: React.FC<{ tone: 'error' | 'success' | 'info'; title?: string; children: React.ReactNode }> = ({ tone, title, children }) => {
   const styles = {
-    error: 'border-[#FECACA] bg-[#FEF2F2] text-[#7F1D1D]',
-    success: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#064E3B]',
-    info: 'border-[#E5E7EB] bg-[#F9FAFB] text-[#374151]'
+    error: 'border-rose-200 bg-rose-50 text-rose-900',
+    success: 'border-emerald-200 bg-emerald-50 text-emerald-950',
+    info: 'border-slate-200 bg-slate-50 text-slate-700'
   }[tone];
-  const iconColor = { error: '#DC2626', success: '#059669', info: '#0E6F6B' }[tone];
+  const iconColor = { error: '#DC2626', success: '#059669', info: '#047857' }[tone];
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={`flex gap-3 rounded-xl border p-3.5 text-sm leading-relaxed ${styles}`}>
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`flex gap-3 rounded-lg border p-3.5 text-sm leading-relaxed ${styles}`}>
       <span className="mt-0.5 shrink-0">
         {tone === 'success' ? (
           <IconCheck color={iconColor} size={18} />
@@ -232,8 +228,8 @@ const Alert: React.FC<{ tone: 'error' | 'success' | 'info'; title?: string; chil
 
 const IconBadge: React.FC<{ tone?: 'teal' | 'green'; children: React.ReactNode }> = ({ tone = 'teal', children }) => (
   <span
-    className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-      tone === 'green' ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[rgba(21,152,147,0.12)] text-[#0E6F6B]'
+    className={`flex h-11 w-11 items-center justify-center rounded-lg ${
+      tone === 'green' ? 'bg-emerald-50 text-emerald-700' : 'bg-emerald-50 text-emerald-800'
     }`}
   >
     {children}
@@ -241,9 +237,9 @@ const IconBadge: React.FC<{ tone?: 'teal' | 'green'; children: React.ReactNode }
 );
 
 const Heading: React.FC<{ title: string; body?: React.ReactNode }> = ({ title, body }) => (
-  <div className="flex flex-col gap-2">
-    <h1 className="m-0 text-[28px] font-bold leading-tight text-[#09403E] sm:text-[30px]">{title}</h1>
-    {body && <p className="m-0 text-[15px] leading-relaxed text-[#4B5563]">{body}</p>}
+  <div className="flex flex-col gap-1.5">
+    <h1 className="m-0 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">{title}</h1>
+    {body && <p className="m-0 text-sm leading-relaxed text-slate-600">{body}</p>}
   </div>
 );
 
@@ -443,7 +439,7 @@ export const AuthenticationGateView: React.FC = () => {
               type="button"
               onClick={() => void handleRefresh()}
               disabled={isSubmitting}
-              className="h-11 flex-1 rounded-[10px] border border-[#D1D5DB] bg-white px-4 text-sm font-semibold text-[#111827] hover:bg-[#F9FAFB] disabled:opacity-60"
+              className="h-11 flex-1 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               Periksa Ulang Akses
             </button>
@@ -451,7 +447,7 @@ export const AuthenticationGateView: React.FC = () => {
               type="button"
               onClick={() => void signOutSupabase()}
               disabled={isSubmitting}
-              className="h-11 flex-1 rounded-[10px] border border-[#FECACA] bg-white px-4 text-sm font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-60"
+              className="h-11 flex-1 cursor-pointer rounded-lg border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
             >
               Keluar dari Sesi Ini
             </button>
@@ -485,30 +481,30 @@ export const AuthenticationGateView: React.FC = () => {
                       className={`h-1.5 rounded-full ${
                         i < strength.score
                           ? strength.score <= 1
-                            ? 'bg-[#DC2626]'
+                            ? 'bg-rose-600'
                             : strength.score === 2
-                              ? 'bg-[#E9A23B]'
-                              : 'bg-[#159893]'
-                          : 'bg-[#E5E7EB]'
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-600'
+                          : 'bg-slate-200'
                       }`}
                     />
                   ))}
                 </div>
-                <span className="min-w-[84px] text-right text-xs font-semibold text-[#4B5563]" aria-live="polite">
+                <span className="min-w-[84px] text-right text-xs font-semibold text-slate-600" aria-live="polite">
                   {strength.label}
                 </span>
               </div>
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-xs">
                 {[
                   { ok: strength.rules.length, text: 'Minimal 8 karakter' },
                   { ok: strength.rules.lettersAndDigits, text: 'Mengandung huruf dan angka' },
                   { ok: strength.rules.symbol, text: 'Simbol (disarankan)' }
                 ].map((r) => (
-                  <li key={r.text} className={`flex items-center gap-2 ${r.ok ? 'text-[#0E6F6B]' : 'text-[#6B7280]'}`}>
+                  <li key={r.text} className={`flex items-center gap-2 ${r.ok ? 'text-emerald-800' : 'text-slate-500'}`}>
                     {r.ok ? (
-                      <IconCheck color="#159893" size={14} />
+                      <IconCheck color="#059669" size={14} />
                     ) : (
-                      <span className="mx-[3px] h-2 w-2 rounded-full border border-[#9CA3AF]" aria-hidden="true" />
+                      <span className="mx-[3px] h-2 w-2 rounded-full border border-slate-400" aria-hidden="true" />
                     )}
                     <span>
                       {r.text}
@@ -534,8 +530,8 @@ export const AuthenticationGateView: React.FC = () => {
           label="Ulangi kata sandi baru"
           hint={
             confirmPassword.length > 0 && (
-              <p className={`m-0 flex items-center gap-1.5 text-[13px] font-semibold ${passwordsMatch ? 'text-[#0E6F6B]' : 'text-[#B91C1C]'}`}>
-                {passwordsMatch ? <IconCheck color="#159893" size={14} /> : null}
+              <p className={`m-0 flex items-center gap-1.5 text-xs font-semibold ${passwordsMatch ? 'text-emerald-800' : 'text-rose-700'}`}>
+                {passwordsMatch ? <IconCheck color="#059669" size={14} /> : null}
                 {passwordsMatch ? 'Kata sandi cocok' : 'Kata sandi belum cocok'}
               </p>
             )
@@ -599,7 +595,7 @@ export const AuthenticationGateView: React.FC = () => {
               inputMode="email"
               required
               aria-invalid={error ? true : undefined}
-              className={`${inputBase} ${error ? 'border-[#DC2626]' : 'border-[#D1D5DB]'}`}
+              className={`${inputBase} ${error ? 'border-rose-500' : 'border-slate-300'}`}
             />
           </Field>
           <Field
@@ -627,36 +623,41 @@ export const AuthenticationGateView: React.FC = () => {
         </Alert>
       )}
 
-      <div className="flex items-center gap-3 text-[13px] text-[#6B7280]" aria-hidden="true">
-        <span className="h-px flex-1 bg-[#E5E7EB]" />
+      <div className="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
+        <span className="h-px flex-1 bg-slate-200" />
         atau
-        <span className="h-px flex-1 bg-[#E5E7EB]" />
+        <span className="h-px flex-1 bg-slate-200" />
       </div>
 
       <button
         type="button"
         onClick={enterOfflineDemoSimulation}
         aria-label="Coba Mode Demo — jelajahi aplikasi dengan data contoh, tanpa menyimpan data"
-        className="flex w-full items-center gap-3.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3.5 text-left text-[#111827] transition-colors hover:border-[#159893]/50 hover:bg-[#F0FAF9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]"
+        className="flex w-full cursor-pointer items-center gap-3.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-slate-900 transition-colors hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
       >
-        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-[rgba(21,152,147,0.12)] text-[#0E6F6B]">
+        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-800">
           <Svg size={20}>
             <path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3" />
             <path d="M7 15h10" />
           </Svg>
         </span>
         <span className="flex flex-1 flex-col leading-snug">
-          <span className="text-[15px] font-bold">Coba Mode Demo</span>
-          <span className="text-[13px] text-[#4B5563]">Jelajahi aplikasi dengan data contoh, tanpa menyimpan data</span>
+          <span className="text-sm font-bold text-slate-900">Coba Mode Demo</span>
+          <span className="text-xs text-slate-600">Jelajahi aplikasi dengan data contoh, tanpa menyimpan data</span>
         </span>
-        <Svg stroke="#6B7280">
+        <Svg stroke="#64748B">
           <path d="M9 6l6 6-6 6" />
         </Svg>
       </button>
 
-      <p className="m-0 text-[13px] leading-relaxed text-[#6B7280]">
+      <p className="m-0 text-xs leading-relaxed text-slate-500">
         Belum punya akun? Hubungi panitia penyelenggara atau pengelola di{' '}
-        <a href={wa} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#0E6F6B] no-underline hover:text-[#09403E] hover:underline">
+        <a
+          href={wa}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded font-semibold text-emerald-800 no-underline hover:text-emerald-950 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
           WhatsApp
         </a>
         .
@@ -667,7 +668,7 @@ export const AuthenticationGateView: React.FC = () => {
   /* ----- Lupa kata sandi ----- */
   const renderForgot = () => (
     <>
-      <LinkButton className="self-start text-[#4B5563]" onClick={() => goTo('login')}>
+      <LinkButton className="self-start text-slate-600" onClick={() => goTo('login')}>
         <IconArrowLeft />
         Kembali ke halaman masuk
       </LinkButton>
@@ -681,7 +682,7 @@ export const AuthenticationGateView: React.FC = () => {
         title="Lupa kata sandi?"
         body="Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat kata sandi baru."
       />
-      <form onSubmit={handleForgot} className="flex flex-col gap-[18px]">
+      <form onSubmit={handleForgot} className="flex flex-col gap-4">
         <Field id="lupa-email" label="Email terdaftar">
           <input
             id="lupa-email"
@@ -692,7 +693,7 @@ export const AuthenticationGateView: React.FC = () => {
             autoComplete="email"
             inputMode="email"
             required
-            className={`${inputBase} ${error ? 'border-[#DC2626]' : 'border-[#D1D5DB]'}`}
+            className={`${inputBase} ${error ? 'border-rose-500' : 'border-slate-300'}`}
           />
         </Field>
         {error && <Alert tone="error">{error}</Alert>}
@@ -700,7 +701,7 @@ export const AuthenticationGateView: React.FC = () => {
           {isSubmitting ? 'Mengirim…' : 'Kirim tautan'}
         </PrimaryButton>
       </form>
-      <p className="m-0 text-[13px] leading-relaxed text-[#6B7280]">
+      <p className="m-0 text-xs leading-relaxed text-slate-500">
         Tidak menerima email dalam beberapa menit? Periksa folder spam, atau hubungi panitia penyelenggara.
       </p>
     </>
@@ -716,15 +717,15 @@ export const AuthenticationGateView: React.FC = () => {
         title="Periksa email Anda"
         body={
           <>
-            Bila <strong className="font-semibold text-[#111827] break-all">{email.trim()}</strong> terdaftar, tautan untuk membuat
+            Bila <strong className="font-semibold text-slate-900 break-all">{email.trim()}</strong> terdaftar, tautan untuk membuat
             kata sandi baru sudah dikirim ke alamat tersebut.
           </>
         }
       />
-      <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm text-[#374151]">
+      <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm text-slate-700">
         {['Buka email dari Manajemen MTQ.', 'Klik tautan "Atur ulang kata sandi".', 'Buat kata sandi baru, lalu masuk kembali.'].map((t, i) => (
           <li key={t} className="flex items-center gap-3">
-            <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-[#F3F4F6] text-[13px] font-bold text-[#09403E]">
+            <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-emerald-900">
               {i + 1}
             </span>
             {t}
@@ -736,7 +737,7 @@ export const AuthenticationGateView: React.FC = () => {
         type="button"
         onClick={() => void sendResetLink()}
         disabled={resendIn > 0 || isSubmitting}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-[#D1D5DB] bg-white text-[15px] font-semibold text-[#111827] hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:text-[#9CA3AF]"
+        className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
       >
         {isSubmitting && <Spinner />}
         {resendIn > 0 ? `Kirim ulang dalam 0:${String(resendIn).padStart(2, '0')}` : 'Kirim ulang tautan'}
@@ -759,9 +760,9 @@ export const AuthenticationGateView: React.FC = () => {
           : renderLogin();
 
   return (
-    <div className="flex min-h-screen bg-white font-['IBM_Plex_Sans',system-ui,sans-serif] text-[#111827] antialiased">
+    <div className="flex min-h-screen bg-white font-sans text-slate-900 antialiased">
       {/* Panel kiri (desktop) */}
-      <aside className="relative hidden min-h-screen flex-[1_1_52%] flex-col justify-between overflow-hidden bg-[#06201F] px-14 py-10 text-white lg:flex">
+      <aside className="relative hidden min-h-screen flex-[1_1_52%] flex-col justify-between overflow-hidden bg-emerald-950 px-14 py-10 text-white lg:flex">
         <img
           src={HERO_IMAGE}
           alt=""
@@ -773,22 +774,18 @@ export const AuthenticationGateView: React.FC = () => {
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(6,32,31,0.92) 0%, rgba(6,32,31,0.35) 38%, rgba(6,32,31,0.45) 60%, #06201F 100%)'
-          }}
+          className="absolute inset-0 bg-gradient-to-b from-emerald-950/90 via-emerald-950/45 to-emerald-950"
         />
         <a href="/" className="relative flex items-center gap-3 text-white no-underline">
           <LogoTile size={40} />
           <span className="flex flex-col leading-tight">
             <span className="text-base font-bold tracking-[0.02em]">MANAJEMEN MTQ</span>
-            <span className="text-xs text-[#A7C4C2]">E-Scoring Musabaqah</span>
+            <span className="text-xs text-emerald-200/90">E-Scoring Musabaqah</span>
           </span>
         </a>
-        <div className="relative flex max-w-[520px] flex-col gap-[18px]">
-          <p className="m-0 text-[34px] font-bold leading-[1.25]">{TAGLINE}</p>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-[15px] text-[#D7E3E2]">
+        <div className="relative flex max-w-[520px] flex-col gap-4">
+          <p className="m-0 text-[34px] font-extrabold leading-[1.2] tracking-tight">{TAGLINE}</p>
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm text-emerald-100/90">
             {['Nilai dan peringkat dihitung server', 'Setiap tindakan tercatat di log audit', 'Hasil terkunci setelah disahkan'].map((t) => (
               <li key={t} className="flex items-center gap-2.5">
                 <IconCheck />
@@ -802,7 +799,7 @@ export const AuthenticationGateView: React.FC = () => {
       {/* Panel isi */}
       <main className="flex min-w-0 flex-[1_1_48%] flex-col bg-white">
         {/* Kepala ponsel */}
-        <div className="relative overflow-hidden bg-[#06201F] px-5 pb-7 pt-5 text-white lg:hidden">
+        <div className="relative overflow-hidden bg-emerald-950 px-5 pb-5 pt-5 text-white lg:hidden">
           <img
             src={HERO_IMAGE}
             alt=""
@@ -812,43 +809,43 @@ export const AuthenticationGateView: React.FC = () => {
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover opacity-55 [object-position:62%_50%]"
           />
-          <div aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(6,32,31,0.7), #06201F)' }} />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-emerald-950/70 to-emerald-950" />
           <div className="relative flex items-center justify-between gap-3">
-            <a href="/" className="flex items-center gap-2.5 text-white no-underline">
+            <a href="/" className="flex items-center gap-2.5 rounded text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400">
               <LogoTile size={36} />
               <span className="text-[15px] font-bold tracking-[0.02em]">MANAJEMEN MTQ</span>
             </a>
-            <a href="/" className="text-[13px] font-semibold text-[#D7E3E2] no-underline hover:text-white">
+            <a href="/" className="rounded px-1.5 py-1 text-xs font-semibold text-emerald-100 no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400">
               Beranda
             </a>
           </div>
-          <p className="relative m-0 mt-10 text-xl font-bold leading-snug">{TAGLINE}</p>
+          <p className="relative m-0 mt-6 sm:mt-8 text-lg sm:text-xl font-bold leading-snug">{TAGLINE}</p>
         </div>
 
         <div className="hidden justify-end px-8 pt-6 lg:flex">
-          <a href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4B5563] no-underline hover:text-[#09403E]">
+          <a href="/" className="inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-semibold text-slate-600 no-underline hover:text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
             <IconArrowLeft />
             Kembali ke beranda
           </a>
         </div>
 
-        <div className="flex flex-1 items-start justify-center px-5 pb-10 pt-7 lg:items-center lg:px-12 lg:pb-12 lg:pt-8">
-          <div className="flex w-full max-w-[400px] flex-col gap-7">{content}</div>
+        <div className="flex flex-1 items-start justify-center px-5 pb-10 pt-6 lg:items-center lg:px-12 lg:pb-12 lg:pt-8">
+          <div className="flex w-full max-w-[400px] flex-col gap-6">{content}</div>
         </div>
 
-        <div className="flex flex-wrap justify-between gap-2 px-5 pb-6 text-[13px] text-[#6B7280] lg:px-8">
+        <div className="flex flex-wrap justify-between gap-2 px-5 pb-6 text-xs text-slate-500 lg:px-8">
           <span>© {year} Manajemen MTQ</span>
           <span className="flex flex-wrap gap-x-4 gap-y-1">
-            <a href="/panduan" className="text-[#6B7280] no-underline hover:text-[#09403E]">
+            <a href="/panduan" className="rounded text-slate-500 no-underline hover:text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
               Panduan
             </a>
-            <a href="/privasi" className="text-[#6B7280] no-underline hover:text-[#09403E]">
+            <a href="/privasi" className="rounded text-slate-500 no-underline hover:text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
               Privasi
             </a>
-            <a href="/ketentuan" className="text-[#6B7280] no-underline hover:text-[#09403E]">
+            <a href="/ketentuan" className="rounded text-slate-500 no-underline hover:text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
               Ketentuan
             </a>
-            <a href={`mailto:${landingContent.contact.email}`} className="text-[#6B7280] no-underline hover:text-[#09403E]">
+            <a href={`mailto:${landingContent.contact.email}`} className="rounded text-slate-500 no-underline hover:text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
               {landingContent.contact.email}
             </a>
           </span>

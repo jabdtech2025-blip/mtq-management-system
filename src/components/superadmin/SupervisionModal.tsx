@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, ShieldAlert } from 'lucide-react';
 import { Tenant } from '../../types/mtq';
+import { Modal } from '../ui';
 
 interface SupervisionModalProps {
   tenant: Tenant | null;
@@ -52,22 +53,41 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-slate-200 p-6 space-y-4"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="font-extrabold text-base text-slate-900">Konfirmasi Masuk Mode Supervisi Workspace</h3>
-            <p className="text-xs text-slate-500">Superadmin membuka data operasional milik penyelenggara.</p>
-          </div>
+    <Modal
+      isOpen={Boolean(tenant)}
+      onClose={onClose}
+      isBusy={isSubmitting}
+      title="Konfirmasi Masuk Mode Supervisi Workspace"
+      subtitle="Superadmin membuka data operasional milik penyelenggara."
+      icon={
+        <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-800 flex items-center justify-center shrink-0">
+          <ShieldAlert className="w-5 h-5" />
         </div>
-
+      }
+      maxWidthClass="max-w-lg"
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={!canSubmit}
+            onClick={() => void handleConfirm()}
+            className="px-4 py-2 bg-purple-800 hover:bg-purple-900 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>{isSubmitting ? 'Mencatat...' : 'Masuk Mode Supervisi'}</span>
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
         <div className="p-3.5 rounded-lg bg-purple-50/70 border border-purple-200 text-xs text-purple-900 space-y-1.5">
           <p className="font-bold">
             Penyelenggara: {tenant.name}
@@ -106,27 +126,7 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
             <span>{error}</span>
           </p>
         )}
-
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={() => void handleConfirm()}
-            className="px-4 py-2 bg-purple-800 hover:bg-purple-900 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>{isSubmitting ? 'Mencatat...' : 'Masuk Mode Supervisi'}</span>
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 };

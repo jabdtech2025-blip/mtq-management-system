@@ -54,7 +54,7 @@ export const Sidebar: React.FC = () => {
       },
       {
         id: 'superadmin_tenants',
-        label: 'Penyelenggara MTQ (Manajemen MTQ)',
+        label: 'Penyelenggara MTQ',
         icon: <Building className="w-4 h-4 shrink-0" />
       },
       {
@@ -64,7 +64,7 @@ export const Sidebar: React.FC = () => {
       },
       {
         id: 'superadmin_health',
-        label: 'Kesehatan Sistem (Health Check)',
+        label: 'Kesehatan Sistem',
         icon: <Activity className="w-4 h-4 shrink-0" />
       },
       {
@@ -256,9 +256,9 @@ export const Sidebar: React.FC = () => {
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <h1 className="text-sm font-bold text-slate-900 tracking-tight leading-snug truncate">
+                <p className="text-sm font-bold text-slate-900 tracking-tight leading-snug truncate">
                   Manajemen MTQ
-                </h1>
+                </p>
                 <p className="text-xs text-slate-500 font-medium truncate">Musabaqah Digital</p>
               </div>
             )}

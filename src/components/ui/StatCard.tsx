@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type StatCardTone = 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
+export type StatCardTone = 'emerald' | 'amber' | 'rose' | 'sky' | 'slate' | 'purple';
 
 export interface StatCardProps {
   label: React.ReactNode;
@@ -18,7 +18,8 @@ const iconToneClasses: Record<StatCardTone, string> = {
   amber: 'bg-amber-50 text-amber-800 border-amber-200',
   rose: 'bg-rose-50 text-rose-800 border-rose-200',
   sky: 'bg-sky-50 text-sky-800 border-sky-200',
-  slate: 'bg-slate-100 text-slate-700 border-slate-200'
+  slate: 'bg-slate-100 text-slate-700 border-slate-200',
+  purple: 'bg-purple-50 text-purple-800 border-purple-200'
 };
 
 export const StatCard: React.FC<StatCardProps> = ({
@@ -35,7 +36,11 @@ export const StatCard: React.FC<StatCardProps> = ({
     <div
       onClick={onClick}
       className={`bg-white rounded-lg border border-slate-200 p-4 md:p-5 shadow-sm flex items-start justify-between gap-3 transition-all duration-150 ${
-        onClick ? 'cursor-pointer hover:border-emerald-400 hover:shadow-md' : ''
+        onClick
+          ? tone === 'purple'
+            ? 'cursor-pointer hover:border-purple-400 hover:shadow-md'
+            : 'cursor-pointer hover:border-emerald-400 hover:shadow-md'
+          : ''
       } ${className}`}
     >
       <div className="min-w-0 flex-1">

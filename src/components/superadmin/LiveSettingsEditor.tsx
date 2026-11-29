@@ -43,7 +43,7 @@ const Toggle: React.FC<{ label: string; checked: boolean; onChange: (v: boolean)
   testId
 }) => (
   <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId} className="h-4 w-4 accent-emerald-700" />
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId} className="h-4 w-4 accent-purple-700" />
     {label}
   </label>
 );
@@ -141,7 +141,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" data-testid="live-settings-editor">
       <div className="space-y-5">
-        <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Ukuran tampilan</h3>
           <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" role="radiogroup" aria-label="Ukuran tampilan">
             {(['kecil', 'sedang', 'besar'] as LiveScale[]).map((sc) => (
@@ -153,7 +153,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
                 onClick={() => set('scale', sc)}
                 data-testid={`live-scale-${sc}`}
                 className={`px-3 py-1.5 rounded-md text-sm font-semibold capitalize cursor-pointer ${
-                  draft.scale === sc ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-800'
+                  draft.scale === sc ? 'bg-white shadow-sm text-purple-800' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {sc}
@@ -163,7 +163,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
           <p className="text-xs text-slate-500">Kecil untuk laptop/monitor dekat, Besar untuk proyektor atau TV yang dilihat dari jauh.</p>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Data peserta yang tampil</h3>
           <div className="grid grid-cols-2 gap-2">
             <Toggle label="Nomor undian" checked={draft.show.lottery} onChange={(v) => set('show', { ...draft.show, lottery: v })} />
@@ -175,7 +175,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
           <p className="text-xs text-slate-500">Nama peserta selalu tampil (kecuali disembunyikan panitia di halaman Sesi Live). Nilai tidak pernah tampil.</p>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Label</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <TextField label="Nomor undian" value={draft.labels.lottery} max={30} onChange={(v) => set('labels', { ...draft.labels, lottery: v })} testId="live-label-lottery" />
@@ -186,7 +186,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Atribusi aplikasi</h3>
           <Toggle
             label="Tampilkan atribusi di kanan bawah"
@@ -200,7 +200,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Pesan layar</h3>
           <TextField label="Belum ada sesi berjalan" value={draft.messages.noSession} max={240} multiline onChange={(v) => set('messages', { ...draft.messages, noSession: v })} />
           <TextField label="Sedang memuat" value={draft.messages.loading} max={80} onChange={(v) => set('messages', { ...draft.messages, loading: v })} />
@@ -220,7 +220,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
             disabled={!canSave || saving || !dirty}
             onClick={() => void save()}
             data-testid="live-settings-save"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-purple-800 hover:bg-purple-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
           >
             <Save className="w-4 h-4" />
             {saving ? 'Menyimpan…' : 'Simpan Pengaturan'}
@@ -244,7 +244,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold text-slate-800">Pratinjau</span>
           <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-            <input type="checkbox" checked={previewMaqra} onChange={(e) => setPreviewMaqra(e.target.checked)} className="accent-emerald-700" />
+            <input type="checkbox" checked={previewMaqra} onChange={(e) => setPreviewMaqra(e.target.checked)} className="accent-purple-700" />
             Maqra tampil
           </label>
         </div>

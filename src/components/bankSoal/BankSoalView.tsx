@@ -15,11 +15,22 @@ import {
   Upload,
   FileSpreadsheet,
   History,
-  ChevronDown
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  ZoomOut,
+  BookOpen,
+  Shuffle,
+  Check,
+  Minus,
+  Info
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { CompetitionStage, Question } from '../../types/mtq';
 import { AppModal } from '../common/AppModal';
+import { Badge, ConfirmDialog, PageHeader, Tabs } from '../ui';
+import { ui } from '../ui/formStyles';
 import { StageLotteryManualPanel } from './StageLotteryManualPanel';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { validateMaqraAssignmentForParticipant } from '../../services/scoringEngine';
@@ -123,6 +134,9 @@ export const BankSoalView: React.FC = () => {
 
   // Preview Modal
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
+  const [previewPageIdx, setPreviewPageIdx] = useState(0);
+  const [previewZoom, setPreviewZoom] = useState(100);
+  const [manualAssignSearch, setManualAssignSearch] = useState('');
 
   // Manual Assign Modal
   const [manualAssignQuestion, setManualAssignQuestion] = useState<Question | null>(null);
@@ -149,6 +163,8 @@ export const BankSoalView: React.FC = () => {
     questionTitles: string[];
   }[] | null>(null);
   const [lotteryFeedback, setLotteryFeedback] = useState<string>('');
+  const [lotteryPartSearch, setLotteryPartSearch] = useState('');
+  const [lotteryPoolSearch, setLotteryPoolSearch] = useState('');
 
   // Excel Import Modal State
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -176,6 +192,7 @@ export const BankSoalView: React.FC = () => {
   const allSurahs = useMemo(() => getAllSurahs(), []);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [deletingQuestion, setDeletingQuestion] = useState<Question | null>(null);
   const [formCode, setFormCode] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formSurah, setFormSurah] = useState('Maryam');
@@ -460,6 +477,8 @@ export const BankSoalView: React.FC = () => {
     setSelectedQuestionPoolIds(eligibleLotteryQuestions.map((q) => q.id));
     setLotteryDrawResults(null);
     setLotteryFeedback('');
+    setLotteryPartSearch('');
+    setLotteryPoolSearch('');
     setIsLotteryModalOpen(true);
   };
 
@@ -810,8 +829,14 @@ export const BankSoalView: React.FC = () => {
     [manualAssignQuestion, participants] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  useEffect(() => {
+    setPreviewPageIdx(0);
+    setPreviewZoom(100);
+  }, [previewQuestion]);
+
   const handleOpenManualAssign = (q: Question) => {
     setManualAssignQuestion(q);
+    setManualAssignSearch('');
     const candidates = getManualAssignCandidates(q);
     const firstEligible = candidates.find((p) => {
       const existingStageQIds = (p.assignedQuestions || [])
@@ -849,28 +874,19 @@ export const BankSoalView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Bank Soal & Maqra Tilawah
-            </h1>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Kelola paket maqra terstruktur (Cabang, Babak), import Excel, serta undian acak Fisher-Yates
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Unified Single Import Dropdown Button (Item 11) */}
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Bank Soal & Maqra Tilawah"
+        description="Kelola paket maqra terstruktur (Cabang, Babak), import Excel, serta undian acak adil"
+        actions={
+          <>
+            {/* Unified Single Import Dropdown Button (Item 11) */}
           <div className="relative" ref={importDropdownRef}>
             <button
               type="button"
               onClick={() => setIsImportDropdownOpen(!isImportDropdownOpen)}
               data-testid="import-dropdown-btn"
-              className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs px-3.5 rounded-lg shadow-sm transition-all cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               <span>Import</span>
@@ -912,7 +928,7 @@ export const BankSoalView: React.FC = () => {
           <button
             onClick={handleOpenLotteryWorkflow}
             data-testid="open-lottery-modal-btn"
-            className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs px-3.5 rounded-lg shadow-sm transition-all cursor-pointer"
           >
             <Dice5 className="w-3.5 h-3.5 text-emerald-700" />
             <span>Undian</span>
@@ -921,18 +937,19 @@ export const BankSoalView: React.FC = () => {
           <button
             onClick={handleOpenAdd}
             data-testid="add-question-btn"
-            className="inline-flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 rounded-lg shadow-sm transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah</span>
           </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-semibold ${
+          className={`p-3.5 rounded-lg border flex items-center justify-between text-xs font-semibold ${
             feedbackMessage.type === 'success'
               ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
               : 'bg-rose-50 text-rose-900 border-rose-200'
@@ -955,9 +972,28 @@ export const BankSoalView: React.FC = () => {
         </div>
       )}
 
+      {/* Tabs Navigation */}
+      <div className="overflow-x-auto [scrollbar-width:thin]">
+        <Tabs
+          variant="underline"
+          className="w-max min-w-full"
+          ariaLabel="Bagian Bank Soal & Undian"
+          activeTab={activeTab}
+          onChange={(id) =>
+            setActiveTab(id as 'daftar_soal' | 'penetapan_soal' | 'nomor_undian' | 'riwayat_undian')
+          }
+          items={[
+            { id: 'daftar_soal', label: 'Daftar Soal' },
+            { id: 'penetapan_soal', label: 'Penetapan Soal' },
+            { id: 'nomor_undian', label: 'Nomor Undian', testId: 'tab-nomor-undian' },
+            { id: 'riwayat_undian', label: 'Riwayat & Audit Undian', testId: 'tab-riwayat-undian' }
+          ]}
+        />
+      </div>
+
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/80 shadow-sm flex flex-wrap items-center gap-3">
-        <div className="relative flex-[2] min-w-[240px]">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+        <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -967,19 +1003,19 @@ export const BankSoalView: React.FC = () => {
               activeTab === 'daftar_soal'
                 ? 'Cari kode soal, nama surah, atau judul maqra...'
                 : activeTab === 'penetapan_soal'
-                ? 'Cari nama santri, nomor undian, atau kode maqra...'
+                ? 'Cari nama peserta, nomor undian, atau kode maqra...'
                 : activeTab === 'nomor_undian'
                 ? 'Cari nama peserta, kode, grup, atau nomor undian...'
                 : 'Cari riwayat undian, babak, cabang, atau nama peserta...'
             }
-            className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 focus:bg-white text-slate-800 placeholder-slate-400 transition-all"
+            className="w-full h-10 pl-9 pr-4 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 transition-all"
           />
         </div>
 
         <select
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
-          className="flex-1 min-w-[170px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-slate-50 font-medium text-slate-700 cursor-pointer hover:border-slate-300"
+          className="flex-1 min-w-[170px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           <option value="Semua Cabang">Semua Cabang</option>
           {cabangList.map((c) => (
@@ -992,7 +1028,7 @@ export const BankSoalView: React.FC = () => {
         <select
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
-          className="flex-1 min-w-[150px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-slate-50 font-medium text-slate-700 cursor-pointer hover:border-slate-300"
+          className="flex-1 min-w-[150px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           <option value="Semua Babak">Semua Babak</option>
           {filterStageOptions.map((name) => (
@@ -1001,67 +1037,35 @@ export const BankSoalView: React.FC = () => {
             </option>
           ))}
         </select>
-      </div>
 
-      {/* Tabs Navigation (below filter bar, text only without icons or count badges) */}
-      <div className="flex border-b border-slate-200 gap-6">
-        <button
-          onClick={() => setActiveTab('daftar_soal')}
-          className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'daftar_soal'
-              ? 'border-emerald-800 text-emerald-800'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Daftar Soal</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('penetapan_soal')}
-          className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'penetapan_soal'
-              ? 'border-emerald-800 text-emerald-800'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Penetapan Soal</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('nomor_undian')}
-          data-testid="tab-nomor-undian"
-          className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'nomor_undian'
-              ? 'border-emerald-800 text-emerald-800'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Nomor Undian</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('riwayat_undian')}
-          data-testid="tab-riwayat-undian"
-          className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'riwayat_undian'
-              ? 'border-emerald-800 text-emerald-800'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Riwayat & Audit Undian</span>
-        </button>
+        {(searchQuery.trim() || selectedBranch !== 'Semua Cabang' || selectedStage !== 'Semua Babak') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedBranch('Semua Cabang');
+              setSelectedStage('Semua Babak');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
       {/* Tab 1: Questions Table */}
       {activeTab === 'daftar_soal' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[760px]">
-              <thead>
-                <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
-                  <th className="px-5 py-3 w-28">Kode Maqra</th>
+              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider">
+                <tr>
+                  <th className="px-5 py-3 w-28 whitespace-nowrap">Kode Maqra</th>
                   <th className="px-5 py-3">Surah & Ayat</th>
-                  <th className="px-4 py-3">Hal. Mushaf</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Hal. Mushaf</th>
                   <th className="px-4 py-3">Cabang · Babak</th>
-                  <th className="px-4 py-3">Status Penetapan</th>
-                  <th className="px-5 py-3 text-right">Aksi</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Status Penetapan</th>
+                  <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -1099,7 +1103,7 @@ export const BankSoalView: React.FC = () => {
                           <span className="inline-flex items-center gap-1">
                             {pageDisplay}
                             {q.pageStart && q.pageEnd && q.pageEnd > q.pageStart && (
-                              <span className="text-xs text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded font-sans">
+                              <span className="text-xs text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded font-sans">
                                 {q.pageEnd - q.pageStart + 1} Hal
                               </span>
                             )}
@@ -1118,56 +1122,50 @@ export const BankSoalView: React.FC = () => {
                         <td className="px-4 py-3.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {q.status === 'Perlu Verifikasi' && (
-                              <span className="inline-block bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded text-xs font-semibold">
-                                Perlu Verifikasi
-                              </span>
+                              <Badge variant="warning">Perlu Verifikasi</Badge>
                             )}
                             {assignedParts.length > 0 ? (
-                              <span className="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                                Sudah ({assignedParts.length})
-                              </span>
+                              <Badge variant="success">Sudah ({assignedParts.length})</Badge>
                             ) : (
-                              <span className="inline-block bg-slate-100 text-slate-500 px-2.5 py-0.5 rounded-full text-xs font-medium">
-                                Belum Ditetapkan
-                              </span>
+                              <Badge variant="neutral">Belum Ditetapkan</Badge>
                             )}
                           </div>
                         </td>
-                        <td className="px-5 py-3.5 text-right space-x-1.5">
-                          <button
-                            onClick={() => handleOpenManualAssign(q)}
-                            className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                            title="Tetapkan ke Peserta"
-                          >
-                            <Dice5 className="w-4 h-4 inline" />
-                          </button>
-                          <button
-                            onClick={() => setPreviewQuestion(q)}
-                            className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                            title="Pratinjau Mushaf"
-                          >
-                            <Eye className="w-4 h-4 inline" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenEdit(q)}
-                            className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Maqra"
-                          >
-                            <Edit2 className="w-4 h-4 inline" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              const res = deleteQuestion(q.id);
-                              setFeedbackMessage({
-                                type: res.success ? 'success' : 'error',
-                                text: res.message
-                              });
-                            }}
-                            className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Hapus Maqra"
-                          >
-                            <Trash2 className="w-4 h-4 inline" />
-                          </button>
+                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenManualAssign(q)}
+                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              title="Tetapkan ke Peserta"
+                            >
+                              <Dice5 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewQuestion(q)}
+                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              title="Pratinjau Mushaf"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(q)}
+                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              title="Edit Maqra"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingQuestion(q)}
+                              className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                              title="Hapus Maqra"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1181,24 +1179,24 @@ export const BankSoalView: React.FC = () => {
 
       {/* Tab 2: Penetapan Soal Table (Satu Maqra Satu Baris) */}
       {activeTab === 'penetapan_soal' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[760px]">
-              <thead>
-                <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
-                  <th className="px-5 py-3 w-20">Undian</th>
-                  <th className="px-5 py-3 min-w-[200px]">Nama Santri</th>
-                  <th className="px-4 py-3 w-32">Kode Maqra</th>
+              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider">
+                <tr>
+                  <th className="px-5 py-3 w-20 whitespace-nowrap">Undian</th>
+                  <th className="px-5 py-3 min-w-[200px]">Nama Peserta</th>
+                  <th className="px-4 py-3 w-32 whitespace-nowrap">Kode Maqra</th>
                   <th className="px-5 py-3">Maqra</th>
-                  <th className="px-4 py-3 w-28">Babak</th>
-                  <th className="px-5 py-3 text-right w-24">Aksi</th>
+                  <th className="px-4 py-3 w-28 whitespace-nowrap">Babak</th>
+                  <th className="px-5 py-3 text-right w-24 whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {assignedMaqraRows.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-slate-400">
-                      Belum ada maqra yang ditetapkan ke santri / peserta sesuai filter saat ini.
+                      Belum ada maqra yang ditetapkan ke peserta sesuai filter saat ini.
                     </td>
                   </tr>
                 ) : (
@@ -1226,7 +1224,7 @@ export const BankSoalView: React.FC = () => {
                               {row.surahDisplay}
                             </span>
                           )}
-                          <span className="text-xs font-mono text-emerald-700 bg-slate-100 px-1.5 py-0.2 rounded">
+                          <span className="text-xs font-mono text-emerald-700 bg-slate-100 px-1.5 py-0.5 rounded">
                             {row.pageDisplay}
                           </span>
                         </div>
@@ -1236,29 +1234,33 @@ export const BankSoalView: React.FC = () => {
                           {row.stageName}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right space-x-1.5">
-                        {row.questionObj && (
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {row.questionObj && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewQuestion(row.questionObj!)}
+                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              title="Pratinjau Mushaf"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          )}
                           <button
-                            onClick={() => setPreviewQuestion(row.questionObj!)}
-                            className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                            title="Pratinjau Mushaf"
+                            type="button"
+                            onClick={() => {
+                              removeQuestionFromParticipant(row.participantId, row.questionId);
+                              setFeedbackMessage({
+                                type: 'success',
+                                text: `Penetapan maqra ${row.questionCode} telah dilepaskan dari peserta ${row.participantName}.`
+                              });
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                            title="Hapus / Lepas Penetapan Maqra"
                           >
-                            <Eye className="w-4 h-4 inline" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            removeQuestionFromParticipant(row.participantId, row.questionId);
-                            setFeedbackMessage({
-                              type: 'success',
-                              text: `Penetapan maqra ${row.questionCode} telah dilepaskan dari peserta ${row.participantName}.`
-                            });
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          title="Hapus / Lepas Penetapan Maqra"
-                        >
-                          <Trash2 className="w-4 h-4 inline" />
-                        </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -1278,7 +1280,7 @@ export const BankSoalView: React.FC = () => {
       {activeTab === 'riwayat_undian' && (
         <div className="space-y-4">
           {lotteryDrawLogs.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-10 text-center text-slate-400 text-xs">
+            <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-10 text-center text-slate-400 text-xs">
               Belum ada riwayat eksekusi undian maqra pada penyelenggaraan ini.
             </div>
           ) : (
@@ -1307,7 +1309,7 @@ export const BankSoalView: React.FC = () => {
               .map((log) => (
                 <div
                   key={log.id}
-                  className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden"
+                  className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden"
                 >
                   {/* Header Card */}
                   <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1399,217 +1401,181 @@ export const BankSoalView: React.FC = () => {
         </div>
       )}
 
-      {/* Mushaf Preview Modal */}
-      {previewQuestion && (
-        <div className="fixed inset-0 bg-slate-950/75 flex items-center justify-center p-2 sm:p-4 z-50">
-          <div className="bg-white rounded-xl max-w-xl w-full shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[94vh]">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
-              <div className="min-w-0 pr-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-xs text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded shrink-0">
-                    {previewQuestion.code}
-                  </span>
-                  <h3 className="font-extrabold text-sm text-slate-900 truncate">
-                    {previewQuestion.title}
-                  </h3>
+      {/* Manual Multi-Question Assignment Modal */}
+      {manualAssignQuestion && (() => {
+        const q = manualAssignQuestion;
+        const sameStageItems = (p: (typeof participants)[number]) =>
+          (p.assignedQuestions || []).filter((aq) => !aq.stageName || aq.stageName === q.stageName);
+        const hasThis = (p: (typeof participants)[number]) =>
+          (p.questionId === q.id && (!p.stageName || p.stageName === q.stageName)) ||
+          sameStageItems(p).some((aq) => aq.questionId === q.id);
+        const owners = participants.filter(
+          (p) => (p.stageName === q.stageName || !p.stageName) && hasThis(p)
+        );
+        const needle = manualAssignSearch.trim().toLowerCase();
+        const candidates = manualAssignCandidates.filter(
+          (p) =>
+            !hasThis(p) &&
+            (!needle ||
+              p.name.toLowerCase().includes(needle) ||
+              (p.participantId || '').toLowerCase().includes(needle) ||
+              (p.lotteryNumber || '').toLowerCase().includes(needle) ||
+              (p.kafilahName || '').toLowerCase().includes(needle))
+        );
+        const pageStart = q.pageStart || q.pageNumber;
+        const pageEnd = q.pageEnd || q.pageNumber;
+        return (
+          <AppModal
+            isOpen
+            onClose={() => setManualAssignQuestion(null)}
+            title="Tetapkan Maqra ke Peserta"
+            subtitle={[q.stageName, q.branchName || q.branchAndLevel].filter(Boolean).join(' · ')}
+            maxWidthClass="max-w-[600px]"
+            footer={
+              <>
+                <button type="button" onClick={() => setManualAssignQuestion(null)} className={ui.btnSecondary}>
+                  Selesai
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddQuestionToParticipant}
+                  disabled={!targetParticipantId || !candidates.some((c) => c.id === targetParticipantId)}
+                  className={ui.btnPrimary}
+                  data-testid="manual-assign-add-btn"
+                >
+                  <Plus className="w-4 h-4" />
+                  Tambahkan
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-5">
+              <div className="flex items-start gap-3.5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div className="w-11 h-11 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5 truncate">
-                  QS. {previewQuestion.surahName} [{previewQuestion.surahNumber}]: {previewQuestion.startAyah} - {previewQuestion.endAyah} · {previewPages.length} Halaman Mushaf
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-[15px] text-slate-900">{q.title}</span>
+                    <span className={ui.codeChip}>{q.code}</span>
+                  </div>
+                  <p className="text-[13px] text-slate-500 mt-1">
+                    QS. {q.surahName} ({q.surahNumber}): {q.startAyah}–{q.endAyah} ·{' '}
+                    {pageStart === pageEnd ? `Halaman ${pageStart}` : `Halaman ${pageStart}–${pageEnd}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewQuestion(q)}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
+                >
+                  <Eye className="w-4 h-4" />
+                  Lihat mushaf
+                </button>
+              </div>
+
+              <div>
+                <div className={`${ui.sectionLabel} mb-2`}>Sudah memiliki maqra ini · {owners.length}</div>
+                {owners.length === 0 ? (
+                  <p className="text-[13px] text-slate-400 rounded-lg border border-dashed border-slate-200 px-4 py-3">
+                    Belum ada peserta yang memegang maqra ini di babak {q.stageName}.
+                  </p>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                    {owners.map((p, idx) => (
+                      <div key={`${p.id}-${idx}`} className="flex items-center gap-3 px-3 py-2.5">
+                        <span className="w-9 h-9 rounded-sm bg-emerald-50 flex items-center justify-center text-[13px] shrink-0">
+                          <span className={ui.lotteryNo}>{p.lotteryNumber || '–'}</span>
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-sm text-slate-900 truncate">{p.name}</div>
+                          <div className="text-xs text-slate-500 truncate">
+                            {[p.participantId, p.originInstitution || p.kafilahName].filter(Boolean).join(' · ')}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeQuestionFromParticipant(p.id, q.id, q.stageName)}
+                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-sm transition-colors cursor-pointer"
+                          title="Lepas maqra ini dari peserta"
+                          aria-label={`Lepas maqra dari ${p.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className={`${ui.sectionLabel} mb-2`}>Tambahkan peserta</div>
+                <div className="rounded-lg border border-slate-300 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 overflow-hidden">
+                  <div className="flex items-center gap-2.5 px-3 h-11 border-b border-slate-100">
+                    <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      value={manualAssignSearch}
+                      onChange={(e) => setManualAssignSearch(e.target.value)}
+                      placeholder="Cari nama, kode, nomor undian, atau grup"
+                      aria-label="Cari peserta"
+                      className="flex-1 min-w-0 text-sm bg-transparent outline-none placeholder:text-slate-400"
+                    />
+                    <span className="text-xs text-slate-400 whitespace-nowrap">{manualAssignCandidates.length} peserta</span>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto" role="listbox" aria-label="Calon peserta">
+                    {candidates.length === 0 ? (
+                      <p className="px-4 py-5 text-center text-[13px] text-slate-400">
+                        {manualAssignCandidates.length === 0
+                          ? 'Belum ada peserta di cabang & babak ini.'
+                          : 'Tidak ada peserta yang cocok.'}
+                      </p>
+                    ) : (
+                      candidates.map((p, idx) => {
+                        const count = sameStageItems(p).length || (p.questionId && p.stageName === q.stageName ? 1 : 0);
+                        const selected = p.id === targetParticipantId;
+                        return (
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            key={`${p.id}-${idx}`}
+                            onClick={() => setTargetParticipantId(p.id)}
+                            className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                              selected ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="w-9 h-9 rounded-sm bg-emerald-50 flex items-center justify-center text-[13px] shrink-0">
+                              <span className={ui.lotteryNo}>{p.lotteryNumber || '–'}</span>
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold text-sm text-slate-900 truncate">{p.name}</div>
+                              <div className="text-xs text-slate-500 truncate">
+                                {[p.participantId, p.originInstitution || p.kafilahName].filter(Boolean).join(' · ')}
+                              </div>
+                            </div>
+                            {count === 0 ? (
+                              <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-amber-50 text-amber-700 text-[11.5px] font-semibold whitespace-nowrap">
+                                Belum ada maqra
+                              </span>
+                            ) : (
+                              <span className={ui.grayChip}>{count} maqra</span>
+                            )}
+                            {selected && <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500 mt-2">
+                  Hanya peserta cabang dan babak yang sama. Pilih satu peserta, lalu tekan Tambahkan.
                 </p>
               </div>
 
-              <button
-                onClick={() => setPreviewQuestion(null)}
-                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded-lg shrink-0 transition-colors cursor-pointer"
-                title="Tutup Pratinjau"
-                aria-label="Tutup Pratinjau"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-0 m-0 bg-white flex flex-col items-stretch">
-              {previewPages.map((pageNum) => {
-                const pageSummary = getPageVerseRangeSummary(pageNum);
-                return (
-                  <div key={pageNum} className="w-full p-0 m-0 bg-white border-b border-slate-100 last:border-b-0">
-                    <div className="px-4 py-1.5 bg-slate-50/90 border-b border-slate-200/70 flex items-center justify-between text-xs font-mono text-slate-600">
-                      <span className="font-semibold text-emerald-800">
-                        Mushaf Madinah Hal. {pageNum}
-                      </span>
-                      {pageSummary && (
-                        <span className="text-slate-500 truncate ml-2">
-                          Cakupan Halaman: {pageSummary.label}
-                        </span>
-                      )}
-                    </div>
-                    <img
-                      src={`https://android.quran.com/data/width_1260/page${String(
-                        pageNum
-                      ).padStart(3, '0')}.png`}
-                      alt={`Mushaf Halaman ${pageNum}`}
-                      className="w-full h-auto block select-none m-0 p-0"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Manual Multi-Question Assignment Modal */}
-      {manualAssignQuestion && (
-        <AppModal
-          isOpen={Boolean(manualAssignQuestion)}
-          onClose={() => setManualAssignQuestion(null)}
-          title="Penetapan Maqra ke Peserta"
-          subtitle={`${manualAssignQuestion.code} · ${manualAssignQuestion.title}`}
-          maxWidthClass="max-w-lg"
-          footer={
-            <div className="flex items-center justify-end gap-2.5">
-              <button
-                onClick={() => setManualAssignQuestion(null)}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                Selesai
-              </button>
-              <button
-                onClick={handleAddQuestionToParticipant}
-                disabled={!targetParticipantId}
-                className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
-              >
-                Tambahkan ke Peserta
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-4">
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="font-extrabold text-slate-900 text-sm">{manualAssignQuestion.title}</span>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
-                    Babak: {manualAssignQuestion.stageName}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">
-                    {manualAssignQuestion.branchAndLevel}
-                  </span>
-                </div>
-              </div>
-              <p className="text-slate-600">
-                QS. {manualAssignQuestion.surahName} [{manualAssignQuestion.surahNumber}]: {manualAssignQuestion.startAyah} - {manualAssignQuestion.endAyah} · Rentang Halaman: Hal. {manualAssignQuestion.pageStart || manualAssignQuestion.pageNumber} s/d {manualAssignQuestion.pageEnd || manualAssignQuestion.pageNumber}
-              </p>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                Peserta yang Saat Ini Memiliki Soal Ini di Babak {manualAssignQuestion.stageName}:
-              </label>
-              <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                {participants.filter(
-                  (p) =>
-                    (p.stageName === manualAssignQuestion.stageName || !p.stageName) &&
-                    (p.questionId === manualAssignQuestion.id ||
-                      p.assignedQuestions?.some(
-                        (aq) => aq.questionId === manualAssignQuestion.id && (!aq.stageName || aq.stageName === manualAssignQuestion.stageName)
-                      ))
-                ).length === 0 ? (
-                  <p className="text-xs text-slate-400 italic bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-                    Belum ada peserta yang ditugaskan maqra ini pada Babak {manualAssignQuestion.stageName}.
-                  </p>
-                ) : (
-                  participants
-                    .filter(
-                      (p) =>
-                        (p.stageName === manualAssignQuestion.stageName || !p.stageName) &&
-                        (p.questionId === manualAssignQuestion.id ||
-                          p.assignedQuestions?.some(
-                            (aq) => aq.questionId === manualAssignQuestion.id && (!aq.stageName || aq.stageName === manualAssignQuestion.stageName)
-                          ))
-                    )
-                    .map((p, idx) => (
-                      <div
-                        key={`${p.id}-${idx}`}
-                        className="flex items-center justify-between p-2 rounded-lg bg-emerald-50/60 border border-emerald-200 text-xs"
-                      >
-                        <div>
-                          <span className="font-bold text-emerald-950 font-mono mr-1.5">
-                            #{p.lotteryNumber}
-                          </span>
-                          <span className="font-semibold text-slate-800">{p.name}</span>
-                          <span className="text-xs text-slate-500 ml-1.5">
-                            ({p.kafilahName} · Babak {p.stageName})
-                          </span>
-                        </div>
-                        <button
-                          onClick={() =>
-                            removeQuestionFromParticipant(p.id, manualAssignQuestion.id, manualAssignQuestion.stageName)
-                          }
-                          className="p-1 text-rose-600 hover:bg-rose-100 rounded transition-colors cursor-pointer"
-                          title="Hapus soal ini dari peserta"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-700 block">
-                Pilih Peserta untuk Diberikan Maqra Ini:
-              </label>
-              <p className="text-[11px] text-slate-500">
-                Hanya peserta cabang {manualAssignQuestion.branchName || manualAssignQuestion.branchAndLevel} babak{' '}
-                {manualAssignQuestion.stageName} ({manualAssignCandidates.length} peserta), urut nama A–Z.
-              </p>
-              <select
-                value={targetParticipantId}
-                onChange={(e) => setTargetParticipantId(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-medium text-slate-800 bg-white"
-              >
-                {manualAssignCandidates.length === 0 && (
-                  <option value="">Belum ada peserta di cabang & babak ini</option>
-                )}
-                {!targetParticipantId && manualAssignCandidates.length > 0 && (
-                  <option value="">— Pilih peserta —</option>
-                )}
-                {manualAssignCandidates.map((p, idx) => {
-                  const matchesStage = !manualAssignQuestion.stageName || p.stageName === manualAssignQuestion.stageName;
-                  const alreadyHas =
-                    (p.questionId === manualAssignQuestion.id && (!p.stageName || p.stageName === manualAssignQuestion.stageName)) ||
-                    p.assignedQuestions?.some(
-                      (aq) => aq.questionId === manualAssignQuestion.id && (!aq.stageName || aq.stageName === manualAssignQuestion.stageName)
-                    );
-                  const totalAssignedCount =
-                    p.assignedQuestions?.filter((aq) => !aq.stageName || aq.stageName === manualAssignQuestion.stageName).length ||
-                    (p.questionId && p.questionId !== '' && p.stageName === manualAssignQuestion.stageName ? 1 : 0);
-
-                  const note = alreadyHas
-                    ? '✓ Sudah Memiliki Soal Ini'
-                    : totalAssignedCount === 0
-                    ? '★ Belum Memiliki Maqra'
-                    : `${totalAssignedCount} soal aktif`;
-
-                  const stageNote = !matchesStage ? ` [BEDA BABAK: ${p.stageName}]` : '';
-
-                  return (
-                    <option
-                      key={`${p.id}-${idx}`}
-                      value={p.id}
-                      disabled={alreadyHas || !matchesStage}
-                    >
-                      {p.name} (No. {p.lotteryNumber || '-'} · {p.participantId}) · {note}{stageNote}
-                    </option>
-                  );
-                })}
-              </select>
-
               {manualAssignFeedback && (
                 <div
-                  className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
+                  className={`px-3 py-2.5 rounded-lg text-[13px] flex items-center gap-2 ${
                     manualAssignFeedback.type === 'success'
                       ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                       : 'bg-rose-50 text-rose-800 border border-rose-200'
@@ -1624,608 +1590,925 @@ export const BankSoalView: React.FC = () => {
                 </div>
               )}
             </div>
+          </AppModal>
+        );
+      })()}
+
+      {/* Pratinjau Mushaf: satu halaman per tampilan, navigasi halaman & zoom */}
+      {previewQuestion && (() => {
+        const q = previewQuestion;
+        const total = previewPages.length;
+        const idx = Math.min(previewPageIdx, Math.max(0, total - 1));
+        const pageNum = previewPages[idx];
+        const summary = pageNum ? getPageVerseRangeSummary(pageNum) : null;
+        const pageStart = q.pageStart || q.pageNumber;
+        const pageEnd = q.pageEnd || q.pageNumber;
+        return (
+          <div className="relative z-[60]">
+            <AppModal
+              isOpen
+              onClose={() => setPreviewQuestion(null)}
+              title={
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className={ui.codeChip}>{q.code}</span>
+                  <span className="truncate">{q.title}</span>
+                </span>
+              }
+              subtitle={`QS. ${q.surahName} (${q.surahNumber}): ${q.startAyah}–${q.endAyah} · ${
+                pageStart === pageEnd ? `Halaman ${pageStart}` : `Halaman ${pageStart}–${pageEnd}`
+              }`}
+              maxWidthClass="max-w-[760px]"
+              bodyClassName="bg-slate-100 p-3 sm:p-5"
+              headerExtra={
+                <div className="hidden sm:flex items-center gap-2">
+                  <div className="flex items-center h-9 rounded-[10px] border border-slate-200 bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPageIdx(Math.max(0, idx - 1))}
+                      disabled={idx === 0}
+                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                      aria-label="Halaman sebelumnya"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="px-1 font-mono text-xs font-bold text-slate-800 whitespace-nowrap" data-testid="mushaf-preview-page">
+                      Hal. {pageNum} · {idx + 1}/{total}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPageIdx(Math.min(total - 1, idx + 1))}
+                      disabled={idx >= total - 1}
+                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                      aria-label="Halaman berikutnya"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center h-9 rounded-[10px] border border-slate-200 bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom((z) => Math.max(75, z - 25))}
+                      disabled={previewZoom <= 75}
+                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                      aria-label="Perkecil"
+                    >
+                      <ZoomOut className="w-4 h-4" />
+                    </button>
+                    <span className="w-11 text-center font-mono text-xs font-bold text-slate-800">{previewZoom}%</span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
+                      disabled={previewZoom >= 200}
+                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                      aria-label="Perbesar"
+                    >
+                      <ZoomIn className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              }
+              footerStart={
+                summary ? <span>Halaman {pageNum} memuat {summary.label}</span> : <span>Mushaf Madinah</span>
+              }
+              footer={
+                <>
+                  <div className="flex sm:hidden flex-wrap items-center gap-1.5 mr-auto">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPageIdx(Math.max(0, idx - 1))}
+                        disabled={idx === 0}
+                        className={ui.btnSmall}
+                        aria-label="Halaman sebelumnya"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="font-mono text-xs font-bold px-1">
+                        {idx + 1}/{total}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPageIdx(Math.min(total - 1, idx + 1))}
+                        disabled={idx >= total - 1}
+                        className={ui.btnSmall}
+                        aria-label="Halaman berikutnya"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom((z) => Math.max(50, z - 25))}
+                        disabled={previewZoom <= 50}
+                        className={ui.btnSmall}
+                        aria-label="Perkecil"
+                      >
+                        <ZoomOut className="w-4 h-4" />
+                      </button>
+                      <span className="font-mono text-xs font-bold px-1">{previewZoom}%</span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
+                        disabled={previewZoom >= 200}
+                        className={ui.btnSmall}
+                        aria-label="Perbesar"
+                      >
+                        <ZoomIn className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setPreviewQuestion(null)} className={ui.btnSecondary}>
+                    Tutup
+                  </button>
+                </>
+              }
+            >
+              {pageNum ? (
+                <div className="overflow-auto">
+                  <img
+                    key={pageNum}
+                    src={`https://android.quran.com/data/width_1260/page${String(pageNum).padStart(3, '0')}.png`}
+                    alt={`Mushaf halaman ${pageNum}`}
+                    className="block mx-auto h-auto select-none bg-white rounded-md shadow-md border border-slate-200 transition-[width]"
+                    style={{ width: `${previewZoom}%`, maxWidth: previewZoom <= 100 ? '560px' : undefined, aspectRatio: '1260 / 2038' }}
+                  />
+                </div>
+              ) : (
+                <p className="text-center text-sm text-slate-500 py-10">Halaman mushaf tidak tersedia.</p>
+              )}
+            </AppModal>
           </div>
-        </AppModal>
-      )}
+        );
+      })()}
 
-      {/* Undian Penentuan Soal Workflow Modal (With Dual Checklists: Peserta + Pool Soal) */}
-      {isLotteryModalOpen && (
-        <AppModal
-          isOpen={isLotteryModalOpen}
-          onClose={() => setIsLotteryModalOpen(false)}
-          isBusy={isDrawingAnimation}
-          title="Alur Undian Penentuan Soal / Maqra"
-          subtitle="Pengundian acak Fisher-Yates berbasis Checklist Peserta dan Checklist Pool Soal (Maqra)"
-          maxWidthClass="max-w-3xl"
-          footer={
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setIsLotteryModalOpen(false)}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg"
-              >
-                Batal
-              </button>
+      {/* Undian Nomor Tampil & Maqra: tahap pengaturan lalu tahap hasil (belum disimpan) */}
+      {isLotteryModalOpen && (() => {
+        const needsPool = lotteryDrawMode !== 'lottery_number';
+        const partNeedle = lotteryPartSearch.trim().toLowerCase();
+        const poolNeedle = lotteryPoolSearch.trim().toLowerCase();
+        const shownParts = eligibleLotteryParticipants.filter(
+          (p) =>
+            !partNeedle ||
+            p.name.toLowerCase().includes(partNeedle) ||
+            (p.lotteryNumber || '').toLowerCase().includes(partNeedle) ||
+            (p.participantId || '').toLowerCase().includes(partNeedle) ||
+            (p.originInstitution || p.kafilahName || '').toLowerCase().includes(partNeedle)
+        );
+        const shownPool = eligibleLotteryQuestions.filter(
+          (q) =>
+            !poolNeedle ||
+            q.code.toLowerCase().includes(poolNeedle) ||
+            q.title.toLowerCase().includes(poolNeedle) ||
+            (q.surahName || '').toLowerCase().includes(poolNeedle)
+        );
+        const allParts = selectedParticipantIds.length > 0 && selectedParticipantIds.length === eligibleLotteryParticipants.length;
+        const someParts = selectedParticipantIds.length > 0 && !allParts;
+        const allPool = selectedQuestionPoolIds.length > 0 && selectedQuestionPoolIds.length === eligibleLotteryQuestions.length;
+        const somePool = selectedQuestionPoolIds.length > 0 && !allPool;
+        const needed = selectedParticipantIds.length * lotteryQuestionsPerParticipant;
+        const poolShort = needsPool && selectedQuestionPoolIds.length < needed;
+        const canDraw =
+          !isDrawingAnimation && selectedParticipantIds.length > 0 && (!needsPool || selectedQuestionPoolIds.length > 0);
+        const questionById = new Map(questions.map((q) => [q.id, q]));
+        const sortedResults = lotteryDrawResults
+          ? [...lotteryDrawResults].sort((x, y) => {
+              const lx = (x.lotteryNumber || '').trim();
+              const ly = (y.lotteryNumber || '').trim();
+              if (!lx && !ly) return x.participantName.localeCompare(y.participantName, 'id');
+              if (!lx) return 1;
+              if (!ly) return -1;
+              return lx.localeCompare(ly, 'id', { numeric: true });
+            })
+          : null;
+        const checkbox = (state: 'on' | 'off' | 'mixed') => (
+          <span
+            className={`w-[18px] h-[18px] rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${
+              state === 'off' ? 'border-slate-300 bg-white' : 'border-emerald-800 bg-emerald-800 text-white'
+            }`}
+            aria-hidden
+          >
+            {state === 'on' && <Check className="w-3 h-3" strokeWidth={3} />}
+            {state === 'mixed' && <Minus className="w-3 h-3" strokeWidth={3} />}
+          </span>
+        );
+        const scopeLabel = [lotteryStage, lotteryBranch !== 'Semua Cabang' ? lotteryBranch : 'Semua cabang'].join(' · ');
 
-              <button
-                type="button"
-                onClick={handleConfirmPersistDraw}
-                disabled={!lotteryDrawResults || lotteryDrawResults.length === 0}
-                data-testid="commit-lottery-draw-btn"
-                className="px-5 py-2 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-40 text-white text-xs font-bold rounded-lg shadow-sm"
-              >
-                Terapkan & Simpan Hasil Undian
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-5">
-            {/* Scope Filters */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Babak Perlombaan:</label>
-                <select
-                  value={lotteryStage}
-                  onChange={(e) => {
-                    const newStg = e.target.value;
-                    setLotteryStage(newStg);
-                    setLotteryDrawResults(null);
-                    setLotteryFeedback('');
-                    syncLotteryPoolsOnFilterChange(newStg, lotteryBranch);
-                  }}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
-                >
-                  {lotteryStageOptions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Cabang Lomba:</label>
-                <select
-                  value={lotteryBranch}
-                  onChange={(e) => {
-                    const newBr = e.target.value;
-                    const branchStages = stageNamesForBranch(stages, newBr);
-                    const nextStage =
-                      branchStages.includes(lotteryStage) || branchStages.length === 0
-                        ? lotteryStage
-                        : branchStages[0];
-                    setLotteryBranch(newBr);
-                    setLotteryStage(nextStage);
-                    setLotteryDrawResults(null);
-                    setLotteryFeedback('');
-                    syncLotteryPoolsOnFilterChange(nextStage, newBr);
-                  }}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="Semua Cabang">Semua Cabang</option>
-                  {cabangList.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Mode Undian:</label>
-                <select
-                  value={lotteryDrawMode}
-                  onChange={(e) => {
-                    setLotteryDrawMode(e.target.value as 'lottery_number' | 'maqra' | 'both');
-                    setLotteryDrawResults(null);
-                  }}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold"
-                >
-                  <option value="both">Nomor Tampil & Maqra Sekaligus</option>
-                  <option value="lottery_number">Nomor Tampil Saja</option>
-                  <option value="maqra">Maqra Saja</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Soal per Peserta:</label>
-                <select
-                  value={lotteryQuestionsPerParticipant}
-                  disabled={lotteryDrawMode === 'lottery_number'}
-                  onChange={(e) => {
-                    setLotteryQuestionsPerParticipant(Number(e.target.value));
-                    setLotteryDrawResults(null);
-                  }}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold disabled:opacity-50"
-                >
-                  <option value={1}>1 Soal per Peserta</option>
-                  <option value={2}>2 Soal per Peserta</option>
-                  <option value={3}>3 Soal per Peserta</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Dual Checklists: Left = Checklist Peserta, Right = Checklist Pool Soal (Maqra) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Checklist Peserta */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-700">
-                    1. Checklist Peserta ({selectedParticipantIds.length}/{eligibleLotteryParticipants.length})
-                  </label>
+        if (sortedResults) {
+          return (
+            <AppModal
+              isOpen
+              onClose={() => setIsLotteryModalOpen(false)}
+              title="Hasil Undian · Belum Disimpan"
+              subtitle={`${scopeLabel} · ${sortedResults.length} peserta`}
+              maxWidthClass="max-w-[1000px]"
+              footerStart={<span>Diurutkan menurut nomor tampil</span>}
+              footer={
+                <>
                   <button
                     type="button"
-                    onClick={handleToggleSelectAllParticipants}
-                    className="text-xs font-semibold text-emerald-800 hover:underline"
+                    onClick={handleExecuteDraw}
+                    disabled={isDrawingAnimation}
+                    className={ui.btnSecondary}
                   >
-                    {selectedParticipantIds.length === eligibleLotteryParticipants.length
-                      ? 'Batalkan Semua'
-                      : 'Pilih Semua'}
+                    <Shuffle className={`w-4 h-4 ${isDrawingAnimation ? 'animate-spin' : ''}`} />
+                    Acak Ulang
                   </button>
+                  <button type="button" onClick={() => setLotteryDrawResults(null)} className={ui.btnSecondary}>
+                    Kembali
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmPersistDraw}
+                    disabled={sortedResults.length === 0}
+                    data-testid="commit-lottery-draw-btn"
+                    className={ui.btnPrimary}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Simpan Hasil Undian
+                  </button>
+                </>
+              }
+            >
+              <div className="space-y-4">
+                <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
+                  <Info className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />
+                  <span>
+                    Periksa hasilnya, lalu tekan <b className="text-slate-900">Simpan Hasil Undian</b>. Hasil yang disimpan sama persis
+                    dengan yang tampil di sini dan tercatat di Riwayat &amp; Audit Undian.
+                  </span>
                 </div>
+                {lotteryFeedback && (
+                  <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-[13px] flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{lotteryFeedback}</span>
+                  </div>
+                )}
+                <div className="rounded-lg border border-slate-200 overflow-hidden">
+                  <div className="max-h-[52vh] overflow-auto">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-slate-50 z-10">
+                        <tr className="text-left">
+                          {(sortedResults.some((r) => r.questionIds.length > 0)
+                            ? ['No. tampil', 'Peserta', 'Kode maqra', 'Maqra']
+                            : ['No. tampil', 'Peserta']
+                          ).map((h) => (
+                            <th key={h} className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500 whitespace-nowrap border-b border-slate-200">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortedResults.map((res, idx) => {
+                          const qs = res.questionIds.map((id) => questionById.get(id));
+                          return (
+                            <tr key={`${res.participantId}-${idx}`} className="border-b border-slate-100 last:border-b-0">
+                              <td className="px-4 py-2.5 w-28">
+                                <span className="font-mono font-extrabold text-lg text-emerald-800 tabular-nums">
+                                  {res.lotteryNumber || '–'}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5 font-semibold text-slate-900">{res.participantName}</td>
+                              {sortedResults.some((r) => r.questionIds.length > 0) && (<>
+                              <td className="px-4 py-2.5">
+                                <div className="flex flex-wrap gap-1">
+                                  {res.questionIds.length === 0 ? (
+                                    <span className="text-slate-300">—</span>
+                                  ) : (
+                                    qs.map((q, i) => (
+                                      <span key={i} className={ui.codeChip}>
+                                        {q?.code || res.questionTitles[i]}
+                                      </span>
+                                    ))
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-4 py-2.5 text-slate-500">
+                                {res.questionIds.length === 0
+                                  ? 'Maqra tidak diundi'
+                                  : qs
+                                      .map((q, i) =>
+                                        q
+                                          ? `${q.surahName} ${q.startAyah}–${q.endAyah} · Hal. ${q.pageStart || q.pageNumber}`
+                                          : res.questionTitles[i]
+                                      )
+                                      .join('; ')}
+                              </td>
+                              </>)}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </AppModal>
+          );
+        }
 
-                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-48 overflow-y-auto bg-white text-xs">
-                  {eligibleLotteryParticipants.length === 0 ? (
-                    <div className="p-4 text-center text-slate-400">
-                      Tidak ada peserta sesuai filter ini.
-                    </div>
-                  ) : (
-                    eligibleLotteryParticipants.map((p, idx) => {
-                      const isSelected = selectedParticipantIds.includes(p.id);
-                      return (
-                        <div
-                          key={`${p.id}-${idx}`}
-                          onClick={() => handleToggleParticipant(p.id)}
-                          className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
-                            isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => {}}
-                              className="rounded text-emerald-700 focus:ring-emerald-600 cursor-pointer"
-                            />
-                            <div>
-                              <span className="font-mono font-bold text-slate-900 mr-1.5">
-                                #{p.lotteryNumber}
-                              </span>
-                              <span className="font-semibold text-slate-800">{p.name}</span>
-                              <span className="text-xs text-slate-400 block">
-                                {p.branchName}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
+        return (
+          <AppModal
+            isOpen
+            onClose={() => setIsLotteryModalOpen(false)}
+            isBusy={isDrawingAnimation}
+            title="Undian Nomor Tampil & Maqra"
+            subtitle="Pengacakan otomatis yang adil di server. Setiap undian tercatat di Riwayat & Audit Undian."
+            maxWidthClass="max-w-[1000px]"
+            footerStart={<span>Undian dikunci otomatis setelah penilaian babak dimulai.</span>}
+            footer={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsLotteryModalOpen(false)}
+                  disabled={isDrawingAnimation}
+                  className={ui.btnSecondary}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExecuteDraw}
+                  disabled={!canDraw}
+                  data-testid="execute-lottery-draw-btn"
+                  className={ui.btnPrimary}
+                >
+                  <Shuffle className={`w-4 h-4 ${isDrawingAnimation ? 'animate-spin' : ''}`} />
+                  {isDrawingAnimation ? 'Mengundi…' : 'Acak Sekarang'}
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.7fr_auto_auto] gap-3 items-end">
+                <label className="block min-w-0">
+                  <span className={ui.label}>Babak</span>
+                  <select
+                    value={lotteryStage}
+                    onChange={(e) => {
+                      const newStg = e.target.value;
+                      setLotteryStage(newStg);
+                      setLotteryDrawResults(null);
+                      setLotteryFeedback('');
+                      syncLotteryPoolsOnFilterChange(newStg, lotteryBranch);
+                    }}
+                    className={ui.input}
+                  >
+                    {lotteryStageOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>Cabang</span>
+                  <select
+                    value={lotteryBranch}
+                    onChange={(e) => {
+                      const newBr = e.target.value;
+                      const branchStages = stageNamesForBranch(stages, newBr);
+                      const nextStage =
+                        branchStages.includes(lotteryStage) || branchStages.length === 0 ? lotteryStage : branchStages[0];
+                      setLotteryBranch(newBr);
+                      setLotteryStage(nextStage);
+                      setLotteryDrawResults(null);
+                      setLotteryFeedback('');
+                      syncLotteryPoolsOnFilterChange(nextStage, newBr);
+                    }}
+                    className={ui.input}
+                  >
+                    <option value="Semua Cabang">Semua Cabang</option>
+                    {cabangList.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="min-w-0">
+                  <span className={ui.label}>Yang diundi</span>
+                  <div className="flex h-10 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Yang diundi">
+                    {(
+                      [
+                        ['lottery_number', 'Nomor tampil'],
+                        ['maqra', 'Maqra'],
+                        ['both', 'Keduanya']
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={lotteryDrawMode === key}
+                        onClick={() => {
+                          setLotteryDrawMode(key);
+                          setLotteryDrawResults(null);
+                        }}
+                        className={`flex-1 px-3 rounded-sm text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          lotteryDrawMode === key ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className={ui.label}>Maqra / peserta</span>
+                  <div className={`flex items-center h-10 rounded-md border border-slate-300 bg-white w-36 ${!needsPool ? 'opacity-50' : ''}`}>
+                    <button
+                      type="button"
+                      disabled={!needsPool || lotteryQuestionsPerParticipant <= 1}
+                      onClick={() => {
+                        setLotteryQuestionsPerParticipant((n) => Math.max(1, n - 1));
+                        setLotteryDrawResults(null);
+                      }}
+                      className="w-10 h-full border-r border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      aria-label="Kurangi maqra per peserta"
+                    >
+                      <Minus className="w-3.5 h-3.5 mx-auto" />
+                    </button>
+                    <span className="flex-1 text-center font-mono font-bold text-sm" data-testid="lottery-questions-per-participant">
+                      {lotteryQuestionsPerParticipant}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!needsPool || lotteryQuestionsPerParticipant >= 3}
+                      onClick={() => {
+                        setLotteryQuestionsPerParticipant((n) => Math.min(3, n + 1));
+                        setLotteryDrawResults(null);
+                      }}
+                      className="w-10 h-full border-l border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      aria-label="Tambah maqra per peserta"
+                    >
+                      <Plus className="w-3.5 h-3.5 mx-auto" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Checklist Pool Soal (Maqra) */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-700">
-                    2. Checklist Pool Soal ({selectedQuestionPoolIds.length}/{eligibleLotteryQuestions.length})
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleToggleSelectAllQuestions}
-                    className="text-xs font-semibold text-emerald-800 hover:underline"
-                  >
-                    {selectedQuestionPoolIds.length === eligibleLotteryQuestions.length
-                      ? 'Batalkan Semua'
-                      : 'Pilih Semua'}
-                  </button>
+              <div className={`grid grid-cols-1 gap-4 ${needsPool ? 'md:grid-cols-2' : ''}`}>
+                {/* Peserta */}
+                <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 bg-slate-50 border-b border-slate-200">
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAllParticipants}
+                      className="flex items-center gap-2.5 cursor-pointer"
+                      aria-label={allParts ? 'Batalkan semua peserta' : 'Pilih semua peserta'}
+                    >
+                      {checkbox(allParts ? 'on' : someParts ? 'mixed' : 'off')}
+                      <span className="font-bold text-sm text-slate-900">Peserta</span>
+                    </button>
+                    <span className="text-xs text-slate-500 whitespace-nowrap">
+                      {selectedParticipantIds.length} dari {eligibleLotteryParticipants.length} dipilih
+                    </span>
+                    <div className="sm:ml-auto flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-white w-full sm:w-40">
+                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <input
+                        value={lotteryPartSearch}
+                        onChange={(e) => setLotteryPartSearch(e.target.value)}
+                        placeholder="Cari peserta"
+                        aria-label="Cari peserta undian"
+                        className="min-w-0 flex-1 text-xs bg-transparent outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="max-h-[38vh] overflow-y-auto divide-y divide-slate-100">
+                    {shownParts.length === 0 ? (
+                      <div className="p-5 text-center text-[13px] text-slate-400">Tidak ada peserta sesuai filter ini.</div>
+                    ) : (
+                      shownParts.map((p, idx) => {
+                        const isSelected = selectedParticipantIds.includes(p.id);
+                        const unverified = p.verificationStatus && p.verificationStatus !== 'Diverifikasi';
+                        return (
+                          <button
+                            type="button"
+                            key={`${p.id}-${idx}`}
+                            onClick={() => handleToggleParticipant(p.id)}
+                            aria-pressed={isSelected}
+                            className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
+                          >
+                            {checkbox(isSelected ? 'on' : 'off')}
+                            <span className={`${ui.lotteryNo} text-[13px] min-w-9 whitespace-nowrap shrink-0`}>
+                              {p.lotteryNumber ? `#${p.lotteryNumber}` : '–'}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold text-sm text-slate-900 truncate">{p.name}</span>
+                              <span className="block text-xs text-slate-500 truncate">
+                                {p.originInstitution || p.kafilahName || p.branchName}
+                              </span>
+                            </span>
+                            {unverified && (
+                              <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-amber-50 text-amber-700 text-[11.5px] font-semibold whitespace-nowrap">
+                                Belum diverifikasi
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
 
-                <div
-                  data-testid="lottery-question-pool-list"
-                  className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-48 overflow-y-auto bg-white text-xs"
-                >
-                  {eligibleLotteryQuestions.length === 0 ? (
-                    <div className="p-4 text-center text-slate-400">
-                      {blockedLotteryQuestions.length > 0
-                        ? 'Tidak ada soal yang bisa diundi. Lihat keterangan di bawah.'
-                        : 'Tidak ada soal aktif sesuai filter ini.'}
+                {/* Pool maqra */}
+                {needsPool && (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 bg-slate-50 border-b border-slate-200">
+                      <button
+                        type="button"
+                        onClick={handleToggleSelectAllQuestions}
+                        className="flex items-center gap-2.5 cursor-pointer"
+                        aria-label={allPool ? 'Batalkan semua maqra' : 'Pilih semua maqra'}
+                      >
+                        {checkbox(allPool ? 'on' : somePool ? 'mixed' : 'off')}
+                        <span className="font-bold text-sm text-slate-900 whitespace-nowrap">Pool maqra</span>
+                      </button>
+                      <span className="text-xs text-slate-500 whitespace-nowrap">
+                        {selectedQuestionPoolIds.length} dari {eligibleLotteryQuestions.length} dipilih
+                      </span>
+                      <div className="sm:ml-auto flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-white w-full sm:w-40">
+                        <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          value={lotteryPoolSearch}
+                          onChange={(e) => setLotteryPoolSearch(e.target.value)}
+                          placeholder="Cari maqra"
+                          aria-label="Cari maqra undian"
+                          className="min-w-0 flex-1 text-xs bg-transparent outline-none"
+                        />
+                      </div>
                     </div>
-                  ) : (
-                    eligibleLotteryQuestions.map((q, idx) => {
-                      const isSelected = selectedQuestionPoolIds.includes(q.id);
-                      return (
-                        <div
-                          key={`${q.id}-${idx}`}
-                          onClick={() => handleToggleQuestionPool(q.id)}
-                          className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
-                            isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => {}}
-                              className="rounded text-emerald-700 focus:ring-emerald-600 cursor-pointer shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <span className="font-mono font-bold text-emerald-800 mr-1.5">
-                                {q.code}
-                              </span>
-                              <span className="font-semibold text-slate-800 truncate">
-                                {q.title}
-                              </span>
-                              <span className="text-xs text-slate-400 block">
-                                Hal. {q.pageStart || q.pageNumber} · {q.branchName || q.branchAndLevel}
-                              </span>
-                            </div>
-                          </div>
+                    <div data-testid="lottery-question-pool-list" className="max-h-[38vh] overflow-y-auto divide-y divide-slate-100">
+                      {shownPool.length === 0 ? (
+                        <div className="p-5 text-center text-[13px] text-slate-400">
+                          {blockedLotteryQuestions.length > 0 && eligibleLotteryQuestions.length === 0
+                            ? 'Tidak ada maqra yang bisa diundi. Lihat keterangan di bawah.'
+                            : 'Tidak ada maqra aktif sesuai filter ini.'}
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-                {blockedLotteryQuestions.length > 0 && (
-                  <div
-                    data-testid="lottery-blocked-questions"
-                    className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1"
-                  >
-                    <p className="font-bold">
-                      {blockedLotteryQuestions.length} soal tidak ikut diundi:
-                    </p>
-                    <ul className="list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
-                      {blockedLotteryQuestions.slice(0, 20).map(({ question, reason }) => (
-                        <li key={question.id}>
-                          <span className="font-mono font-semibold">{question.code}</span>: {reason}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="text-amber-800">
-                      Buka soalnya lalu simpan ulang dengan cabang dan babak yang benar, atau minta pengelola menjalankan
-                      migrasi 20261123 yang meluruskan tautan babak secara otomatis.
-                    </p>
+                      ) : (
+                        shownPool.map((q, idx) => {
+                          const isSelected = selectedQuestionPoolIds.includes(q.id);
+                          return (
+                            <button
+                              type="button"
+                              key={`${q.id}-${idx}`}
+                              onClick={() => handleToggleQuestionPool(q.id)}
+                              aria-pressed={isSelected}
+                              className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
+                            >
+                              {checkbox(isSelected ? 'on' : 'off')}
+                              <span className="font-mono text-[11.5px] font-bold text-emerald-800 whitespace-nowrap shrink-0">{q.code}</span>
+                              <span className="min-w-0 flex-1 font-semibold text-sm text-slate-900 truncate">{q.title}</span>
+                              <span className="text-xs text-slate-500 whitespace-nowrap">Hal. {q.pageStart || q.pageNumber}</span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Action Button to Roll */}
-            <div className="flex items-center justify-center pt-1">
-              <button
-                type="button"
-                onClick={handleExecuteDraw}
-                disabled={
-                  isDrawingAnimation ||
-                  selectedParticipantIds.length === 0 ||
-                  selectedQuestionPoolIds.length === 0
-                }
-                data-testid="execute-lottery-draw-btn"
-                className="px-6 py-2.5 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <RefreshCw className={`w-4 h-4 ${isDrawingAnimation ? 'animate-spin' : ''}`} />
-                <span>
-                  {isDrawingAnimation ? 'Mengundi Secara Acak (Fisher-Yates)...' : 'Mulai Pengundian Acak'}
-                </span>
-              </button>
-            </div>
-
-            {lotteryFeedback && (
-              <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{lotteryFeedback}</span>
-              </div>
-            )}
-
-            {/* Draw Results Preview */}
-            {lotteryDrawResults && (
-              <div className="border border-emerald-200 bg-emerald-50/30 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-xs text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-                    Hasil Pratinjau Undian ({lotteryDrawResults.length} Peserta)
-                  </h4>
-                  <span className="text-xs font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
-                    Siap Diterapkan
-                  </span>
+              {lotteryFeedback ? (
+                <div className="px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-[13px] flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{lotteryFeedback}</span>
                 </div>
-
-                <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {lotteryDrawResults.map((res, idx) => (
-                    <div
-                      key={`${res.participantId}-${idx}`}
-                      className="bg-white p-2.5 rounded-lg border border-emerald-100 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
-                    >
-                      <span className="font-bold text-slate-900">{res.participantName}</span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {res.questionTitles.map((t, i) => (
-                          <span
-                            key={i}
-                            className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded text-xs font-medium"
-                          >
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+              ) : (
+                <div
+                  className={`px-4 py-3 rounded-lg text-[13px] flex items-center gap-2.5 border ${
+                    poolShort || selectedParticipantIds.length === 0
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  }`}
+                  data-testid="lottery-summary"
+                >
+                  {poolShort || selectedParticipantIds.length === 0 ? (
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                  )}
+                  {selectedParticipantIds.length === 0 ? (
+                    <span>Pilih minimal satu peserta.</span>
+                  ) : needsPool ? (
+                    <span>
+                      <b>
+                        {selectedParticipantIds.length} peserta × {lotteryQuestionsPerParticipant} maqra = {needed} maqra
+                      </b>{' '}
+                      dibutuhkan · {selectedQuestionPoolIds.length} tersedia di pool.{' '}
+                      {poolShort ? 'Pool kurang: tambah maqra ke pool atau kurangi maqra per peserta.' : 'Siap diundi.'}
+                    </span>
+                  ) : (
+                    <span>
+                      <b>{selectedParticipantIds.length} peserta</b> akan mendapat nomor tampil acak. Maqra tidak berubah.
+                    </span>
+                  )}
                 </div>
-              </div>
-            )}
-          </div>
-        </AppModal>
-      )}
+              )}
+              {needsPool && blockedLotteryQuestions.length > 0 && (
+                <details data-testid="lottery-blocked-questions" className="px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                  <summary className="font-bold cursor-pointer">{blockedLotteryQuestions.length} maqra tidak ikut diundi (lihat alasannya)</summary>
+                  <ul className="list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
+                    {blockedLotteryQuestions.slice(0, 20).map(({ question, reason }) => (
+                      <li key={question.id}>
+                        <span className="font-mono font-semibold">{question.code}</span>: {reason}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-amber-800">
+                    Buka maqranya lalu simpan ulang dengan cabang dan babak yang benar, atau minta pengelola menjalankan migrasi
+                    20261123 yang meluruskan tautan babak secara otomatis.
+                  </p>
+                </details>
+              )}
+
+            </div>
+          </AppModal>
+        );
+      })()}
 
       {/* Add / Edit Question Modal (Cabang & Babak) */}
       {isAddModalOpen && (
         <AppModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
-          title={editingQuestion ? 'Edit Soal / Maqra' : 'Tambah Soal / Maqra Baru'}
-          subtitle="Pilih Cabang dan Babak sesuai Master Data. Golongan menjadi bagian dari nama cabang."
-          maxWidthClass="max-w-xl"
+          title={editingQuestion ? 'Edit Maqra' : 'Tambah Maqra'}
+          subtitle="Pilih cabang dan babak dari Master Data. Golongan menjadi bagian dari nama cabang."
+          maxWidthClass="max-w-[680px]"
           footer={
-            <div className="flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700"
-              >
+            <>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className={ui.btnSecondary}>
                 Batal
               </button>
-              <button
-                type="submit"
-                form="question-form"
-                className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold shadow-sm"
-              >
-                {editingQuestion ? 'Simpan Perubahan' : 'Tambah Maqra'}
+              <button type="submit" form="question-form" className={ui.btnPrimary}>
+                {editingQuestion ? <CheckCircle2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {editingQuestion ? 'Simpan Perubahan' : 'Simpan Maqra'}
               </button>
-            </div>
+            </>
           }
         >
-          <form id="question-form" onSubmit={handleSaveQuestion} className="space-y-4">
+          <form id="question-form" onSubmit={handleSaveQuestion} className="space-y-5">
             {formError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
+              <div className="px-3 py-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-[13px] rounded-lg flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Kode Soal *
-                </label>
-                <input
-                  type="text"
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono"
-                  placeholder="MQ-TLW-05"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Hal. Awal (1-604) {allowManualPageOverride ? '*' : '(Otomatis)'}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  value={formPageStart}
-                  readOnly={!allowManualPageOverride}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setFormPageStart(v);
-                    if (formPageEnd < v) setFormPageEnd(v);
-                  }}
-                  required
-                  className={`w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono ${
-                    !allowManualPageOverride ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'
-                  }`}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Hal. Akhir (1-604) {allowManualPageOverride ? '*' : '(Otomatis)'}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  value={formPageEnd}
-                  readOnly={!allowManualPageOverride}
-                  onChange={(e) => setFormPageEnd(Number(e.target.value))}
-                  required
-                  className={`w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono ${
-                    !allowManualPageOverride ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'
-                  }`}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 text-xs">
-              <label className="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowManualPageOverride}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setAllowManualPageOverride(checked);
-                    if (!checked) {
-                      try {
-                        const range = pagesForRange(Number(formSurahNum), Number(formStartAyah), Number(formEndAyah));
-                        setFormPageStart(range.pageStart);
-                        setFormPageEnd(range.pageEnd);
-                      } catch {
-                        // Ignore
+            <section className="space-y-3">
+              <h4 className={ui.sectionTitle}>
+                <span className={ui.sectionNumber}>1</span>
+                Rentang ayat
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1fr] gap-3">
+                <label className="block col-span-2 sm:col-span-1 min-w-0">
+                  <span className={ui.label}>
+                    Surah <span className={ui.required}>*</span>
+                  </span>
+                  <select
+                    value={formSurahNum}
+                    onChange={(e) => {
+                      const num = Number(e.target.value);
+                      const sInfo = getSurah(num);
+                      if (sInfo) {
+                        const clampedStart = Math.min(Math.max(1, formStartAyah), sInfo.verseCount);
+                        const clampedEnd = Math.min(Math.max(clampedStart, formEndAyah), sInfo.verseCount);
+                        setFormSurahNum(sInfo.number);
+                        setFormSurah(sInfo.nameLatin);
+                        setFormStartAyah(clampedStart);
+                        setFormEndAyah(clampedEnd);
+                        syncCalculatedPages(sInfo.number, clampedStart, clampedEnd);
                       }
-                    }
-                  }}
-                  className="rounded text-emerald-700 focus:ring-emerald-600 cursor-pointer"
-                />
-                <span>Override halaman manual (di luar indeks otomatis Mushaf Madinah 604 halaman)</span>
-              </label>
-              <span className="font-mono text-emerald-800 font-semibold">
-                Standar: Hal. {liveMaqraValidation.computedPageStart}–{liveMaqraValidation.computedPageEnd}
-              </span>
-            </div>
-
-            {liveMaqraValidation.warnings.length > 0 && (
-              <div className="p-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{liveMaqraValidation.warnings.join(' ')}</span>
-              </div>
-            )}
-
-            <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">
-                Judul Maqra *
-              </label>
-              <input
-                type="text"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
-                placeholder="Maqra 05: QS. Maryam [19]: 16 - 30"
-              />
-            </div>
-
-            <div className="grid grid-cols-4 gap-3">
-              <div className="col-span-2">
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Surah (1–114) *
+                    }}
+                    required
+                    aria-label="Surah"
+                    className={ui.input}
+                  >
+                    {allSurahs.map((s) => (
+                      <option key={s.number} value={s.number}>
+                        {s.number} · {s.nameLatin}
+                      </option>
+                    ))}
+                  </select>
+                  <span className={ui.help}>
+                    {selectedSurahInfo.verseCount} ayat · hal. {selectedSurahInfo.pageStart}–{selectedSurahInfo.pageEnd}
+                  </span>
                 </label>
-                <select
-                  value={formSurahNum}
-                  onChange={(e) => {
-                    const num = Number(e.target.value);
-                    const sInfo = getSurah(num);
-                    if (sInfo) {
-                      const clampedStart = Math.min(Math.max(1, formStartAyah), sInfo.verseCount);
-                      const clampedEnd = Math.min(Math.max(clampedStart, formEndAyah), sInfo.verseCount);
-                      setFormSurahNum(sInfo.number);
-                      setFormSurah(sInfo.nameLatin);
-                      setFormStartAyah(clampedStart);
-                      setFormEndAyah(clampedEnd);
-                      syncCalculatedPages(sInfo.number, clampedStart, clampedEnd);
-                    }
-                  }}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
-                >
-                  {allSurahs.map((s) => (
-                    <option key={s.number} value={s.number}>
-                      {s.number}. {s.nameLatin} ({s.verseCount} Ayat · Hal. {s.pageStart}–{s.pageEnd})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Ayat Awal (1–{selectedSurahInfo.verseCount}) *
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Ayat awal <span className={ui.required}>*</span>
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={selectedSurahInfo.verseCount}
+                    value={formStartAyah}
+                    onChange={(e) => {
+                      const nextStart = Number(e.target.value);
+                      const nextEnd = formEndAyah < nextStart ? nextStart : formEndAyah;
+                      setFormStartAyah(nextStart);
+                      if (formEndAyah < nextStart) setFormEndAyah(nextStart);
+                      syncCalculatedPages(Number(formSurahNum), nextStart, nextEnd);
+                    }}
+                    required
+                    aria-label="Ayat awal"
+                    className={`${ui.input} font-mono`}
+                  />
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={selectedSurahInfo.verseCount}
-                  value={formStartAyah}
-                  onChange={(e) => {
-                    const nextStart = Number(e.target.value);
-                    const nextEnd = formEndAyah < nextStart ? nextStart : formEndAyah;
-                    setFormStartAyah(nextStart);
-                    if (formEndAyah < nextStart) setFormEndAyah(nextStart);
-                    syncCalculatedPages(Number(formSurahNum), nextStart, nextEnd);
-                  }}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Ayat Akhir (1–{selectedSurahInfo.verseCount}) *
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Ayat akhir <span className={ui.required}>*</span>
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={selectedSurahInfo.verseCount}
+                    value={formEndAyah}
+                    onChange={(e) => {
+                      const nextEnd = Number(e.target.value);
+                      setFormEndAyah(nextEnd);
+                      syncCalculatedPages(Number(formSurahNum), Number(formStartAyah), nextEnd);
+                    }}
+                    required
+                    aria-label="Ayat akhir"
+                    className={`${ui.input} font-mono`}
+                  />
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={selectedSurahInfo.verseCount}
-                  value={formEndAyah}
-                  onChange={(e) => {
-                    const nextEnd = Number(e.target.value);
-                    setFormEndAyah(nextEnd);
-                    syncCalculatedPages(Number(formSurahNum), Number(formStartAyah), nextEnd);
-                  }}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono"
-                />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Cabang Lomba (Master Data) *
-                </label>
-                <select
-                  value={formBranchName}
-                  onChange={(e) => setFormBranchName(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
-                >
-                  {activeCabangList.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                  {editingQuestion &&
-                    formBranchName &&
-                    !activeCabangList.some((c) => c.name === formBranchName) && (
+              {!allowManualPageOverride ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[13px] text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    <b>
+                      {formPageStart === formPageEnd ? `Halaman ${formPageStart}` : `Halaman ${formPageStart}–${formPageEnd}`}
+                    </b>{' '}
+                    · dihitung otomatis dari Mushaf Madinah
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAllowManualPageOverride(true)}
+                    className="ml-auto text-[12.5px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                  >
+                    Atur halaman manual
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-amber-900">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      Halaman manual · standar Mushaf Madinah: hal. {liveMaqraValidation.computedPageStart}–
+                      {liveMaqraValidation.computedPageEnd}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAllowManualPageOverride(false);
+                        try {
+                          const range = pagesForRange(Number(formSurahNum), Number(formStartAyah), Number(formEndAyah));
+                          setFormPageStart(range.pageStart);
+                          setFormPageEnd(range.pageEnd);
+                        } catch {
+                          // Abaikan bila rentang belum valid
+                        }
+                      }}
+                      className="ml-auto text-[12.5px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                    >
+                      Pakai halaman otomatis
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className={ui.label}>Halaman awal (1–604)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={604}
+                        value={formPageStart}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setFormPageStart(v);
+                          if (formPageEnd < v) setFormPageEnd(v);
+                        }}
+                        required
+                        aria-label="Halaman awal"
+                        className={`${ui.input} font-mono`}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={ui.label}>Halaman akhir (1–604)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={604}
+                        value={formPageEnd}
+                        onChange={(e) => setFormPageEnd(Number(e.target.value))}
+                        required
+                        aria-label="Halaman akhir"
+                        className={`${ui.input} font-mono`}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {liveMaqraValidation.warnings.length > 0 && (
+                <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-[13px] rounded-xl flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{liveMaqraValidation.warnings.join(' ')}</span>
+                </div>
+              )}
+            </section>
+
+            <div className="h-px bg-slate-100" />
+
+            <section className="space-y-3">
+              <h4 className={ui.sectionTitle}>
+                <span className={ui.sectionNumber}>2</span>
+                Penempatan &amp; identitas
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Cabang <span className={ui.required}>*</span>
+                  </span>
+                  <select
+                    value={formBranchName}
+                    onChange={(e) => setFormBranchName(e.target.value)}
+                    required
+                    aria-label="Cabang"
+                    className={ui.input}
+                  >
+                    {activeCabangList.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                    {editingQuestion && formBranchName && !activeCabangList.some((c) => c.name === formBranchName) && (
                       <option value={formBranchName}>{formBranchName} (Historis)</option>
                     )}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">
-                  Babak (Master Data) *
+                  </select>
                 </label>
-                <select
-                  value={formStage}
-                  onChange={(e) => setFormStage(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
-                >
-                  {formStageOptions.length === 0 && (
-                    <option value="">Cabang ini belum punya babak</option>
-                  )}
-                  {formStageOptions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                  {editingQuestion &&
-                    formStage &&
-                    !formStageOptions.includes(formStage) && (
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Babak <span className={ui.required}>*</span>
+                  </span>
+                  <select value={formStage} onChange={(e) => setFormStage(e.target.value)} aria-label="Babak" className={ui.input}>
+                    {formStageOptions.length === 0 && <option value="">Cabang ini belum punya babak</option>}
+                    {formStageOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                    {editingQuestion && formStage && !formStageOptions.includes(formStage) && (
                       <option value={formStage}>{formStage} (Historis)</option>
                     )}
-                </select>
+                  </select>
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Kode maqra <span className={ui.required}>*</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={formCode}
+                    onChange={(e) => setFormCode(e.target.value)}
+                    required
+                    aria-label="Kode maqra"
+                    className={`${ui.input} font-mono`}
+                    placeholder="MQ-TLW-05"
+                  />
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Judul <span className={ui.required}>*</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    required
+                    aria-label="Judul maqra"
+                    className={ui.input}
+                    placeholder="Maryam 16–30"
+                  />
+                </label>
               </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">
-                Catatan / Keterangan Maqam
+              <label className="block">
+                <span className={ui.label}>Catatan untuk hakim</span>
+                <textarea
+                  value={formDesc}
+                  onChange={(e) => setFormDesc(e.target.value)}
+                  rows={2}
+                  aria-label="Catatan untuk hakim"
+                  className={ui.textarea}
+                  placeholder="Mis. instruksi pembacaan atau nada awal (opsional)"
+                />
               </label>
-              <textarea
-                value={formDesc}
-                onChange={(e) => setFormDesc(e.target.value)}
-                rows={2}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
-                placeholder="Instruksi pembacaan atau nada awal..."
-              />
-            </div>
+            </section>
           </form>
         </AppModal>
       )}
@@ -2239,43 +2522,41 @@ export const BankSoalView: React.FC = () => {
           title="Import Bank Soal / Maqra dari Excel (.xlsx)"
           subtitle="Validasi otomatis terhadap Cabang, Babak milik cabang itu, dan rentang halaman Mushaf Madinah (1-604)"
           maxWidthClass="max-w-3xl"
+          footerStart={
+            importValidation && importValidation.errors.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadImportErrorReport(importValidation.errors, 'Error_Import_Bank_Soal_MTQ.xlsx')
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh Laporan Baris Error ({importValidation.errors.length})</span>
+              </button>
+            ) : undefined
+          }
           footer={
-            <div className="flex items-center justify-between">
-              <div>
-                {importValidation && importValidation.errors.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadImportErrorReport(importValidation.errors, 'Error_Import_Bank_Soal_MTQ.xlsx')
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Unduh Laporan Baris Error ({importValidation.errors.length})</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsImportModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={!importValidation || importValidation.validRows.length === 0 || isImporting}
-                  onClick={handleCommitExcelImport}
-                  data-testid="commit-question-import-btn"
-                  className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg"
-                >
-                  {isImporting
-                    ? 'Mengimpor...'
-                    : `Impor ${importValidation?.validRows.length || 0} Soal Valid`}
-                </button>
-              </div>
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!importValidation || importValidation.validRows.length === 0 || isImporting}
+                onClick={handleCommitExcelImport}
+                data-testid="commit-question-import-btn"
+                className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+              >
+                {isImporting
+                  ? 'Mengimpor...'
+                  : `Impor ${importValidation?.validRows.length || 0} Soal Valid`}
+              </button>
+            </>
           }
         >
           <div className="space-y-4">
@@ -2354,14 +2635,14 @@ export const BankSoalView: React.FC = () => {
                     <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
                       Pratinjau Soal Valid ({importValidation.validRows.length})
                     </div>
-                    <div className="max-h-48 overflow-y-auto">
+                    <div className="max-h-48 overflow-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                           <tr>
                             <th className="py-1.5 px-3">Kode</th>
                             <th className="py-1.5 px-3">Judul Maqra</th>
                             <th className="py-1.5 px-3">Halaman</th>
-                            <th className="py-1.5 px-3">Cabang & Babak</th>
+                            <th className="py-1.5 px-3">Cabang</th>
                             <th className="py-1.5 px-3">Babak</th>
                           </tr>
                         </thead>
@@ -2375,9 +2656,7 @@ export const BankSoalView: React.FC = () => {
                               <td className="py-1.5 px-3 font-mono">
                                 {r.pageStart}-{r.pageEnd}
                               </td>
-                              <td className="py-1.5 px-3">
-                                {r.branchName} ({r.stageName})
-                              </td>
+                              <td className="py-1.5 px-3">{r.branchName}</td>
                               <td className="py-1.5 px-3 font-mono">{r.stageName}</td>
                             </tr>
                           ))}
@@ -2391,6 +2670,32 @@ export const BankSoalView: React.FC = () => {
           </div>
         </AppModal>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingQuestion)}
+        onClose={() => setDeletingQuestion(null)}
+        onConfirm={() => {
+          if (!deletingQuestion) return;
+          const res = deleteQuestion(deletingQuestion.id);
+          setFeedbackMessage({
+            type: res.success ? 'success' : 'error',
+            text: res.message
+          });
+          setDeletingQuestion(null);
+        }}
+        title="Hapus Soal Maqra?"
+        description={
+          deletingQuestion ? (
+            <>
+              Maqra <strong className="font-mono">{deletingQuestion.code}</strong> —{' '}
+              <strong>{deletingQuestion.title}</strong> akan dihapus dari Bank Soal. Tindakan ini tidak dapat
+              dibatalkan.
+            </>
+          ) : null
+        }
+        confirmLabel="Ya, Hapus Maqra"
+        variant="danger"
+      />
     </div>
   );
 };

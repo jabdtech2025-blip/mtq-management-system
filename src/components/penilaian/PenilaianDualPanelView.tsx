@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { useResizablePanel } from '../../hooks/useResizablePanel';
+import { Modal, ConfirmDialog } from '../ui';
 import { ageFromBirthDate } from '../../utils/birthDate';
 import { CanvasStroke, NormalizedPoint, AssignedMaqraItem } from '../../types/mtq';
 import {
@@ -988,45 +989,6 @@ export const PenilaianDualPanelView: React.FC = () => {
               </div>
             )}
 
-            {/* Multi-Question Selector Toolbar */}
-            {participantAssignedQuestions.length > 1 && (
-              <div className="space-y-1">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                  Pilih Soal yang Sedang Dinilai:
-                </span>
-                <div className="bg-slate-100 p-1 rounded-md flex items-center gap-1 border border-slate-200">
-                  {participantAssignedQuestions.map((q: AssignedMaqraItem, idx: number) => {
-                    const isActive = q.questionId === activeQuestionId;
-                    const qLabel = q.code || `Soal ${idx + 1}`;
-                    return (
-                      <button
-                        key={`${q.id || q.questionId}-${idx}`}
-                        type="button"
-                        onClick={() => handleSelectQuestion(q.questionId)}
-                        className={`flex-1 py-1.5 px-2 rounded-sm text-xs font-bold transition-all text-center cursor-pointer truncate ${
-                          isActive
-                            ? 'bg-emerald-800 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                        }`}
-                        title={`${qLabel}: ${q.title}`}
-                      >
-                        <span>{qLabel}</span>
-                        {q.surahName && (
-                          <span
-                            className={`block text-xs font-normal truncate ${
-                              isActive ? 'text-emerald-100' : 'text-slate-500'
-                            }`}
-                          >
-                            {q.surahName}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* Participant Quick Info */}
             <div className="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-lg shadow-sm border border-emerald-700/30 p-4">
               <div className="flex items-center justify-between text-xs mb-1">
@@ -1061,29 +1023,44 @@ export const PenilaianDualPanelView: React.FC = () => {
                 {activeStageName}
               </p>
               <div className="mt-2.5 pt-2 border-t border-emerald-700/50 text-xs" data-testid="scoring-maqra-package">
-                <span className="text-emerald-200 font-medium block mb-1">
-                  Paket Maqra{participantAssignedQuestions.length > 1 ? ` (${participantAssignedQuestions.length})` : ''}:
+                <span className="text-emerald-200 font-medium block mb-1.5">
+                  {participantAssignedQuestions.length > 1
+                    ? `Paket Maqra (${participantAssignedQuestions.length}) — pilih soal aktif:`
+                    : 'Paket Maqra:'}
                 </span>
                 {participantAssignedQuestions.length === 0 ? (
                   <span className="text-white font-semibold">{currentParticipant.assignedMaqra || 'Belum Ditetapkan'}</span>
+                ) : participantAssignedQuestions.length === 1 ? (
+                  <p className="text-white font-semibold leading-snug">
+                    {formatMaqraLabel(participantAssignedQuestions[0])}
+                  </p>
                 ) : (
-                  <ol className="space-y-0.5">
+                  <ol className="space-y-1">
                     {participantAssignedQuestions.map((q: AssignedMaqraItem, idx: number) => {
                       const isActive = q.questionId === activeQuestionId;
                       return (
-                        <li
-                          key={`${q.id || q.questionId}-pkg-${idx}`}
-                          className={`flex items-start gap-1.5 ${isActive ? 'text-white font-bold' : 'text-emerald-100/85'}`}
-                        >
-                          <span className="font-mono tabular-nums shrink-0">{idx + 1}.</span>
-                          <span className="min-w-0">
-                            {formatMaqraLabel(q)}
-                            {isActive && participantAssignedQuestions.length > 1 && (
-                              <span className="ml-1.5 px-1.5 py-px rounded bg-white/15 text-[10px] font-semibold uppercase tracking-wide">
-                                dinilai
+                        <li key={`${q.id || q.questionId}-pkg-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectQuestion(q.questionId)}
+                            aria-pressed={isActive}
+                            title={`${q.code || `Soal ${idx + 1}`}: ${q.title}`}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-md flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-white text-emerald-950 font-bold shadow-sm'
+                                : 'bg-white/10 text-emerald-100 hover:bg-white/20'
+                            }`}
+                          >
+                            <span className="flex items-start gap-1.5 min-w-0">
+                              <span className="font-mono tabular-nums shrink-0">{idx + 1}.</span>
+                              <span className="truncate">{formatMaqraLabel(q)}</span>
+                            </span>
+                            {isActive && (
+                              <span className="shrink-0 px-1.5 py-px rounded bg-emerald-100 text-emerald-900 text-[11px] font-bold uppercase tracking-wide">
+                                aktif
                               </span>
                             )}
-                          </span>
+                          </button>
                         </li>
                       );
                     })}
@@ -1107,7 +1084,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                 Total Pengurangan: <span className="font-bold text-rose-700">-{totalDeductions.toFixed(2)} poin</span>
               </p>
               {currentAssessment?.fieldScores && Object.keys(currentAssessment.fieldScores).length > 0 && (
-                <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2 border-t border-slate-200/80">
+                <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2 border-t border-slate-200">
                   {Object.entries(currentAssessment.fieldScores).map(([field, score]) => (
                     <div key={field} className="flex justify-between items-center text-xs bg-white px-2.5 py-1 rounded-sm border border-slate-200">
                       <span className="text-slate-600 font-medium truncate">{field}</span>
@@ -1131,7 +1108,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                     ? 'Terkunci'
                     : judgeLockReason
                     ? 'Hanya baca'
-                    : 'Ketuk + / - (48px)'}
+                    : 'Ketuk tombol + / -'}
                 </span>
               </div>
               {activeRubric && (
@@ -1173,7 +1150,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                               {cat.name}
                             </span>
                             <span className="text-xs font-mono font-medium text-slate-500 tabular-nums">
-                              (-{cat.defaultDeduction.toFixed(2)}/err)
+                              (-{cat.defaultDeduction.toFixed(2)}/kesalahan)
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 leading-normal line-clamp-1 mt-0.5" title={cat.scope}>
@@ -1307,148 +1284,122 @@ export const PenilaianDualPanelView: React.FC = () => {
       </div>
 
       {/* Confirmation Modal for Finalizing Assessment */}
-      {isConfirmModalOpen && (
-        <div
-          className="fixed inset-0 surface-glass-dark flex items-center justify-center p-4 z-50"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white text-slate-900 rounded-xl p-6 max-w-md w-full shadow-lg border border-slate-200">
-            <div className="flex items-center gap-3 text-amber-600 mb-3">
-              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">
-                  Kunci Penilaian Hakim?
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Peserta #{currentParticipant.lotteryNumber} - {currentParticipant.name}
-                </p>
-              </div>
+      <Modal
+        isOpen={isConfirmModalOpen}
+        onClose={() => {
+          if (isFinalizing) return;
+          setIsConfirmModalOpen(false);
+        }}
+        isBusy={isFinalizing}
+        title="Kunci Penilaian Hakim?"
+        subtitle={`Peserta #${currentParticipant.lotteryNumber} - ${currentParticipant.name}`}
+        icon={
+          <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <Lock className="w-5 h-5" />
+          </div>
+        }
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (isFinalizing) return;
+                setIsConfirmModalOpen(false);
+              }}
+              disabled={isFinalizing}
+              className="h-10 px-4 border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 rounded-md text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmFinalize}
+              disabled={isFinalizing || (isZeroErrorSheet && !isFlawlessConfirmed)}
+              data-testid="confirm-finalize-submit-btn"
+              className="h-10 px-4 bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-md text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              {isFinalizing ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  Mengunci...
+                </>
+              ) : (
+                'Ya, Kunci Penilaian'
+              )}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {finalizeError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-md text-xs font-semibold">
+              <p>{finalizeError}</p>
             </div>
+          )}
 
-            {finalizeError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-md text-xs font-semibold mb-3">
-                <p>{finalizeError}</p>
-              </div>
-            )}
-
-            <div className="bg-slate-50 border border-slate-200 rounded-md p-3 my-4 space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Nilai Akhir:</span>
-                <span className="font-mono tabular-nums font-bold text-slate-900">{currentScore.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Total Pengurangan:</span>
-                <span className="font-mono tabular-nums text-rose-600">-{totalDeductions.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Goresan Anotasi Mushaf:</span>
-                <span className="font-mono tabular-nums text-slate-800">{strokes.length} goresan</span>
-              </div>
+          <div className="bg-slate-50 border border-slate-200 rounded-md p-3 space-y-1.5 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Nilai Akhir:</span>
+              <span className="font-mono tabular-nums font-bold text-slate-900">{currentScore.toFixed(2)}</span>
             </div>
-
-            {isZeroErrorSheet && (
-              <div className="bg-amber-50 border border-amber-300 rounded-md p-3.5 mb-4 text-xs text-amber-900 space-y-2.5">
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold">Konfirmasi Nilai Sempurna ({startingScore.toFixed(2)})</p>
-                    <p className="mt-0.5 text-xs leading-relaxed">
-                      Lembar penilaian ini mencatat 0 pengurangan kesalahan. Silakan centang konfirmasi di bawah ini untuk memfinalisasi nilai sempurna.
-                    </p>
-                  </div>
-                </div>
-                <label className="flex items-start gap-2.5 pt-2 border-t border-amber-200/80 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={isFlawlessConfirmed}
-                    onChange={(e) => {
-                      setIsFlawlessConfirmed(e.target.checked);
-                      if (e.target.checked) setFinalizeError(null);
-                    }}
-                    data-testid="confirm-flawless-checkbox"
-                    className="mt-0.5 w-4 h-4 rounded-sm border-amber-400 text-emerald-700 focus:ring-emerald-600"
-                  />
-                  <span className="text-xs font-bold text-amber-950 leading-snug">
-                    Saya mengonfirmasi bahwa peserta tampil sempurna tanpa kesalahan.
-                  </span>
-                </label>
-              </div>
-            )}
-
-            <p className="text-xs text-slate-600 leading-relaxed mb-5">
-              Setelah dikunci, formulir penilaian dan coretan mushaf Anda untuk peserta ini akan menjadi{' '}
-              <strong>read-only (tidak dapat diubah)</strong>.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isFinalizing) return;
-                  setIsConfirmModalOpen(false);
-                }}
-                disabled={isFinalizing}
-                className="h-10 px-4 border border-slate-300 hover:bg-slate-50 disabled:opacity-50 rounded-md text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmFinalize}
-                disabled={isFinalizing || (isZeroErrorSheet && !isFlawlessConfirmed)}
-                data-testid="confirm-finalize-submit-btn"
-                className="h-10 px-4 bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-md text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-              >
-                {isFinalizing ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Mengunci...
-                  </>
-                ) : (
-                  'Ya, Kunci Penilaian'
-                )}
-              </button>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Total Pengurangan:</span>
+              <span className="font-mono tabular-nums text-rose-600">-{totalDeductions.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Goresan Anotasi Mushaf:</span>
+              <span className="font-mono tabular-nums text-slate-800">{strokes.length} goresan</span>
             </div>
           </div>
+
+          {isZeroErrorSheet && (
+            <div className="bg-amber-50 border border-amber-300 rounded-md p-3.5 text-xs text-amber-900 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">Konfirmasi Nilai Sempurna ({startingScore.toFixed(2)})</p>
+                  <p className="mt-0.5 text-xs leading-relaxed">
+                    Lembar penilaian ini mencatat 0 pengurangan kesalahan. Silakan centang konfirmasi di bawah ini untuk memfinalisasi nilai sempurna.
+                  </p>
+                </div>
+              </div>
+              <label className="flex items-start gap-2.5 pt-2 border-t border-amber-200/80 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isFlawlessConfirmed}
+                  onChange={(e) => {
+                    setIsFlawlessConfirmed(e.target.checked);
+                    if (e.target.checked) setFinalizeError(null);
+                  }}
+                  data-testid="confirm-flawless-checkbox"
+                  className="mt-0.5 w-4 h-4 rounded-sm border-amber-400 text-emerald-700 focus:ring-emerald-600"
+                />
+                <span className="text-xs font-bold text-amber-950 leading-snug">
+                  Saya mengonfirmasi bahwa peserta tampil sempurna tanpa kesalahan.
+                </span>
+              </label>
+            </div>
+          )}
+
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Setelah dikunci, formulir penilaian dan coretan mushaf Anda untuk peserta ini akan menjadi{' '}
+            <strong>read-only (tidak dapat diubah)</strong>.
+          </p>
         </div>
-      )}
+      </Modal>
 
       {/* Confirmation Modal for Clearing Page */}
-      {isClearPageModalOpen && (
-        <div
-          className="fixed inset-0 surface-glass-dark flex items-center justify-center p-4 z-50"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white text-slate-900 rounded-xl p-6 max-w-sm w-full shadow-lg border border-slate-200">
-            <h3 className="font-extrabold text-base text-slate-900 mb-2">
-              Bersihkan Halaman {currentPage}?
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Semua goresan anotasi pada halaman ini untuk peserta {currentParticipant.name} akan dihapus. Halaman mushaf lainnya tidak akan terpengaruh.
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsClearPageModalOpen(false)}
-                className="h-10 px-3.5 border border-slate-300 hover:bg-slate-50 rounded-md text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmClearPage}
-                className="h-10 px-3.5 bg-rose-700 hover:bg-rose-800 text-white rounded-md text-xs font-bold cursor-pointer"
-              >
-                Hapus Anotasi Halaman
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        isOpen={isClearPageModalOpen}
+        onClose={() => setIsClearPageModalOpen(false)}
+        onConfirm={handleConfirmClearPage}
+        title={`Bersihkan Halaman ${currentPage}?`}
+        description={`Semua goresan anotasi pada halaman ini untuk peserta ${currentParticipant.name} akan dihapus. Halaman mushaf lainnya tidak akan terpengaruh.`}
+        confirmLabel="Hapus Anotasi Halaman"
+        cancelLabel="Batal"
+        variant="danger"
+      />
     </div>
   );
 };

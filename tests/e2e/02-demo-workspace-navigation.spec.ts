@@ -20,7 +20,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
   test('02. Navigasi Melalui Seluruh Modul Operasional MTQ', async ({ page }) => {
     // 1. Dashboard Ringkasan
     await expect(page.getByText(/Peserta Terdaftar/i).first()).toBeVisible();
-    await expect(page.getByText(/Grup \/ Kafilah/i).first()).toBeVisible();
+    await expect(page.getByText(/(Grup|Kafilah)/i).first()).toBeVisible();
     await expect(page.getByText(/Dewan Hakim/i).first()).toBeVisible();
 
     // 2. Navigasi ke Grup & Peserta
@@ -64,8 +64,8 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     // Verifikasi masuk ke dashboard Superadmin
     await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i).first()).toBeVisible();
 
-    // Navigasi ke Manajemen MTQ (Tenant)
-    await page.getByRole('button', { name: /Manajemen MTQ/i }).first().click();
+    // Navigasi ke Penyelenggara MTQ
+    await page.getByRole('button', { name: /Penyelenggara MTQ/i }).first().click();
     await expect(page.getByText(/Manajemen Penyelenggara MTQ/i).first()).toBeVisible();
 
     // Kembali masuk ke workspace tenant Jawa Barat
@@ -159,8 +159,8 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await expect(page.getByRole('button', { name: /Buka Kesehatan Sistem/i })).toBeVisible();
 
     // Navigasi ke halaman khusus Kesehatan Sistem melalui menu sidebar
-    await page.getByRole('button', { name: 'Kesehatan Sistem (Health Check)', exact: true }).first().click();
-    await expect(page.getByRole('heading', { name: /Kesehatan Sistem \(Health Check\)/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Kesehatan Sistem', exact: true }).first().click();
+    await expect(page.getByRole('heading', { name: /Kesehatan Sistem/i })).toBeVisible();
 
     // Verifikasi seksi Health Dashboard tampil beserta waktu WIB dan 3 kartu ringkasan
     const healthSection = page.getByTestId('platform-health-dashboard');
@@ -196,7 +196,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     // Verifikasi secara default menu operasional tenant TIDAK muncul di sidebar
     const sidebarNav = page.getByRole('navigation', { name: 'Menu Utama' });
     await expect(sidebarNav.getByRole('button', { name: 'Dashboard Platform' })).toBeVisible();
-    await expect(sidebarNav.getByRole('button', { name: 'Kesehatan Sistem (Health Check)' })).toBeVisible();
+    await expect(sidebarNav.getByRole('button', { name: 'Kesehatan Sistem' })).toBeVisible();
     await expect(sidebarNav.getByRole('button', { name: 'SEO dan Meta Situs' })).toBeVisible();
     await expect(sidebarNav.getByRole('button', { name: 'Konten Situs' })).toBeVisible();
     await sidebarNav.getByRole('button', { name: 'Konten Situs' }).click();

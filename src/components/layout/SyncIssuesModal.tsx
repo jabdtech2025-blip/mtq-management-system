@@ -89,30 +89,28 @@ export const SyncIssuesModal: React.FC<{ isOpen: boolean; onClose: () => void }>
         </div>
       }
       maxWidthClass="max-w-lg"
-      footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          {rejected.length > 1 ? (
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={busyId !== null}
-              leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-              onClick={() =>
-                setConfirmDiscard({
-                  ids: rejected.map((r) => r.id),
-                  label: `${rejected.length} perubahan yang ditolak server`
-                })
-              }
-            >
-              Buang semua yang ditolak
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button variant="secondary" onClick={onClose}>
-            {items.length > 0 ? 'Nanti saja' : 'Tutup'}
+      footerStart={
+        rejected.length > 1 ? (
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={busyId !== null}
+            leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+            onClick={() =>
+              setConfirmDiscard({
+                ids: rejected.map((r) => r.id),
+                label: `${rejected.length} perubahan yang ditolak server`
+              })
+            }
+          >
+            Buang semua yang ditolak
           </Button>
-        </div>
+        ) : undefined
+      }
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          {items.length > 0 ? 'Nanti saja' : 'Tutup'}
+        </Button>
       }
     >
       {confirmDiscard ? (

@@ -87,11 +87,10 @@ export const SuperadminSettingsView: React.FC = () => {
     form.defaultTitle;
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         badge={
-          <Badge variant="neutral" className="bg-purple-50 text-purple-800 border-purple-200">
-            <Settings className="w-3.5 h-3.5" />
+          <Badge variant="purple" icon={<Settings />}>
             Pengaturan Platform Global
           </Badge>
         }
@@ -99,10 +98,10 @@ export const SuperadminSettingsView: React.FC = () => {
         description="Atur nama situs, judul tab, warna tema, dan favicon aplikasi. Pratinjau tautan landing page (WhatsApp, Facebook, X, Google) bersifat statis dan ditampilkan di sebelah kanan."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button type="button" variant="secondary" size="md" onClick={handleResetDefaults} leftIcon={<RotateCcw className="w-4 h-4" />} data-testid="seo-reset-defaults-btn">
+            <Button type="button" variant="secondary" size="md" accent="purple" onClick={handleResetDefaults} leftIcon={<RotateCcw className="w-4 h-4" />} data-testid="seo-reset-defaults-btn">
               Kembalikan Bawaan
             </Button>
-            <Button type="submit" form="seo-settings-form" variant="primary" size="md" loading={isSaving} leftIcon={<Save className="w-4 h-4" />} data-testid="seo-save-btn">
+            <Button type="submit" form="seo-settings-form" variant="primary" size="md" accent="purple" loading={isSaving} leftIcon={<Save className="w-4 h-4" />} data-testid="seo-save-btn">
               Simpan Pengaturan
             </Button>
           </div>
@@ -125,7 +124,7 @@ export const SuperadminSettingsView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Kolom kiri: pengaturan yang berlaku di aplikasi */}
         <form id="seo-settings-form" onSubmit={handleSave} className="lg:col-span-7 space-y-6" noValidate>
-          <Card className="p-5 space-y-4">
+          <Card noPadding className="p-5 space-y-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">Identitas & Judul Tab Aplikasi</h2>
               <p className="text-xs text-slate-500 mt-0.5">Berlaku di seluruh halaman aplikasi (/app, /dashboard, /platform/…).</p>
@@ -172,7 +171,7 @@ export const SuperadminSettingsView: React.FC = () => {
             </div>
           </Card>
 
-          <Card className="p-5 space-y-4" data-testid="seo-favicon-section">
+          <Card noPadding className="p-5 space-y-4" data-testid="seo-favicon-section">
             <div>
               <h2 className="text-base font-bold text-slate-900">Favicon (Ikon Tab Peramban)</h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -207,9 +206,9 @@ export const SuperadminSettingsView: React.FC = () => {
 
         {/* Kolom kanan: pratinjau tautan landing page (statis) */}
         <div className="lg:col-span-5 space-y-4">
-          <Card className="p-5 space-y-4" data-testid="seo-landing-preview">
+          <Card noPadding className="p-5 space-y-4" data-testid="seo-landing-preview">
             <div className="flex items-start gap-2.5">
-              <Share2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+              <Share2 className="w-5 h-5 text-purple-700 shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-base font-bold text-slate-900">Pratinjau Tautan Landing Page</h2>
                 <p className="text-xs text-slate-500 mt-0.5">Tampilan saat tautan {LANDING_SEO.domain} dibagikan di WhatsApp, Facebook, atau X.</p>
@@ -251,14 +250,14 @@ export const SuperadminSettingsView: React.FC = () => {
               <ul className="m-0 pl-4 list-disc space-y-1">
                 <li>
                   Facebook:{' '}
-                  <a className="text-emerald-800 underline" href="https://developers.facebook.com/tools/debug/" target="_blank" rel="noopener noreferrer">
+                  <a className="text-purple-800 underline" href="https://developers.facebook.com/tools/debug/" target="_blank" rel="noopener noreferrer">
                     Sharing Debugger
                   </a>{' '}
                   (juga memperbarui pratinjau yang tersimpan).
                 </li>
                 <li>
                   Google:{' '}
-                  <a className="text-emerald-800 underline" href="https://search.google.com/test/rich-results" target="_blank" rel="noopener noreferrer">
+                  <a className="text-purple-800 underline" href="https://search.google.com/test/rich-results" target="_blank" rel="noopener noreferrer">
                     Rich Results Test
                   </a>
                   .

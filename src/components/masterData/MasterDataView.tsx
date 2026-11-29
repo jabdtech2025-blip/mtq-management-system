@@ -6,6 +6,7 @@ import {
   Trophy,
   Users,
   AlertCircle,
+  AlertTriangle,
   Pencil,
   Plus,
   Trash2,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { CopyErrorCategoriesModal } from './CopyErrorCategoriesModal';
+import { Modal, PageHeader, Tabs } from '../ui';
 import {
   eligibleCombinedSourceStages,
   formatCombinedFormula,
@@ -687,21 +689,16 @@ export const MasterDataView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          Master Data & Konfigurasi Kompetisi
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Pengelolaan rubrik dinamis, pemetaan kategori kesalahan, aturan tie-break, babak, dan penugasan dewan hakim.
-        </p>
-      </div>
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Master Data & Konfigurasi Kompetisi"
+        description="Pengelolaan rubrik dinamis, pemetaan kategori kesalahan, aturan tie-break, babak, dan penugasan dewan hakim."
+      />
 
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-semibold ${
+          className={`p-3.5 rounded-lg border flex items-center justify-between text-xs font-semibold ${
             feedbackMessage.type === 'success'
               ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
               : 'bg-rose-50 text-rose-900 border-rose-200'
@@ -716,6 +713,7 @@ export const MasterDataView: React.FC = () => {
             <span>{feedbackMessage.text}</span>
           </div>
           <button
+            type="button"
             onClick={() => setFeedbackMessage(null)}
             className="p-1 hover:opacity-75 cursor-pointer"
           >
@@ -724,30 +722,21 @@ export const MasterDataView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab Navigation */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-3">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-emerald-800 text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* Navigasi tab */}
+      <div className="overflow-x-auto [scrollbar-width:thin]">
+        <Tabs
+          variant="underline"
+          className="w-max min-w-full"
+          ariaLabel="Bagian Master Data"
+          activeTab={activeTab}
+          onChange={(id) => setActiveTab(id as MasterTab)}
+          items={tabs}
+        />
       </div>
 
       {/* Tab 1: Kategori Kesalahan & Pemetaan Bidang Rubrik */}
       {activeTab === 'kategori' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -785,15 +774,16 @@ export const MasterDataView: React.FC = () => {
             </div>
           </div>
 
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-xs">
-                <th className="px-5 py-3 w-16">Kode</th>
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
+                <th className="px-5 py-3 w-16 whitespace-nowrap">Kode</th>
                 <th className="px-5 py-3">Nama Kategori & Cakupan Kesalahan</th>
-                <th className="px-4 py-3">Bidang Rubrik Terkait (P0)</th>
-                <th className="px-4 py-3 text-right">Bobot Pengurangan</th>
-                <th className="px-4 py-3 text-center">Status</th>
-                <th className="px-5 py-3 text-right">Aksi</th>
+                <th className="px-4 py-3 whitespace-nowrap">Bidang Rubrik Terkait</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Bobot Pengurangan</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Status</th>
+                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -833,13 +823,14 @@ export const MasterDataView: React.FC = () => {
                           {mappedField.name}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                          ⚠️ Belum Dipetakan
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Belum Dipetakan</span>
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-right font-mono font-extrabold text-rose-600">
-                      -{cat.defaultDeduction.toFixed(2)} pts
+                      -{cat.defaultDeduction.toFixed(2)} poin
                     </td>
                     <td className="px-4 py-3.5 text-center">
                       <span
@@ -889,6 +880,7 @@ export const MasterDataView: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -925,7 +917,7 @@ export const MasterDataView: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-5">
             {rubricVersions.length === 0 ? (
-              <div className="p-12 bg-white rounded-xl border border-slate-200 text-center text-slate-400">
+              <div className="p-12 bg-white rounded-lg border border-slate-200 text-center text-slate-400">
                 <Layers className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                 <p className="font-bold text-slate-700 text-sm">Belum Ada Versi Rubrik</p>
                 <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
@@ -941,7 +933,7 @@ export const MasterDataView: React.FC = () => {
                 return (
                   <div
                     key={`${rubric.id}-${idx}`}
-                    className={`bg-white rounded-xl border transition-all ${
+                    className={`bg-white rounded-lg border transition-all ${
                       isActive ? 'border-emerald-300 ring-1 ring-emerald-300 shadow-sm' : 'border-slate-200'
                     } p-5 space-y-4`}
                   >
@@ -1034,7 +1026,7 @@ export const MasterDataView: React.FC = () => {
                       </div>
 
                       {rubric.fields.length === 0 ? (
-                        <div className="p-6 bg-slate-50 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                        <div className="p-6 bg-slate-50 rounded-lg border border-dashed border-slate-300 text-center text-xs text-slate-500">
                           <p className="font-bold text-slate-700">Belum Ada Bidang Penilaian</p>
                           <p className="text-xs text-slate-500 mt-0.5">
                             Rubrik ini belum memiliki bidang. Klik "+ Tambah Bidang" di atas untuk menambahkan bidang penilaian (misal Tajwid, Fashahah, Lagu, dll).
@@ -1050,10 +1042,10 @@ export const MasterDataView: React.FC = () => {
                               return (
                                 <div
                                   key={`${fld.id}-${idx}`}
-                                  className={`flex-1 min-w-[220px] max-w-full p-3.5 rounded-xl border flex flex-col justify-between ${
+                                  className={`flex-1 min-w-[220px] max-w-full p-3.5 rounded-lg border flex flex-col justify-between ${
                                     isInactive
                                       ? 'bg-slate-100/70 border-slate-200 opacity-60'
-                                      : 'bg-slate-50 border-slate-200/80'
+                                      : 'bg-slate-50 border-slate-200'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between mb-1">
@@ -1117,7 +1109,7 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 3: Aturan Cabang & Tie-Break Dinamis (P0) */}
       {activeTab === 'aturan_cabang' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -1150,14 +1142,15 @@ export const MasterDataView: React.FC = () => {
             </button>
           </div>
 
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
                 <th className="px-5 py-3">Cabang Lomba</th>
                 <th className="px-5 py-3">Urutan Prioritas Tie-Break Resmi</th>
-                <th className="px-4 py-3 text-center">Kuota Babak</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Kuota Babak</th>
                 <th className="px-4 py-3">Sumber Regulasi</th>
-                <th className="px-5 py-3 text-right">Aksi</th>
+                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1223,8 +1216,9 @@ export const MasterDataView: React.FC = () => {
                             <Check className="w-3 h-3" /> Terverifikasi Resmi
                           </span>
                         ) : (
-                          <span className="inline-flex items-center text-xs text-amber-700 font-bold gap-0.5 mt-0.5">
-                            ⚠️ Konfigurasi Penyelenggara
+                          <span className="inline-flex items-center text-xs text-amber-700 font-bold gap-1 mt-0.5">
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            <span>Konfigurasi Penyelenggara</span>
                           </span>
                         )}
                       </td>
@@ -1269,12 +1263,13 @@ export const MasterDataView: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {/* Tab 4: Babak Musabaqah — tempat utama mengatur babak, dikelompokkan per cabang */}
       {activeTab === 'babak' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -1317,15 +1312,16 @@ export const MasterDataView: React.FC = () => {
                       + Babak untuk cabang ini
                     </button>
                   </div>
+                  <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="text-slate-500 border-b border-slate-100 font-bold uppercase text-[11px]">
-                        <th className="px-5 py-2 w-16 text-center">Urutan</th>
-                        <th className="px-4 py-2">Nama Babak</th>
-                        <th className="px-4 py-2 text-center">Kuota Lolos</th>
-                        <th className="px-4 py-2 text-center">Juara Final</th>
-                        <th className="px-4 py-2 text-center">Status</th>
-                        <th className="px-5 py-2 text-right">Aksi</th>
+                    <thead className="sticky top-0 z-10 bg-white text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+                      <tr>
+                        <th className="px-5 py-2.5 w-16 text-center whitespace-nowrap">Urutan</th>
+                        <th className="px-4 py-2.5">Nama Babak</th>
+                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Kuota Lolos</th>
+                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Juara Final</th>
+                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Status</th>
+                        <th className="px-5 py-2.5 text-right whitespace-nowrap">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1347,7 +1343,7 @@ export const MasterDataView: React.FC = () => {
                                   { stageName: stg.name, weight: combined.selfWeight }
                                 ];
                                 return (
-                                  <div className="text-[10px] font-semibold text-emerald-800" data-testid="stage-combined-badge">
+                                  <div className="text-[11px] font-semibold text-emerald-800" data-testid="stage-combined-badge">
                                     Nilai gabungan: {formatCombinedFormula(parts)}
                                   </div>
                                 );
@@ -1400,6 +1396,7 @@ export const MasterDataView: React.FC = () => {
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1415,7 +1412,7 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 6: Cabang / Golongan */}
       {activeTab === 'cabang' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
               Cabang dan Golongan Musabaqah
@@ -1429,13 +1426,14 @@ export const MasterDataView: React.FC = () => {
             </button>
           </div>
 
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-semibold uppercase text-xs">
-                <th className="px-5 py-3 w-28">Kode</th>
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
+                <th className="px-5 py-3 w-28 whitespace-nowrap">Kode</th>
                 <th className="px-5 py-3">Nama Cabang / Golongan</th>
-                <th className="px-4 py-3 text-center w-32">Status</th>
-                <th className="px-5 py-3 text-right w-28">Aksi</th>
+                <th className="px-4 py-3 text-center w-32 whitespace-nowrap">Status</th>
+                <th className="px-5 py-3 text-right w-28 whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1494,12 +1492,13 @@ export const MasterDataView: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {/* Tab 7: Penugasan Hakim */}
       {activeTab === 'hakim' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
               Penugasan Dewan Hakim per Babak, Cabang & Bidang
@@ -1524,14 +1523,15 @@ export const MasterDataView: React.FC = () => {
             </button>
           </div>
 
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
                 <th className="px-5 py-3">Nama Dewan Hakim</th>
-                <th className="px-4 py-3">Babak</th>
+                <th className="px-4 py-3 whitespace-nowrap">Babak</th>
                 <th className="px-4 py-3">Cabang</th>
                 <th className="px-4 py-3">Bidang Penilaian</th>
-                <th className="px-5 py-3 text-right">Aksi</th>
+                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1565,6 +1565,7 @@ export const MasterDataView: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -1575,972 +1576,970 @@ export const MasterDataView: React.FC = () => {
       />
 
       {/* Add / Edit Category Modal with Relational Field Selector */}
-      {isAddCategoryOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-slate-200 p-6">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">
-              {editingCategory ? 'Edit Kategori Kesalahan' : 'Tambah Kategori Kesalahan'}
-            </h3>
-            <form onSubmit={handleSaveCategory} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Kode Kategori</label>
-                  <input
-                    type="text"
-                    value={catCode}
-                    onChange={(e) => setCatCode(e.target.value)}
-                    required
-                    placeholder="e.g. MKH"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">
-                    Bobot Pengurangan (Poin)
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0.05"
-                    max="10"
-                    value={catDeduction}
-                    onChange={(e) => setCatDeduction(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Nama Kategori</label>
-                <input
-                  type="text"
-                  value={catName}
-                  onChange={(e) => setCatName(e.target.value)}
-                  required
-                  placeholder="e.g. Makharijul Huruf"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                />
-              </div>
-
-              {/* P0 Relational Mapping: FieldId */}
-              <div>
-                <label className="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
-                  <span>Bidang Rubrik Terkait (P0 Relational ID)</span>
-                  <span className="text-rose-500 font-bold">*</span>
-                </label>
-                <select
-                  value={catFieldId}
-                  onChange={(e) => setCatFieldId(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                >
-                  <option value="">-- Pilih Bidang Rubrik Target --</option>
-                  {availableRubricFields.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name} ({f.code}) — {f.rubricName}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-slate-500 mt-1">
-                  Pengurangan kesalahan kategori ini akan dipotongkan secara eksplisit ke bidang rubrik yang dipilih.
-                </p>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Cakupan Penilaian</label>
-                <textarea
-                  value={catScope}
-                  onChange={(e) => setCatScope(e.target.value)}
-                  rows={2}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                  placeholder="Rincian kesalahan tajwid, waqf, dll..."
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsAddCategoryOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold cursor-pointer hover:bg-emerald-900"
-                >
-                  Simpan Kategori
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isAddCategoryOpen}
+        onClose={() => setIsAddCategoryOpen(false)}
+        title={editingCategory ? 'Edit Kategori Kesalahan' : 'Tambah Kategori Kesalahan'}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsAddCategoryOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="master-category-form"
+              className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+            >
+              Simpan Kategori
+            </button>
+          </>
+        }
+      >
+        <form id="master-category-form" onSubmit={handleSaveCategory} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Kode Kategori</label>
+              <input
+                type="text"
+                value={catCode}
+                onChange={(e) => setCatCode(e.target.value)}
+                required
+                placeholder="e.g. MKH"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">
+                Bobot Pengurangan (Poin)
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0.05"
+                max="10"
+                value={catDeduction}
+                onChange={(e) => setCatDeduction(Number(e.target.value))}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Nama Kategori</label>
+            <input
+              type="text"
+              value={catName}
+              onChange={(e) => setCatName(e.target.value)}
+              required
+              placeholder="e.g. Makharijul Huruf"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+
+          {/* P0 Relational Mapping: FieldId */}
+          <div>
+            <label className="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
+              <span>Bidang Rubrik Terkait (P0 Relational ID)</span>
+              <span className="text-rose-500 font-bold">*</span>
+            </label>
+            <select
+              value={catFieldId}
+              onChange={(e) => setCatFieldId(e.target.value)}
+              required
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
+            >
+              <option value="">-- Pilih Bidang Rubrik Target --</option>
+              {availableRubricFields.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name} ({f.code}) — {f.rubricName}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-slate-500 mt-1">
+              Pengurangan kesalahan kategori ini akan dipotongkan secara eksplisit ke bidang rubrik yang dipilih.
+            </p>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Cakupan Penilaian</label>
+            <textarea
+              value={catScope}
+              onChange={(e) => setCatScope(e.target.value)}
+              rows={2}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              placeholder="Rincian kesalahan tajwid, waqf, dll..."
+            />
+          </div>
+        </form>
+      </Modal>
 
       {/* Add New Rubric Version Modal */}
-      {isAddRubricOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-slate-200 p-6">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">
-              Buat Versi Rubrik Baru (Draft Lifecycle)
-            </h3>
-            <form onSubmit={handleSaveRubricVersion} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Kode Rubrik</label>
-                  <input
-                    type="text"
-                    value={newRubricCode}
-                    onChange={(e) => setNewRubricCode(e.target.value)}
-                    required
-                    placeholder="e.g. RUBRIC-TLW-2026"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Nomor Versi</label>
-                  <input
-                    type="text"
-                    value={newRubricVersion}
-                    onChange={(e) => setNewRubricVersion(e.target.value)}
-                    required
-                    placeholder="e.g. 1.0"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Nama Rubrik</label>
-                <input
-                  type="text"
-                  value={newRubricName}
-                  onChange={(e) => setNewRubricName(e.target.value)}
-                  required
-                  placeholder="e.g. Rubrik Resmi Seni Baca Al-Qur'an"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Cabang / Golongan Lomba</label>
-                {cabangList.length > 0 ? (
-                  <select
-                    value={newRubricBranch}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setNewRubricBranch(val);
-                      const match = cabangList.find((c) => c.name === val);
-                      setNewRubricBranchId(match?.id || '');
-                    }}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="">-- Pilih Cabang Lomba --</option>
-                    {cabangList.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name} ({c.code})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={newRubricBranch}
-                    onChange={(e) => setNewRubricBranch(e.target.value)}
-                    required
-                    placeholder="Ketik cabang (atau tambah di tab Cabang)"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                  />
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Skor Awal Default</label>
-                  <input
-                    type="number"
-                    value={newRubricStartingScore}
-                    onChange={(e) => setNewRubricStartingScore(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Rujukan Dokumen Resmi</label>
-                  <input
-                    type="text"
-                    value={newRubricOfficialSource}
-                    onChange={(e) => setNewRubricOfficialSource(e.target.value)}
-                    placeholder="e.g. Buku Pedoman LPTQ"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsAddRubricOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold cursor-pointer hover:bg-emerald-900"
-                >
-                  Simpan Draft Rubrik
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isAddRubricOpen}
+        onClose={() => setIsAddRubricOpen(false)}
+        title="Buat Versi Rubrik Baru (Draft Lifecycle)"
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsAddRubricOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="master-rubric-form"
+              className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+            >
+              Simpan Draft Rubrik
+            </button>
+          </>
+        }
+      >
+        <form id="master-rubric-form" onSubmit={handleSaveRubricVersion} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Kode Rubrik</label>
+              <input
+                type="text"
+                value={newRubricCode}
+                onChange={(e) => setNewRubricCode(e.target.value)}
+                required
+                placeholder="e.g. RUBRIC-TLW-2026"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Nomor Versi</label>
+              <input
+                type="text"
+                value={newRubricVersion}
+                onChange={(e) => setNewRubricVersion(e.target.value)}
+                required
+                placeholder="e.g. 1.0"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Nama Rubrik</label>
+            <input
+              type="text"
+              value={newRubricName}
+              onChange={(e) => setNewRubricName(e.target.value)}
+              required
+              placeholder="e.g. Rubrik Resmi Seni Baca Al-Qur'an"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Cabang / Golongan Lomba</label>
+            {cabangList.length > 0 ? (
+              <select
+                value={newRubricBranch}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNewRubricBranch(val);
+                  const match = cabangList.find((c) => c.name === val);
+                  setNewRubricBranchId(match?.id || '');
+                }}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="">-- Pilih Cabang Lomba --</option>
+                {cabangList.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={newRubricBranch}
+                onChange={(e) => setNewRubricBranch(e.target.value)}
+                required
+                placeholder="Ketik cabang (atau tambah di tab Cabang)"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Skor Awal Default</label>
+              <input
+                type="number"
+                value={newRubricStartingScore}
+                onChange={(e) => setNewRubricStartingScore(Number(e.target.value))}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Rujukan Dokumen Resmi</label>
+              <input
+                type="text"
+                value={newRubricOfficialSource}
+                onChange={(e) => setNewRubricOfficialSource(e.target.value)}
+                placeholder="e.g. Buku Pedoman LPTQ"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            </div>
+          </div>
+        </form>
+      </Modal>
 
       {/* Edit / Add Field Modal */}
       {isEditFieldOpen && editingRubric && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-sm w-full shadow-lg border border-slate-200 p-6">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">
-              {editingField ? `Edit Batas Nilai Bidang: ${editingField.name}` : `Tambah Bidang ke ${editingRubric.name}`}
-            </h3>
-            <form onSubmit={handleSaveFieldEdit} className="space-y-4 text-xs">
+        <Modal
+          isOpen={isEditFieldOpen}
+          onClose={() => setIsEditFieldOpen(false)}
+          title={editingField ? `Edit Batas Nilai Bidang: ${editingField.name}` : `Tambah Bidang ke ${editingRubric.name}`}
+          maxWidthClass="max-w-md"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setIsEditFieldOpen(false)}
+                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                form="master-field-form"
+                className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+              >
+                Simpan Perubahan
+              </button>
+            </>
+          }
+        >
+          <form id="master-field-form" onSubmit={handleSaveFieldEdit} className="space-y-4 text-xs">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Nama Bidang</label>
+              <input
+                type="text"
+                value={fieldName}
+                onChange={(e) => setFieldName(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Nama Bidang</label>
+                <label className="font-bold text-slate-600 block mb-1">Kode Bidang</label>
                 <input
                   type="text"
-                  value={fieldName}
-                  onChange={(e) => setFieldName(e.target.value)}
+                  value={fieldCode}
+                  onChange={(e) => setFieldCode(e.target.value)}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
                 />
               </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Kode Bidang</label>
-                  <input
-                    type="text"
-                    value={fieldCode}
-                    onChange={(e) => setFieldCode(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Bobot (Pengali)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    max="10"
-                    value={fieldWeight}
-                    onChange={(e) => setFieldWeight(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Urutan Tampil</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="20"
-                    value={fieldOrder}
-                    onChange={(e) => setFieldOrder(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Nilai Minimal</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max="100"
-                    value={fieldMinScore}
-                    onChange={(e) => setFieldMinScore(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Nilai Maksimal</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="1"
-                    max="100"
-                    value={fieldMaxScore}
-                    onChange={(e) => setFieldMaxScore(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-emerald-800"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Deskripsi & Kriteria</label>
-                <textarea
-                  value={fieldDescription}
-                  onChange={(e) => setFieldDescription(e.target.value)}
-                  rows={2}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                <label className="font-bold text-slate-600 block mb-1">Bobot (Pengali)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  max="10"
+                  value={fieldWeight}
+                  onChange={(e) => setFieldWeight(Number(e.target.value))}
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
                 />
               </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsEditFieldOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold cursor-pointer hover:bg-emerald-900"
-                >
-                  Simpan Perubahan
-                </button>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Urutan Tampil</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={fieldOrder}
+                  onChange={(e) => setFieldOrder(Number(e.target.value))}
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                />
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Nilai Minimal</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  value={fieldMinScore}
+                  onChange={(e) => setFieldMinScore(Number(e.target.value))}
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Nilai Maksimal</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  max="100"
+                  value={fieldMaxScore}
+                  onChange={(e) => setFieldMaxScore(Number(e.target.value))}
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-emerald-800"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Deskripsi & Kriteria</label>
+              <textarea
+                value={fieldDescription}
+                onChange={(e) => setFieldDescription(e.target.value)}
+                rows={2}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Edit / Add Branch Rule Config Modal */}
-      {isEditRuleOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-slate-200 p-6">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">
-              {editingRule ? `Edit Aturan Cabang: ${editingRule.branchName}` : 'Tambah Aturan Kompetisi Cabang'}
-            </h3>
-            <form onSubmit={handleSaveRuleConfig} className="space-y-4 text-xs">
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Nama Cabang</label>
-                {cabangList.length > 0 ? (
-                  <select
-                    value={ruleBranchName}
-                    onChange={(e) => setRuleBranchName(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="">-- Pilih Cabang Lomba --</option>
-                    {cabangList.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name} ({c.code})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={ruleBranchName}
-                    onChange={(e) => setRuleBranchName(e.target.value)}
-                    required
-                    placeholder="e.g. Tilawah Dewasa Putra"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Keterkaitan Versi Rubrik</label>
-                <select
-                  value={ruleRubricId}
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    setRuleRubricId(selectedId);
-                    const foundRubric = rubricVersions.find((r) => r.id === selectedId);
-                    if (foundRubric && foundRubric.fields.length > 0) {
-                      setRuleTieBreakList(['total', ...foundRubric.fields.map((f) => f.name)]);
-                    }
-                  }}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="">-- Pilih Versi Rubrik Database --</option>
-                  {rubricVersions.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} ({r.code}) · Status: {r.status}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Dynamic Tie-Break Dropdown Builder */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-bold text-slate-600">
-                    Urutan Prioritas Tie-Break (Mengacu Bidang Database)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const selectedRubric = rubricVersions.find((r) => r.id === ruleRubricId);
-                      const candidateFields = [
-                        'total',
-                        ...(selectedRubric?.fields?.map((f) => f.name) ||
-                          availableRubricFields.map((f) => f.name))
-                      ];
-                      const nextUnused = candidateFields.find((cf) => !ruleTieBreakList.includes(cf)) || candidateFields[0] || 'total';
-                      setRuleTieBreakList((prev) => [...prev, nextUnused]);
-                    }}
-                    className="text-xs font-bold text-emerald-800 hover:text-emerald-950 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Tambah Prioritas</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2 max-h-44 overflow-y-auto p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                  {(() => {
-                    const selectedRubric = rubricVersions.find((r) => r.id === ruleRubricId);
-                    const fieldOptions = Array.from(
-                      new Set([
-                        'total',
-                        ...(selectedRubric?.fields?.map((f) => f.name) || []),
-                        ...availableRubricFields.map((f) => f.name),
-                        ...ruleTieBreakList
-                      ])
-                    ).filter(Boolean);
-
-                    return ruleTieBreakList.map((selectedCrit, idx) => (
-                      <div key={`tb-${idx}`} className="flex items-center gap-2">
-                        <span className="w-6 text-center font-mono font-bold text-slate-500 text-xs">
-                          #{idx + 1}
-                        </span>
-                        <select
-                          value={selectedCrit}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setRuleTieBreakList((prev) =>
-                              prev.map((item, i) => (i === idx ? val : item))
-                            );
-                          }}
-                          className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800"
-                        >
-                          {fieldOptions.map((opt) => (
-                            <option
-                              key={opt}
-                              value={opt}
-                              disabled={ruleTieBreakList.includes(opt) && opt !== selectedCrit}
-                            >
-                              {opt === 'total' ? 'Skor Total (total)' : `Bidang: ${opt}`}
-                            </option>
-                          ))}
-                        </select>
-                        {ruleTieBreakList.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRuleTieBreakList((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
-                            title="Hapus kriteria ini"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ));
-                  })()}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Pilihan mengacu langsung pada bidang penilaian aktif pada versi rubrik di database.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Kuota Lolos Babak Penyisihan</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={ruleQuotaPenyisihan}
-                    onChange={(e) => setRuleQuotaPenyisihan(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Kuota Juara Babak Final</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={ruleQuotaFinal}
-                    onChange={(e) => setRuleQuotaFinal(Number(e.target.value))}
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Sumber Regulasi Resmi</label>
-                <input
-                  type="text"
-                  value={ruleOfficialSource}
-                  onChange={(e) => setRuleOfficialSource(e.target.value)}
-                  placeholder="e.g. Buku Pedoman Musabaqah LPTQ"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="ruleVerifiedCheck"
-                  checked={ruleIsVerified}
-                  onChange={(e) => setRuleIsVerified(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-800"
-                />
-                <label htmlFor="ruleVerifiedCheck" className="text-xs font-semibold text-slate-700">
-                  Tandai sebagai Regulasi Resmi Terverifikasi LPTQ
-                </label>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsEditRuleOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold cursor-pointer hover:bg-emerald-900"
-                >
-                  Simpan Aturan
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isEditRuleOpen}
+        onClose={() => setIsEditRuleOpen(false)}
+        title={editingRule ? `Edit Aturan Cabang: ${editingRule.branchName}` : 'Tambah Aturan Kompetisi Cabang'}
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsEditRuleOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="master-rule-form"
+              className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+            >
+              Simpan Aturan
+            </button>
+          </>
+        }
+      >
+        <form id="master-rule-form" onSubmit={handleSaveRuleConfig} className="space-y-4 text-xs">
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Nama Cabang</label>
+            {cabangList.length > 0 ? (
+              <select
+                value={ruleBranchName}
+                onChange={(e) => setRuleBranchName(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="">-- Pilih Cabang Lomba --</option>
+                {cabangList.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={ruleBranchName}
+                onChange={(e) => setRuleBranchName(e.target.value)}
+                required
+                placeholder="e.g. Tilawah Dewasa Putra"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+            )}
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Keterkaitan Versi Rubrik</label>
+            <select
+              value={ruleRubricId}
+              onChange={(e) => {
+                const selectedId = e.target.value;
+                setRuleRubricId(selectedId);
+                const foundRubric = rubricVersions.find((r) => r.id === selectedId);
+                if (foundRubric && foundRubric.fields.length > 0) {
+                  setRuleTieBreakList(['total', ...foundRubric.fields.map((f) => f.name)]);
+                }
+              }}
+              required
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+            >
+              <option value="">-- Pilih Versi Rubrik Database --</option>
+              {rubricVersions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.code}) · Status: {r.status}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Dynamic Tie-Break Dropdown Builder */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="font-bold text-slate-600">
+                Urutan Prioritas Tie-Break (Mengacu Bidang Database)
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const selectedRubric = rubricVersions.find((r) => r.id === ruleRubricId);
+                  const candidateFields = [
+                    'total',
+                    ...(selectedRubric?.fields?.map((f) => f.name) ||
+                      availableRubricFields.map((f) => f.name))
+                  ];
+                  const nextUnused = candidateFields.find((cf) => !ruleTieBreakList.includes(cf)) || candidateFields[0] || 'total';
+                  setRuleTieBreakList((prev) => [...prev, nextUnused]);
+                }}
+                className="text-xs font-bold text-emerald-800 hover:text-emerald-950 inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Tambah Prioritas</span>
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-44 overflow-y-auto p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+              {(() => {
+                const selectedRubric = rubricVersions.find((r) => r.id === ruleRubricId);
+                const fieldOptions = Array.from(
+                  new Set([
+                    'total',
+                    ...(selectedRubric?.fields?.map((f) => f.name) || []),
+                    ...availableRubricFields.map((f) => f.name),
+                    ...ruleTieBreakList
+                  ])
+                ).filter(Boolean);
+
+                return ruleTieBreakList.map((selectedCrit, idx) => (
+                  <div key={`tb-${idx}`} className="flex items-center gap-2">
+                    <span className="w-6 text-center font-mono font-bold text-slate-500 text-xs">
+                      #{idx + 1}
+                    </span>
+                    <select
+                      value={selectedCrit}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRuleTieBreakList((prev) =>
+                          prev.map((item, i) => (i === idx ? val : item))
+                        );
+                      }}
+                      className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800"
+                    >
+                      {fieldOptions.map((opt) => (
+                        <option
+                          key={opt}
+                          value={opt}
+                          disabled={ruleTieBreakList.includes(opt) && opt !== selectedCrit}
+                        >
+                          {opt === 'total' ? 'Skor Total (total)' : `Bidang: ${opt}`}
+                        </option>
+                      ))}
+                    </select>
+                    {ruleTieBreakList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRuleTieBreakList((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                        title="Hapus kriteria ini"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ));
+              })()}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Pilihan mengacu langsung pada bidang penilaian aktif pada versi rubrik di database.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Kuota Lolos Babak Penyisihan</label>
+              <input
+                type="number"
+                min={1}
+                value={ruleQuotaPenyisihan}
+                onChange={(e) => setRuleQuotaPenyisihan(Number(e.target.value))}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Kuota Juara Babak Final</label>
+              <input
+                type="number"
+                min={1}
+                value={ruleQuotaFinal}
+                onChange={(e) => setRuleQuotaFinal(Number(e.target.value))}
+                required
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Sumber Regulasi Resmi</label>
+            <input
+              type="text"
+              value={ruleOfficialSource}
+              onChange={(e) => setRuleOfficialSource(e.target.value)}
+              placeholder="e.g. Buku Pedoman Musabaqah LPTQ"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="ruleVerifiedCheck"
+              checked={ruleIsVerified}
+              onChange={(e) => setRuleIsVerified(e.target.checked)}
+              className="rounded border-slate-300 text-emerald-800"
+            />
+            <label htmlFor="ruleVerifiedCheck" className="text-xs font-semibold text-slate-700">
+              Tandai sebagai Regulasi Resmi Terverifikasi LPTQ
+            </label>
+          </div>
+        </form>
+      </Modal>
 
       {/* Add / Edit Stage Modal */}
-      {isAddStageOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-slate-200 p-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">
-              {editingStageId ? 'Ubah Babak' : 'Tambah Babak Baru'}
-            </h3>
-            <form onSubmit={handleSaveStage} className="space-y-4 text-xs" data-testid="stage-form">
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Cabang Lomba</label>
-                <select
-                  value={stageBranch}
-                  onChange={(e) => {
-                    setStageBranch(e.target.value);
-                    if (!editingStageId) setStageOrder(nextStageOrderForBranch(e.target.value));
-                  }}
-                  data-testid="stage-branch-select"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
-                  {cabangList.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                      {c.status === 'Nonaktif' ? ' (Nonaktif)' : ''}
-                    </option>
-                  ))}
-                  <option value="Semua Cabang">Semua Cabang (babak umum)</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Nama Babak</label>
-                <input
-                  type="text"
-                  list="stage-name-suggestions"
-                  value={stageName}
-                  onChange={(e) => setStageName(e.target.value)}
-                  required
-                  maxLength={60}
-                  placeholder="Penyisihan / Semifinal / Final"
-                  data-testid="stage-name-input"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                />
-                <datalist id="stage-name-suggestions">
-                  <option value="Penyisihan" />
-                  <option value="Semifinal" />
-                  <option value="Final" />
-                </datalist>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Urutan</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={stageOrder}
-                    onChange={(e) => setStageOrder(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Kuota Lolos</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={stageQuota}
-                    onChange={(e) => setStageQuota(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Juara Final</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={stageChampionCount}
-                    onChange={(e) => setStageChampionCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Status</label>
-                <select
-                  value={stageStatus}
-                  onChange={(e) => setStageStatus(e.target.value === 'Aktif' ? 'Aktif' : 'Menunggu')}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="Menunggu">Menunggu (belum dimulai)</option>
-                  <option value="Aktif">Aktif (sedang berjalan)</option>
-                </select>
-              </div>
-              {combinedEligibleStages.length > 0 && (
-                <div
-                  className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2"
-                  data-testid="combined-scoring-section"
-                >
-                  <div className="font-bold text-slate-700">Nilai Juara Gabungan</div>
-                  <p className="text-[11px] text-slate-500">
-                    Centang babak sebelumnya yang nilainya ikut dihitung, lalu isi bobotnya. Nilai babak sebelumnya
-                    diambil dari hasil resmi yang sudah disahkan. Biarkan tanpa centang untuk memakai nilai babak ini saja.
-                  </p>
-                  {combinedEligibleStages.map((st) => {
-                    const entry = stageCombinedSources[st.id] || { checked: false, weight: '1' };
-                    return (
-                      <div key={st.id} className="flex items-center gap-2">
-                        <label className="flex flex-1 items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={entry.checked}
-                            data-testid={`combined-source-${st.name}`}
-                            onChange={(e) =>
-                              setStageCombinedSources((prev) => ({
-                                ...prev,
-                                [st.id]: { weight: entry.weight || '1', checked: e.target.checked }
-                              }))
-                            }
-                          />
-                          <span className="font-semibold text-slate-700">{st.name}</span>
-                          {!st.isFinalized && <span className="text-[10px] text-amber-700">(belum disahkan)</span>}
-                        </label>
-                        <span className="text-slate-500">Bobot</span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={entry.weight}
-                          disabled={!entry.checked}
-                          data-testid={`combined-weight-${st.name}`}
-                          onChange={(e) =>
-                            setStageCombinedSources((prev) => ({
-                              ...prev,
-                              [st.id]: { checked: entry.checked, weight: e.target.value }
-                            }))
-                          }
-                          className="w-16 px-2 py-1 border border-slate-300 rounded-lg font-mono text-center disabled:bg-slate-100"
-                        />
-                      </div>
-                    );
-                  })}
-                  <div className="flex items-center gap-2">
-                    <label className="flex flex-1 items-center gap-2">
-                      <input type="checkbox" checked disabled />
-                      <span className="font-semibold text-slate-700">{stageName.trim() || 'Babak ini'} (babak ini)</span>
+      <Modal
+        isOpen={isAddStageOpen}
+        onClose={() => setIsAddStageOpen(false)}
+        title={editingStageId ? 'Ubah Babak' : 'Tambah Babak Baru'}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsAddStageOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="master-stage-form"
+              data-testid="save-stage-btn"
+              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+            >
+              Simpan Babak
+            </button>
+          </>
+        }
+      >
+        <form id="master-stage-form" onSubmit={handleSaveStage} className="space-y-4 text-xs" data-testid="stage-form">
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Cabang Lomba</label>
+            <select
+              value={stageBranch}
+              onChange={(e) => {
+                setStageBranch(e.target.value);
+                if (!editingStageId) setStageOrder(nextStageOrderForBranch(e.target.value));
+              }}
+              data-testid="stage-branch-select"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+            >
+              {cabangList.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name}
+                  {c.status === 'Nonaktif' ? ' (Nonaktif)' : ''}
+                </option>
+              ))}
+              <option value="Semua Cabang">Semua Cabang (babak umum)</option>
+            </select>
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Nama Babak</label>
+            <input
+              type="text"
+              list="stage-name-suggestions"
+              value={stageName}
+              onChange={(e) => setStageName(e.target.value)}
+              required
+              maxLength={60}
+              placeholder="Penyisihan / Semifinal / Final"
+              data-testid="stage-name-input"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+            <datalist id="stage-name-suggestions">
+              <option value="Penyisihan" />
+              <option value="Semifinal" />
+              <option value="Final" />
+            </datalist>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Urutan</label>
+              <input
+                type="number"
+                min={1}
+                value={stageOrder}
+                onChange={(e) => setStageOrder(Number(e.target.value))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Kuota Lolos</label>
+              <input
+                type="number"
+                min={1}
+                value={stageQuota}
+                onChange={(e) => setStageQuota(Number(e.target.value))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Juara Final</label>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={stageChampionCount}
+                onChange={(e) => setStageChampionCount(Number(e.target.value))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Status</label>
+            <select
+              value={stageStatus}
+              onChange={(e) => setStageStatus(e.target.value === 'Aktif' ? 'Aktif' : 'Menunggu')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+            >
+              <option value="Menunggu">Menunggu (belum dimulai)</option>
+              <option value="Aktif">Aktif (sedang berjalan)</option>
+            </select>
+          </div>
+          {combinedEligibleStages.length > 0 && (
+            <div
+              className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2"
+              data-testid="combined-scoring-section"
+            >
+              <div className="font-bold text-slate-700">Nilai Juara Gabungan</div>
+              <p className="text-[11px] text-slate-500">
+                Centang babak sebelumnya yang nilainya ikut dihitung, lalu isi bobotnya. Nilai babak sebelumnya
+                diambil dari hasil resmi yang sudah disahkan. Biarkan tanpa centang untuk memakai nilai babak ini saja.
+              </p>
+              {combinedEligibleStages.map((st) => {
+                const entry = stageCombinedSources[st.id] || { checked: false, weight: '1' };
+                return (
+                  <div key={st.id} className="flex items-center gap-2">
+                    <label className="flex flex-1 items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={entry.checked}
+                        data-testid={`combined-source-${st.name}`}
+                        onChange={(e) =>
+                          setStageCombinedSources((prev) => ({
+                            ...prev,
+                            [st.id]: { weight: entry.weight || '1', checked: e.target.checked }
+                          }))
+                        }
+                      />
+                      <span className="font-semibold text-slate-700">{st.name}</span>
+                      {!st.isFinalized && <span className="text-[11px] text-amber-700">(belum disahkan)</span>}
                     </label>
                     <span className="text-slate-500">Bobot</span>
                     <input
                       type="text"
                       inputMode="decimal"
-                      value={stageSelfWeight}
-                      disabled={checkedCombinedSources.length === 0}
-                      data-testid="combined-weight-self"
-                      onChange={(e) => setStageSelfWeight(e.target.value)}
+                      value={entry.weight}
+                      disabled={!entry.checked}
+                      data-testid={`combined-weight-${st.name}`}
+                      onChange={(e) =>
+                        setStageCombinedSources((prev) => ({
+                          ...prev,
+                          [st.id]: { checked: entry.checked, weight: e.target.value }
+                        }))
+                      }
                       className="w-16 px-2 py-1 border border-slate-300 rounded-lg font-mono text-center disabled:bg-slate-100"
                     />
                   </div>
-                  {combinedFormulaPreview ? (
-                    <p className="text-[11px] font-semibold text-emerald-900" data-testid="combined-formula">
-                      Nilai Gabungan = {combinedFormulaPreview}. Peringkat dan juara memakai nilai ini; bila sama,
-                      nilai babak ini yang lebih tinggi didahulukan.
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-slate-500">Saat ini memakai nilai babak ini saja.</p>
-                  )}
-                </div>
-              )}
-              <p className="text-[11px] text-slate-500">
-                Urutan dihitung per cabang: Penyisihan = 1, Final = 2. Kuota lolos dipakai saat pengesahan babak;
-                jumlah juara dipakai di babak terakhir. Setelah ada lembar penilaian, nama, cabang, dan urutan
-                terkunci. Kuota dan jumlah juara terkunci setelah babak disahkan.
-              </p>
-              {stageFormError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-semibold" role="alert">
-                  {stageFormError}
-                </div>
-              )}
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsAddStageOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold"
-                >
-                  Batal
-                </button>
-                <button type="submit" data-testid="save-stage-btn" className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold">
-                  Simpan Babak
-                </button>
+                );
+              })}
+              <div className="flex items-center gap-2">
+                <label className="flex flex-1 items-center gap-2">
+                  <input type="checkbox" checked disabled />
+                  <span className="font-semibold text-slate-700">{stageName.trim() || 'Babak ini'} (babak ini)</span>
+                </label>
+                <span className="text-slate-500">Bobot</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={stageSelfWeight}
+                  disabled={checkedCombinedSources.length === 0}
+                  data-testid="combined-weight-self"
+                  onChange={(e) => setStageSelfWeight(e.target.value)}
+                  className="w-16 px-2 py-1 border border-slate-300 rounded-lg font-mono text-center disabled:bg-slate-100"
+                />
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+              {combinedFormulaPreview ? (
+                <p className="text-[11px] font-semibold text-emerald-900" data-testid="combined-formula">
+                  Nilai Gabungan = {combinedFormulaPreview}. Peringkat dan juara memakai nilai ini; bila sama,
+                  nilai babak ini yang lebih tinggi didahulukan.
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500">Saat ini memakai nilai babak ini saja.</p>
+              )}
+            </div>
+          )}
+          <p className="text-[11px] text-slate-500">
+            Urutan dihitung per cabang: Penyisihan = 1, Final = 2. Kuota lolos dipakai saat pengesahan babak;
+            jumlah juara dipakai di babak terakhir. Setelah ada lembar penilaian, nama, cabang, dan urutan
+            terkunci. Kuota dan jumlah juara terkunci setelah babak disahkan.
+          </p>
+          {stageFormError && (
+            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-semibold" role="alert">
+              {stageFormError}
+            </div>
+          )}
+        </form>
+      </Modal>
 
       {/* Add Generic (Cabang) Modal */}
-      {isAddGenericOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-sm w-full shadow-lg border border-slate-200 p-6">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">
-              Tambah Cabang
-            </h3>
-            <form onSubmit={handleSaveGeneric} className="space-y-4 text-xs">
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Kode</label>
-                <input
-                  type="text"
-                  value={genericCode}
-                  onChange={(e) => setGenericCode(e.target.value)}
-                  required
-                  placeholder="e.g. TLW-PI"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Nama</label>
-                <input
-                  type="text"
-                  value={genericName}
-                  onChange={(e) => setGenericName(e.target.value)}
-                  required
-                  placeholder="e.g. Tilawah Dewasa Putri"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsAddGenericOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold"
-                >
-                  Simpan
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isAddGenericOpen}
+        onClose={() => setIsAddGenericOpen(false)}
+        title="Tambah Cabang"
+        maxWidthClass="max-w-sm"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsAddGenericOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="master-generic-form"
+              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+            >
+              Simpan
+            </button>
+          </>
+        }
+      >
+        <form id="master-generic-form" onSubmit={handleSaveGeneric} className="space-y-4 text-xs">
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Kode</label>
+            <input
+              type="text"
+              value={genericCode}
+              onChange={(e) => setGenericCode(e.target.value)}
+              required
+              placeholder="e.g. TLW-PI"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Nama</label>
+            <input
+              type="text"
+              value={genericName}
+              onChange={(e) => setGenericName(e.target.value)}
+              required
+              placeholder="e.g. Tilawah Dewasa Putri"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </div>
+        </form>
+      </Modal>
 
       {/* Assign Judge Modal */}
-      {isAssignJudgeOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-slate-200 p-6">
-            <h3 className="font-extrabold text-base text-slate-900 mb-4">Penugasan Dewan Hakim</h3>
-            <form onSubmit={handleSaveJudgeAssignment} className="space-y-4 text-xs">
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Pilih Dewan Hakim</label>
-                <select
-                  value={selectedJudgeId}
-                  onChange={(e) => setSelectedJudgeId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
-                  {users
-                    .filter((u) => u.role === 'judge')
-                    .map((j) => (
-                      <option key={j.id} value={j.id}>
-                        {j.name} ({j.judgeCategory || 'Hakim'})
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Babak</label>
-                  <select
-                    value={assignStageName}
-                    onChange={(e) => setAssignStageName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                  >
-                    {stageOptionsForAssignment.length === 0 && <option value="">Cabang ini belum punya babak</option>}
-                    {stageOptionsForAssignment.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Cabang Lomba</label>
-                  <select
-                    value={assignBranchName}
-                    onChange={(e) => {
-                      const nextBranch = e.target.value;
-                      setAssignBranchName(nextBranch);
-                      setAssignFieldIds([]);
-                      const branchStages = stages.filter((s) => s.branchName === nextBranch);
-                      if (!branchStages.some((s) => s.name === assignStageName)) {
-                        setAssignStageName(branchStages[0]?.name || '');
-                      }
-                    }}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="Semua Cabang">Semua Cabang</option>
-                    {cabangList.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-600 block mb-1">Bidang Penilaian</label>
-                <p className="text-[11px] text-slate-500 mb-2">
-                  {assignmentRubric
-                    ? `Bidang dari rubrik "${assignmentRubric.name}". Centang satu atau beberapa bidang yang dipegang hakim ini.`
-                    : 'Pilih cabang untuk melihat bidang rubrik resminya. Centang satu atau beberapa bidang.'}
-                </p>
-                <label className="flex items-center gap-2 px-3 py-2 mb-2 border border-slate-200 rounded-lg bg-slate-50 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={assignAllFields}
-                    onChange={(e) => {
-                      setAssignAllFields(e.target.checked);
-                      if (e.target.checked) setAssignFieldIds([]);
-                    }}
-                  />
-                  <span className="font-semibold text-slate-800">Semua bidang</span>
-                  <span className="text-slate-500">(hakim menilai seluruh bidang rubrik)</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {availableFieldsForAssignment.map((fld) => {
-                    const alreadyHeld = existingAssignmentsForSelection.some(
-                      (ja) => (ja.rubricFieldId || ja.judgeFieldId) === fld.id || ja.judgeField === fld.name
-                    );
-                    const checked = assignFieldIds.includes(fld.id);
-                    return (
-                      <label
-                        key={fld.id}
-                        className={`flex items-center gap-2 px-3 py-2 border rounded-lg ${
-                          assignAllFields || alreadyHeld
-                            ? 'opacity-50 cursor-not-allowed border-slate-200'
-                            : checked
-                              ? 'border-emerald-600 bg-emerald-50 cursor-pointer'
-                              : 'border-slate-300 cursor-pointer'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          disabled={assignAllFields || alreadyHeld}
-                          checked={checked || alreadyHeld}
-                          onChange={(e) =>
-                            setAssignFieldIds((prev) =>
-                              e.target.checked ? [...prev, fld.id] : prev.filter((id) => id !== fld.id)
-                            )
-                          }
-                        />
-                        <span className="font-semibold text-slate-800">{fld.name}</span>
-                        {alreadyHeld && <span className="text-[10px] text-slate-500">sudah</span>}
-                      </label>
-                    );
-                  })}
-                </div>
-                {availableFieldsForAssignment.length === 0 && (
-                  <p className="text-xs text-amber-700 mt-1">
-                    Belum ada bidang penilaian di database. Tambahkan versi rubrik dan bidang terlebih dahulu pada tab Rubrik & Bidang.
-                  </p>
-                )}
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsAssignJudgeOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold"
-                >
-                  Simpan Penugasan
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isAssignJudgeOpen}
+        onClose={() => setIsAssignJudgeOpen(false)}
+        title="Penugasan Dewan Hakim"
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsAssignJudgeOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="master-assign-judge-form"
+              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+            >
+              Simpan Penugasan
+            </button>
+          </>
+        }
+      >
+        <form id="master-assign-judge-form" onSubmit={handleSaveJudgeAssignment} className="space-y-4 text-xs">
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Pilih Dewan Hakim</label>
+            <select
+              value={selectedJudgeId}
+              onChange={(e) => setSelectedJudgeId(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+            >
+              {users
+                .filter((u) => u.role === 'judge')
+                .map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.name} ({j.judgeCategory || 'Hakim'})
+                  </option>
+                ))}
+            </select>
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Babak</label>
+              <select
+                value={assignStageName}
+                onChange={(e) => setAssignStageName(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              >
+                {stageOptionsForAssignment.length === 0 && <option value="">Cabang ini belum punya babak</option>}
+                {stageOptionsForAssignment.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Cabang Lomba</label>
+              <select
+                value={assignBranchName}
+                onChange={(e) => {
+                  const nextBranch = e.target.value;
+                  setAssignBranchName(nextBranch);
+                  setAssignFieldIds([]);
+                  const branchStages = stages.filter((s) => s.branchName === nextBranch);
+                  if (!branchStages.some((s) => s.name === assignStageName)) {
+                    setAssignStageName(branchStages[0]?.name || '');
+                  }
+                }}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Semua Cabang">Semua Cabang</option>
+                {cabangList.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-600 block mb-1">Bidang Penilaian</label>
+            <p className="text-[11px] text-slate-500 mb-2">
+              {assignmentRubric
+                ? `Bidang dari rubrik "${assignmentRubric.name}". Centang satu atau beberapa bidang yang dipegang hakim ini.`
+                : 'Pilih cabang untuk melihat bidang rubrik resminya. Centang satu atau beberapa bidang.'}
+            </p>
+            <label className="flex items-center gap-2 px-3 py-2 mb-2 border border-slate-200 rounded-lg bg-slate-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={assignAllFields}
+                onChange={(e) => {
+                  setAssignAllFields(e.target.checked);
+                  if (e.target.checked) setAssignFieldIds([]);
+                }}
+              />
+              <span className="font-semibold text-slate-800">Semua bidang</span>
+              <span className="text-slate-500">(hakim menilai seluruh bidang rubrik)</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {availableFieldsForAssignment.map((fld) => {
+                const alreadyHeld = existingAssignmentsForSelection.some(
+                  (ja) => (ja.rubricFieldId || ja.judgeFieldId) === fld.id || ja.judgeField === fld.name
+                );
+                const checked = assignFieldIds.includes(fld.id);
+                return (
+                  <label
+                    key={fld.id}
+                    className={`flex items-center gap-2 px-3 py-2 border rounded-lg ${
+                      assignAllFields || alreadyHeld
+                        ? 'opacity-50 cursor-not-allowed border-slate-200'
+                        : checked
+                          ? 'border-emerald-600 bg-emerald-50 cursor-pointer'
+                          : 'border-slate-300 cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={assignAllFields || alreadyHeld}
+                      checked={checked || alreadyHeld}
+                      onChange={(e) =>
+                        setAssignFieldIds((prev) =>
+                          e.target.checked ? [...prev, fld.id] : prev.filter((id) => id !== fld.id)
+                        )
+                      }
+                    />
+                    <span className="font-semibold text-slate-800">{fld.name}</span>
+                    {alreadyHeld && <span className="text-[11px] text-slate-500">sudah</span>}
+                  </label>
+                );
+              })}
+            </div>
+            {availableFieldsForAssignment.length === 0 && (
+              <p className="text-xs text-amber-700 mt-1">
+                Belum ada bidang penilaian di database. Tambahkan versi rubrik dan bidang terlebih dahulu pada tab Rubrik & Bidang.
+              </p>
+            )}
+          </div>
+        </form>
+      </Modal>
 
       {/* Delete Guard Warning Modal with Deactivate Option */}
       {deleteWarningItem && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-slate-200 p-6">
-            <div className="flex items-center gap-3 text-amber-600 mb-3">
-              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5 text-amber-700" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">
-                  Data Tidak Dapat Dihapus Permanen
-                </h3>
-                <p className="text-xs text-slate-500 font-mono">
-                  Cabang: {deleteWarningItem.name}
-                </p>
-              </div>
+        <Modal
+          isOpen={Boolean(deleteWarningItem)}
+          onClose={() => setDeleteWarningItem(null)}
+          title="Data Tidak Dapat Dihapus Permanen"
+          subtitle={<span className="font-mono text-xs">Cabang: {deleteWarningItem.name}</span>}
+          icon={
+            <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5 text-amber-700" />
             </div>
-
-            <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 mb-5 text-xs text-slate-700 leading-relaxed">
-              <p>
-                Item ini terhubung aktif dengan <strong className="text-amber-900 font-bold">{deleteWarningItem.activeCount} data musabaqah</strong> (peserta, babak kompetisi, atau paket soal).
-              </p>
-              <p className="mt-1.5 text-slate-600">
-                Menghapusnya secara permanen akan merusak referensi data nilai yang sudah berjalan. Anda disarankan untuk <strong>menonaktifkannya</strong> agar tidak muncul di pilihan baru tanpa menghapus data terkait.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5">
+          }
+          maxWidthClass="max-w-md"
+          footer={
+            <>
               <button
                 type="button"
                 onClick={() => setDeleteWarningItem(null)}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
               >
                 Batal
               </button>
@@ -2551,38 +2550,39 @@ export const MasterDataView: React.FC = () => {
               >
                 Nonaktifkan Saja
               </button>
-            </div>
+            </>
+          }
+        >
+          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed">
+            <p>
+              Item ini terhubung aktif dengan <strong className="text-amber-900 font-bold">{deleteWarningItem.activeCount} data musabaqah</strong> (peserta, babak kompetisi, atau paket soal).
+            </p>
+            <p className="mt-1.5 text-slate-600">
+              Menghapusnya secara permanen akan merusak referensi data nilai yang sudah berjalan. Anda disarankan untuk <strong>menonaktifkannya</strong> agar tidak muncul di pilihan baru tanpa menghapus data terkait.
+            </p>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Rubric Delete Confirmation Modal */}
       {rubricToDelete && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-slate-200 p-6">
-            <div className="flex items-center gap-3 text-rose-600 mb-3">
-              <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5 text-rose-700" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">
-                  Konfirmasi Hapus Versi Rubrik
-                </h3>
-                <p className="text-xs text-slate-500 font-mono">
-                  {rubricToDelete.name} (v{rubricToDelete.version})
-                </p>
-              </div>
+        <Modal
+          isOpen={Boolean(rubricToDelete)}
+          onClose={() => setRubricToDelete(null)}
+          title="Konfirmasi Hapus Versi Rubrik"
+          subtitle={<span className="font-mono text-xs">{rubricToDelete.name} (v{rubricToDelete.version})</span>}
+          icon={
+            <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5 text-rose-700" />
             </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed mb-5">
-              Apakah Anda yakin ingin menghapus versi rubrik <strong>"{rubricToDelete.name}"</strong> secara permanen? Tindakan ini tidak dapat dibatalkan.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5">
+          }
+          maxWidthClass="max-w-md"
+          footer={
+            <>
               <button
                 type="button"
                 onClick={() => setRubricToDelete(null)}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
               >
                 Batal
               </button>
@@ -2600,38 +2600,38 @@ export const MasterDataView: React.FC = () => {
               >
                 Ya, Hapus Permanen
               </button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Apakah Anda yakin ingin menghapus versi rubrik <strong>"{rubricToDelete.name}"</strong> secara permanen? Tindakan ini tidak dapat dibatalkan.
+          </p>
+        </Modal>
       )}
 
       {/* Rubric Field Delete Confirmation Modal */}
       {fieldToDelete && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-lg border border-slate-200 p-6">
-            <div className="flex items-center gap-3 text-rose-600 mb-3">
-              <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5 text-rose-700" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">
-                  Konfirmasi Hapus Bidang Rubrik
-                </h3>
-                <p className="text-xs text-slate-500 font-mono">
-                  {fieldToDelete.field.name} ({fieldToDelete.field.code}) · {fieldToDelete.rubric.name}
-                </p>
-              </div>
+        <Modal
+          isOpen={Boolean(fieldToDelete)}
+          onClose={() => setFieldToDelete(null)}
+          title="Konfirmasi Hapus Bidang Rubrik"
+          subtitle={
+            <span className="font-mono text-xs">
+              {fieldToDelete.field.name} ({fieldToDelete.field.code}) · {fieldToDelete.rubric.name}
+            </span>
+          }
+          icon={
+            <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5 text-rose-700" />
             </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed mb-5">
-              Apakah Anda yakin ingin menghapus bidang penilaian <strong>"{fieldToDelete.field.name}"</strong> dari versi rubrik ini? Kategori kesalahan terkait bidang ini akan dilepaskan pemetaannya.
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5">
+          }
+          maxWidthClass="max-w-md"
+          footer={
+            <>
               <button
                 type="button"
                 onClick={() => setFieldToDelete(null)}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
               >
                 Batal
               </button>
@@ -2645,9 +2645,13 @@ export const MasterDataView: React.FC = () => {
               >
                 Ya, Hapus Bidang
               </button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Apakah Anda yakin ingin menghapus bidang penilaian <strong>"{fieldToDelete.field.name}"</strong> dari versi rubrik ini? Kategori kesalahan terkait bidang ini akan dilepaskan pemetaannya.
+          </p>
+        </Modal>
       )}
     </div>
   );

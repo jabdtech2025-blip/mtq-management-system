@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import '@fontsource/ibm-plex-sans/700.css';
 import { whatsappLink } from '../content/landing';
+import { pageHref } from '../content/publicRoutes';
 import { CORE_FOOTER_LINKS, extraFooterPages, useLandingContent, usePublishedPages } from '../public/usePublicContent';
 import { LogoTile } from '../components/brand/Logo';
 
@@ -53,7 +54,7 @@ const LandingPage: React.FC = () => {
     <div className="min-h-screen bg-white font-['IBM_Plex_Sans',system-ui,sans-serif] text-[#111827] antialiased">
       <a
         href="#konten"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-[#09403E]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#09403E] focus:shadow-md focus:outline focus:outline-2 focus:outline-[#159893]"
       >
         Lewati ke konten
       </a>
@@ -105,7 +106,7 @@ const LandingPage: React.FC = () => {
               </a>
               <button
                 type="button"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden"
+                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B] lg:hidden"
                 aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}
                 aria-expanded={menuOpen}
                 aria-controls="menu-ponsel"
@@ -387,7 +388,7 @@ const LandingPage: React.FC = () => {
             <div className="flex flex-col">
               {c.faq.items.map((item) => (
                 <details key={item.question} className="group border-b border-[#E5E7EB]">
-                  <summary className="flex min-h-[68px] cursor-pointer list-none items-center justify-between gap-4 py-3 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-[68px] cursor-pointer list-none items-center justify-between gap-4 rounded-md py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893] [&::-webkit-details-marker]:hidden">
                     <span className="flex items-center gap-3.5 text-[17px] font-bold text-[#111827]">
                       <span className="h-[22px] w-1 shrink-0 rounded-sm bg-[#159893]" aria-hidden="true" />
                       {item.question}
@@ -470,7 +471,7 @@ const LandingPage: React.FC = () => {
                 </a>
               ))}
               {footerPages.map((p) => (
-                <a key={p.slug} href={`/${p.slug}`} className="text-[#D7E3E2] no-underline hover:text-white">
+                <a key={p.slug} href={pageHref(p.slug)} className="text-[#D7E3E2] no-underline hover:text-white">
                   {p.title}
                 </a>
               ))}

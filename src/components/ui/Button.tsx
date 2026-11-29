@@ -3,10 +3,12 @@ import { Loader2 } from 'lucide-react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonAccent = 'emerald' | 'purple';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  accent?: ButtonAccent;
   loading?: boolean;
   iconOnly?: boolean;
   leftIcon?: React.ReactNode;
@@ -42,6 +44,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     {
       variant = 'primary',
       size = 'md',
+      accent = 'emerald',
       loading = false,
       iconOnly = false,
       leftIcon,
@@ -57,17 +60,21 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     const isDisabled = disabled || loading;
     const iconSizeClass = size === 'lg' ? '[&_svg]:w-5 [&_svg]:h-5' : '[&_svg]:w-4 [&_svg]:h-4';
+    const resolvedVariantClass =
+      variant === 'primary' && accent === 'purple'
+        ? 'bg-purple-800 hover:bg-purple-900 active:bg-purple-950 text-white border border-purple-800 shadow-sm'
+        : variantClasses[variant];
+    const focusOutlineClass =
+      accent === 'purple' ? 'focus-visible:outline-purple-600' : 'focus-visible:outline-emerald-600';
 
     return (
       <button
         ref={ref}
         type={type}
         disabled={isDisabled}
-        className={`inline-flex items-center justify-center font-semibold transition-all duration-150 ease-out cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${
-          variantClasses[variant]
-        } ${iconOnly ? iconOnlySizeClasses[size] : sizeClasses[size]} ${iconSizeClass} ${
-          fullWidth ? 'w-full' : ''
-        } ${className}`}
+        className={`inline-flex items-center justify-center font-semibold transition-all duration-150 ease-out cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 ${focusOutlineClass} disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${resolvedVariantClass} ${
+          iconOnly ? iconOnlySizeClasses[size] : sizeClasses[size]
+        } ${iconSizeClass} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...rest}
       >
         {loading ? (

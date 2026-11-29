@@ -57,7 +57,7 @@ test.describe('E2E: Ekspor Excel Peserta lalu Impor Kembali untuk Memperbarui', 
     // Detail peserta menampilkan tanggal lahir & usia
     await page.getByPlaceholder(/Cari/i).first().fill(firstCode);
     await page.getByTitle('Lihat detail lengkap peserta').first().click();
-    await expect(page.getByText(`Detail Peserta: ${firstName}`)).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: firstName })).toBeVisible();
     await expect(page.getByTestId('detail-birth-date')).toContainText('15/08/2012');
     await expect(page.getByTestId('detail-birth-date')).toContainText('tahun');
   });

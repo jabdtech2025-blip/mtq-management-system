@@ -10,6 +10,8 @@ import {
   ChevronRight,
   Users,
   Trophy,
+  Medal,
+  Scale,
   X,
   FileCheck2,
   RefreshCw,
@@ -23,7 +25,7 @@ import { supabaseDataService } from '../../services/supabaseDataService';
 import { buildViewFilterKey, readViewFilters, writeViewFilters } from '../../utils/viewFilterStorage';
 import { collectUnsavedSheets, formatUnsavedSheetsForLog } from '../../utils/unsavedSheets';
 import { buildCombinedScoringContext } from '../../utils/combinedScoring';
-import { ConfirmDialog, Modal, Badge, Button, Select, Textarea, Input, Card } from '../ui';
+import { ConfirmDialog, Modal, Badge, Button, Select, Textarea, Input, Card, PageHeader, StatCard } from '../ui';
 
 const DEFAULT_HASIL_FILTERS = {
   selectedStageName: '',
@@ -754,15 +756,10 @@ export const HasilKelulusanView: React.FC = () => {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-          Hasil Babak & Kelulusan (Kualifikasi)
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          {currentTenant.name} · Verifikasi penilaian juri, penetapan peringkat, dan pelolosan peserta ke babak berikutnya
-        </p>
-      </div>
+      <PageHeader
+        title="Hasil Babak & Kelulusan (Kualifikasi)"
+        description={`${currentTenant.name} · Verifikasi penilaian dewan hakim, penetapan peringkat, dan pelolosan peserta ke babak berikutnya`}
+      />
 
       {/* Alerts for feedback */}
       {advancementSuccessMessage && (
@@ -801,73 +798,56 @@ export const HasilKelulusanView: React.FC = () => {
 
       {/* 1. Three KPI Summary Cards at the Top */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium text-slate-500">Status Penilaian Babak</span>
-            <ShieldCheck className="w-4 h-4 text-slate-400" />
-          </div>
-          <div className="flex items-baseline gap-2 mt-3">
-            <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
-              {rankedParticipants.filter((item) => item.isFullyFinalized).length} / {evaluatedParticipants.length}
-            </span>
-            <span className="text-xs text-slate-500">Peserta Lengkap</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {allAssessmentsFinalized ? (
-              <span className="text-slate-500">Seluruh penilaian dewan juri lengkap</span>
-            ) : blockingReasonDetail?.code === 'NO_JUDGES' ? (
-              <span className="text-amber-700 font-medium">{blockingReasonDetail.message}</span>
-            ) : blockingReasonDetail?.code === 'NO_MAQRA' ? (
+        <StatCard
+          label="Status Penilaian Babak"
+          value={`${rankedParticipants.filter((item) => item.isFullyFinalized).length} / ${evaluatedParticipants.length}`}
+          subtitle={
+            allAssessmentsFinalized ? (
+              'Seluruh penilaian dewan hakim lengkap'
+            ) : blockingReasonDetail?.code === 'NO_JUDGES' || blockingReasonDetail?.code === 'NO_MAQRA' ? (
               <span className="text-amber-700 font-medium">{blockingReasonDetail.message}</span>
             ) : blockingReasonDetail?.code === 'NO_PARTICIPANTS' ? (
-              <span className="text-slate-500">{blockingReasonDetail.message}</span>
+              blockingReasonDetail.message
             ) : (
-              <span className="text-slate-500">
-                {incompleteCount} peserta belum lengkap dinilai
-              </span>
-            )}
-          </p>
-        </div>
+              `${incompleteCount} peserta belum lengkap dinilai`
+            )
+          }
+          icon={<ShieldCheck />}
+          tone={allAssessmentsFinalized ? 'emerald' : 'amber'}
+        />
 
-        <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium text-slate-500">Kuota Kelulusan Babak</span>
-            <Trophy className="w-4 h-4 text-emerald-700" />
-          </div>
-          <div className="flex items-baseline gap-2 mt-3">
-            <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
-              Top {quota}
-            </span>
-            <span className="text-xs text-slate-500">Peserta Terbaik</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Target melaju ke: <strong className="text-slate-700">{nextStage ? `Babak ${nextStage.name}` : 'Juara Akhir'}</strong>
-          </p>
-        </div>
+        <StatCard
+          label="Kuota Kelulusan Babak"
+          value={`Top ${quota}`}
+          subtitle={
+            <>
+              Target melaju ke:{' '}
+              <strong className="text-slate-700">
+                {nextStage ? `Babak ${nextStage.name}` : 'Juara Akhir'}
+              </strong>
+            </>
+          }
+          icon={<Trophy />}
+          tone="amber"
+        />
 
-        <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium text-slate-500">Calon Peserta Lolos</span>
-            <Users className="w-4 h-4 text-slate-400" />
-          </div>
-          <div className="flex items-baseline gap-2 mt-3">
-            <span className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
-              {qualifiedParticipants.length}
-            </span>
-            <span className="text-xs text-slate-500">Peserta Terpilih</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {Object.keys(manualOverrides).length > 0
+        <StatCard
+          label="Calon Peserta Lolos"
+          value={qualifiedParticipants.length}
+          subtitle={
+            Object.keys(manualOverrides).length > 0
               ? `${Object.keys(manualOverrides).length} peserta disesuaikan (override)`
               : allAssessmentsFinalized
               ? 'Sesuai peringkat resmi'
-              : 'Menunggu penilaian selesai'}
-          </p>
-        </div>
+              : 'Menunggu penilaian selesai'
+          }
+          icon={<Users />}
+          tone="sky"
+        />
       </div>
 
       {/* 2. Dedicated Filter Section Below KPI Cards: Search Bar Nama -> Cabang -> Babak */}
-      <Card className="p-4 flex flex-wrap items-center gap-3">
+      <Card noPadding className="p-3.5 sm:p-4 flex flex-wrap items-center gap-3">
         <Input
           type="text"
           value={searchQuery}
@@ -907,14 +887,14 @@ export const HasilKelulusanView: React.FC = () => {
         </Select>
       </Card>
 
-      {/* Tie Alert Notice */}
-      {hasBoundaryTie && (
+      {/* Tie Alert Notice (only shown when Sidang Pleno panel is not already displayed) */}
+      {hasBoundaryTie && (currentStage?.isFinalized || criticalTieGroups.length === 0) && (
         <div className="bg-rose-50 border border-rose-300 rounded-lg p-4 flex items-start gap-3 text-xs text-rose-900 shadow-sm">
           <AlertTriangle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
           <div>
-            <p className="font-extrabold text-sm">Perhatian: Nilai Seri pada Batas Kuota Kelulusan (Top {quota})!</p>
+            <p className="font-extrabold text-sm">Nilai Seri pada Batas Kuota Kelulusan (Top {quota})</p>
             <p className="mt-1 leading-relaxed">
-              Terdapat nilai yang sama persis antara peserta di batas peringkat kelulusan. Sistem memblokir pelolosan otomatis agar tidak memotong peserta secara sepihak. Silakan gunakan tombol <strong>Aksi Override</strong> dengan mencantumkan Berita Acara Dewan Hakim resmi.
+              Pelolosan otomatis diblokir karena terdapat nilai identik di batas kuota. Gunakan <strong>Aksi Override</strong> dengan Berita Acara Dewan Hakim resmi.
             </p>
           </div>
         </div>
@@ -925,8 +905,8 @@ export const HasilKelulusanView: React.FC = () => {
         <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-slate-900 rounded-xl p-6 text-white shadow-lg space-y-5 border border-emerald-700/50">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-800/80 pb-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-md bg-amber-400 text-slate-950 flex items-center justify-center font-bold text-xl shadow-md">
-                🏆
+              <div className="w-10 h-10 rounded-md bg-amber-400 text-slate-950 flex items-center justify-center shadow-md">
+                <Trophy className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="font-extrabold text-base text-white">Podium Pemenang & Juara Resmi MTQ</h3>
@@ -976,12 +956,20 @@ export const HasilKelulusanView: React.FC = () => {
                     }));
 
               const romanLabels = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-              const medals = ['🥇', '🥈', '🥉'];
 
               return podiumItems.map((item, idx) => {
                 const roman = romanLabels[idx] || String(idx + 1);
                 const displayTitle = `${item.title} (Terbaik ${roman})`;
-                const medal = medals[idx] || '🏅';
+                const medalIcon =
+                  idx === 0 ? (
+                    <Medal className="w-6 h-6 text-amber-300" />
+                  ) : idx === 1 ? (
+                    <Medal className="w-6 h-6 text-slate-200" />
+                  ) : idx === 2 ? (
+                    <Medal className="w-6 h-6 text-amber-500" />
+                  ) : (
+                    <Award className="w-6 h-6 text-emerald-300" />
+                  );
                 const cardBg =
                   idx === 0
                     ? 'bg-amber-500/20 border-amber-400/60'
@@ -993,14 +981,16 @@ export const HasilKelulusanView: React.FC = () => {
                     key={`${item.id}-${idx}`}
                     className={`rounded-lg border p-4 ${cardBg} flex flex-col items-center text-center space-y-2 shadow-sm`}
                   >
-                    <span className="text-2xl">{medal}</span>
+                    <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
+                      {medalIcon}
+                    </div>
                     <span className="font-bold text-xs uppercase tracking-wider text-amber-300">{displayTitle}</span>
                     <div className="font-extrabold text-base text-white">{item.name}</div>
                     <div className="text-xs text-emerald-200">{item.kafilahName}</div>
                     <div className="text-xs font-mono tabular-nums text-emerald-300">
                       Undian #{item.lotteryNumber} · {item.participantCode}
                     </div>
-                    <div className="mt-2 px-3 py-1 rounded-md bg-emerald-950/80 border border-emerald-600/50 text-sm font-black font-mono tabular-nums text-amber-300">
+                    <div className="mt-2 px-3 py-1 rounded-md bg-emerald-950/80 border border-emerald-600/50 text-sm font-extrabold font-mono tabular-nums text-amber-300">
                       Skor Akhir: {item.score !== null && item.score !== undefined ? Number(item.score).toFixed(2) : '—'}
                     </div>
                   </div>
@@ -1020,7 +1010,7 @@ export const HasilKelulusanView: React.FC = () => {
                 Isolasi Ranking Per Cabang Lomba ({branchGroups.length} Cabang Aktif)
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Setiap cabang dievaluasi terpisah dengan dewan hakim, rubrik, aturan tie-break, dan kuota kelulusan masing-masing. Pilih cabang spesifik untuk melakukan pengesahan babak.
+                Setiap cabang dinilai dan disahkan terpisah. Pilih cabang spesifik untuk mengelola pengesahan.
               </p>
             </div>
           </div>
@@ -1063,7 +1053,7 @@ export const HasilKelulusanView: React.FC = () => {
               Peringkat & Kualifikasi Peserta Babak {selectedStageName}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Urutan berdasarkan rata-rata nilai dewan juri cabang {effectiveBranchName || (branchGroups.length > 1 ? 'Masing-Masing Cabang (Terisolasi)' : currentStage?.branchName)}
+              Urutan berdasarkan rata-rata nilai dewan hakim cabang {effectiveBranchName || (branchGroups.length > 1 ? 'Masing-Masing Cabang (Terisolasi)' : currentStage?.branchName)}
             </p>
           </div>
 
@@ -1087,7 +1077,7 @@ export const HasilKelulusanView: React.FC = () => {
                 : unresolvedCriticalTies.length > 0
                 ? `Terdapat ${unresolvedCriticalTies.length} kelompok nilai seri yang wajib diputuskan sidang pleno (lihat panel di atas tabel).`
                 : !canFinalize
-                ? blockingReason || 'Selesaikan nilai seri atau kelengkapan juri terlebih dahulu'
+                ? blockingReason || 'Selesaikan nilai seri atau kelengkapan hakim terlebih dahulu'
                 : undefined;
 
               return (
@@ -1126,7 +1116,8 @@ export const HasilKelulusanView: React.FC = () => {
                       data-testid="unsaved-sheets-warning"
                     >
                       <p className="font-bold">
-                        ⚠ {unsavedSheets.participantCount} peserta punya lembar penilaian yang belum disimpan hakim:
+                        <AlertTriangle className="w-3.5 h-3.5 inline mr-1 -mt-0.5 shrink-0" />
+                        {unsavedSheets.participantCount} peserta punya lembar penilaian yang belum disimpan hakim:
                       </p>
                       {unsavedSheets.groups.map((g) => (
                         <p key={g.judgeId}>
@@ -1170,9 +1161,9 @@ export const HasilKelulusanView: React.FC = () => {
                   </h4>
                 </div>
                 <p className="text-xs text-rose-900 mt-1 leading-relaxed">
-                  Peserta berikut memiliki nilai identik pada seluruh kriteria tie-break
-                  {nextStage ? ' di batas kuota kelulusan' : ' di posisi juara'}. Tentukan urutan hasil keputusan
-                  pleno dan tuliskan alasannya (minimal 5 karakter). Keputusan dicatat di log audit server.
+                  Nilai identik pada seluruh kriteria tie-break
+                  {nextStage ? ' di batas kuota kelulusan' : ' di posisi juara'}. Tentukan urutan dan alasan keputusan
+                  pleno (min. 5 karakter) untuk dicatat di log audit.
                 </p>
               </div>
             </div>
@@ -1277,9 +1268,9 @@ export const HasilKelulusanView: React.FC = () => {
         )}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[760px] text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase text-xs tracking-wider">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
               <tr>
-                <th className="px-5 py-3 w-16 text-center">Rank</th>
+                <th className="px-5 py-3 w-20 text-center">Peringkat</th>
                 <th className="px-4 py-3 w-20">Undian</th>
                 <th className="px-5 py-3">Nama Peserta & Grup</th>
                 {combinedScoring?.sources.map((src) => (
@@ -1375,7 +1366,7 @@ export const HasilKelulusanView: React.FC = () => {
                         ) : (
                           item.tieBreakResolvedBy && (
                             <p className="text-xs text-emerald-800 font-semibold mt-0.5 flex items-center gap-1">
-                              <span>⚖️</span>
+                              <Scale className="w-3.5 h-3.5 shrink-0" />
                               <span>{item.tieBreakResolvedBy}</span>
                             </p>
                           )
@@ -1447,7 +1438,7 @@ export const HasilKelulusanView: React.FC = () => {
                         <span className="text-xs font-mono tabular-nums font-medium text-slate-700">
                           {(item.requiredFieldUnits ?? 0) > 0
                             ? `${item.coveredFieldUnits ?? 0} / ${item.requiredFieldUnits} Bidang Dinilai`
-                            : `${item.finalizedJudgeCount} / ${item.totalAssignedJudges} Juri Final`}
+                            : `${item.finalizedJudgeCount} / ${item.totalAssignedJudges} Hakim Final`}
                         </span>
                       </td>
 
@@ -1503,7 +1494,7 @@ export const HasilKelulusanView: React.FC = () => {
         isOpen={Boolean(overrideModalParticipant)}
         onClose={() => setOverrideModalParticipant(null)}
         title="Penyesuaian Kualifikasi (Manual Override)"
-        subtitle="Alasan resmi keputusan dewan juri wajib diisi"
+        subtitle="Alasan resmi keputusan dewan hakim wajib diisi"
       >
         {overrideModalParticipant && (
           <form onSubmit={handleSaveOverride} className="space-y-4 text-xs">

@@ -12,6 +12,7 @@ import {
 import { AuditLogItem } from '../../types/mtq';
 import { useMtq } from '../../context/MtqContext';
 import { formatDateTimeWIB } from '../../utils/dateTime';
+import { Badge, PageHeader } from '../ui';
 
 export const SuperadminAuditView: React.FC = () => {
   const { tenants, fetchPlatformAuditLogs } = useMtq();
@@ -58,51 +59,53 @@ export const SuperadminAuditView: React.FC = () => {
   });
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div>
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            Audit Log Platform Global
-          </h1>
-          <span className="text-xs font-semibold text-purple-800 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
-            Pusat Pengawasan Sistem
-          </span>
-        </div>
-        <p className="text-xs text-slate-500 mt-1">
-          Catatan riwayat aktivitas operasional penting, pemindahan akun, konfigurasi babak, dan integritas multi-tenant
-        </p>
-      </div>
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Audit Log Platform Global"
+        badge={<Badge variant="purple">Pusat Pengawasan Sistem</Badge>}
+        description="Catatan riwayat aktivitas operasional penting, pemindahan akun, konfigurasi babak, dan integritas multi-tenant"
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadLogs()}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 disabled:opacity-50 shadow-sm cursor-pointer transition-all"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
+          </button>
+        }
+      />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex flex-wrap items-center gap-3">
-        <div className="relative flex-[2] min-w-[240px]">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+        <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari aktor, tindakan, target, atau tenant..."
-            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-700 text-slate-800 placeholder-slate-400 bg-white"
+            className="w-full h-10 pl-9 pr-4 text-xs border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600/20 focus:border-purple-700 text-slate-800 placeholder-slate-400 bg-white transition-all"
           />
         </div>
 
         <select
           value={selectedOutcome}
           onChange={(e) => setSelectedOutcome(e.target.value)}
-          className="flex-1 sm:max-w-xs min-w-[180px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700"
+          className="flex-1 sm:max-w-xs min-w-[170px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-purple-600/20 focus:border-purple-700"
         >
           <option value="Semua Status">Semua Status Hasil</option>
-          <option value="Success">Success</option>
-          <option value="Warning">Warning</option>
-          <option value="Failed">Failed</option>
+          <option value="Success">Berhasil</option>
+          <option value="Warning">Peringatan</option>
+          <option value="Failed">Gagal</option>
         </select>
 
         <select
           value={selectedTenantId}
           onChange={(e) => setSelectedTenantId(e.target.value)}
           aria-label="Filter penyelenggara"
-          className="flex-1 sm:max-w-xs min-w-[180px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700"
+          className="flex-1 sm:max-w-xs min-w-[180px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-purple-600/20 focus:border-purple-700"
         >
           <option value="">Semua Penyelenggara</option>
           {tenants.map((t) => (
@@ -112,15 +115,19 @@ export const SuperadminAuditView: React.FC = () => {
           ))}
         </select>
 
-        <button
-          type="button"
-          onClick={() => void loadLogs()}
-          disabled={isLoading}
-          className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          Muat Ulang
-        </button>
+        {(searchQuery || selectedOutcome !== 'Semua Status' || selectedTenantId) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedOutcome('Semua Status');
+              setSelectedTenantId('');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
       {loadError && (
@@ -128,65 +135,81 @@ export const SuperadminAuditView: React.FC = () => {
       )}
 
       {/* Audit Log Table */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px] text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-xs tracking-wider">
-                <th className="px-5 py-3 w-40">Waktu (WIB)</th>
-                <th className="px-4 py-3">Aktor Pengguna</th>
+          <table className="w-full text-left border-collapse min-w-[820px] text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
+                <th className="px-5 py-3 w-40 whitespace-nowrap">Waktu (WIB)</th>
+                <th className="px-4 py-3 whitespace-nowrap">Aktor Pengguna</th>
                 <th className="px-4 py-3">Tindakan & Tenant</th>
                 <th className="px-4 py-3">Target Entitas</th>
                 <th className="px-5 py-3">Ringkasan Aktivitas</th>
-                <th className="px-4 py-3 text-center w-24">Hasil</th>
+                <th className="px-4 py-3 text-center w-28 whitespace-nowrap">Hasil</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredLogs.map((log, idx) => (
-                <tr key={`${log.id}-${idx}`} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 font-mono text-slate-500 text-xs whitespace-nowrap">
-                    {formatDateTimeWIB(log.timestamp)}
-                  </td>
-                  <td className="px-4 py-3.5 font-bold text-slate-900">{log.actor}</td>
-                  <td className="px-4 py-3.5">
-                    <span className="font-mono text-xs font-bold text-purple-900 bg-purple-50 px-2 py-0.5 rounded">
-                      {log.action}
-                    </span>
-                    <p className="text-xs text-slate-400 mt-0.5">{log.tenantName}</p>
-                  </td>
-                  <td className="px-4 py-3.5 font-medium text-slate-800">{log.target}</td>
-                  <td className="px-5 py-3.5 text-slate-600 leading-relaxed max-w-xs">
-                    {log.summary}
-                    {log.reason && (
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        <span className="font-semibold">Alasan:</span> {log.reason}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-center">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                        log.outcome === 'Success'
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : log.outcome === 'Warning'
-                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                          : 'bg-rose-50 text-rose-800 border border-rose-200'
-                      }`}
-                    >
-                      {log.outcome === 'Success' && (
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      )}
-                      {log.outcome === 'Warning' && (
-                        <AlertTriangle className="w-3 h-3 text-amber-600" />
-                      )}
-                      {log.outcome === 'Failed' && (
-                        <XCircle className="w-3 h-3 text-rose-600" />
-                      )}
-                      <span>{log.outcome}</span>
-                    </span>
+              {filteredLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                    {isLoading
+                      ? 'Memuat riwayat audit platform...'
+                      : 'Tidak ada catatan audit yang sesuai dengan filter saat ini.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredLogs.map((log, idx) => (
+                  <tr key={`${log.id}-${idx}`} className="hover:bg-slate-50/70 align-top">
+                    <td className="px-5 py-3.5 font-mono tabular-nums text-slate-500 text-xs whitespace-nowrap">
+                      {formatDateTimeWIB(log.timestamp)}
+                    </td>
+                    <td className="px-4 py-3.5 font-bold text-slate-900 break-words">{log.actor}</td>
+                    <td className="px-4 py-3.5">
+                      <span className="inline-block font-mono text-xs font-bold text-purple-900 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-md break-all">
+                        {log.action}
+                      </span>
+                      <p className="text-xs text-slate-500 mt-1">{log.tenantName}</p>
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-slate-800 max-w-[200px] break-words">
+                      {log.target}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-600 leading-relaxed max-w-sm break-words">
+                      {log.summary}
+                      {log.reason && (
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          <span className="font-semibold">Alasan:</span> {log.reason}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                      <Badge
+                        variant={
+                          log.outcome === 'Success'
+                            ? 'success'
+                            : log.outcome === 'Warning'
+                            ? 'warning'
+                            : 'danger'
+                        }
+                        icon={
+                          log.outcome === 'Success' ? (
+                            <CheckCircle2 />
+                          ) : log.outcome === 'Warning' ? (
+                            <AlertTriangle />
+                          ) : (
+                            <XCircle />
+                          )
+                        }
+                      >
+                        {log.outcome === 'Success'
+                          ? 'Berhasil'
+                          : log.outcome === 'Warning'
+                          ? 'Peringatan'
+                          : 'Gagal'}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

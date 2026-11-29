@@ -40,9 +40,15 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
   const wa = whatsappLink(landingContent.contact);
   return (
     <div className="flex min-h-screen flex-col bg-white font-['IBM_Plex_Sans',system-ui,sans-serif] text-[#111827] antialiased">
+      <a
+        href="#konten"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#09403E] focus:shadow-md focus:outline focus:outline-2 focus:outline-[#159893]"
+      >
+        Lewati ke konten
+      </a>
       <header className="bg-[#06201F] text-white">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between gap-4 px-5 sm:px-8">
-          <a href="/" className="flex items-center gap-3 text-white no-underline">
+          <a href="/" className="flex items-center gap-3 rounded text-white no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]">
             <LogoTile size={34} />
             <span className="flex flex-col leading-tight">
               <span className="text-[15px] font-bold tracking-[0.02em]">MANAJEMEN MTQ</span>
@@ -50,15 +56,15 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
             </span>
           </a>
           <nav aria-label="Navigasi" className="flex items-center gap-1 text-sm font-semibold sm:gap-5">
-            <a href="/" className="hidden rounded px-2 py-1 text-[#D7E3E2] no-underline hover:text-white sm:inline">
+            <a href="/" className="hidden rounded px-2 py-1 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B] sm:inline">
               Beranda
             </a>
-            <a href="/panduan" className="rounded px-2 py-1 text-[#D7E3E2] no-underline hover:text-white">
+            <a href="/panduan" className="rounded px-2 py-1 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]">
               Panduan
             </a>
             <a
               href="/app"
-              className="ml-1 inline-flex h-9 items-center rounded-lg border-[1.5px] border-white/70 px-3.5 text-white no-underline hover:bg-white/10"
+              className="ml-1 inline-flex h-9 items-center rounded-lg border-[1.5px] border-white/70 px-3.5 text-white no-underline transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]"
             >
               Masuk
             </a>
@@ -117,7 +123,7 @@ const GuideIndex: React.FC<{ pages: SitePage[] }> = ({ pages }) => {
           <a
             key={p.slug}
             href={pageHref(p.slug)}
-            className="group flex flex-col gap-2 rounded-xl border border-[#E5E7EB] p-5 text-[#111827] no-underline transition-colors hover:border-[#159893]/60 hover:bg-[#F0FAF9]"
+            className="group flex flex-col gap-2 rounded-xl border border-[#E5E7EB] p-5 text-[#111827] no-underline transition-colors hover:border-[#159893]/60 hover:bg-[#F0FAF9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]"
           >
             <span className="text-lg font-bold text-[#09403E]">{p.title}</span>
             {p.summary && <span className="text-sm leading-relaxed text-[#4B5563]">{p.summary}</span>}
@@ -196,12 +202,12 @@ const PageView: React.FC<{ slug: string; pages: SitePage[] }> = ({ slug, pages }
   return (
     <div className="mx-auto max-w-[1100px] px-5 py-10 sm:px-8 sm:py-14">
       <nav aria-label="Jejak" className="mb-6 text-sm text-[#6B7280]">
-        <a href="/" className="text-[#6B7280] no-underline hover:text-[#09403E]">
+        <a href="/" className="rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
           Beranda
         </a>
         <span className="mx-2">/</span>
         {page.category === 'panduan' ? (
-          <a href="/panduan" className="text-[#6B7280] no-underline hover:text-[#09403E]">
+          <a href="/panduan" className="rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
             Panduan
           </a>
         ) : (

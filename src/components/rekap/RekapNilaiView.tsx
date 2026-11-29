@@ -8,7 +8,9 @@ import {
   Lock,
   Layers,
   CheckCircle2,
-  Clock
+  Clock,
+  RefreshCw,
+  PenLine
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { buildStageOrderLookup, sortParticipantsForDisplay, applyStageLotteryNumbers } from '../../utils/participantSort';
@@ -17,6 +19,11 @@ import { Participant, JudgeAssessment, AssignedMaqraItem } from '../../types/mtq
 import { aggregateParticipantScores, getActiveRubricFields } from '../../services/scoringEngine';
 import { resolveRequiredJudgeIdsForStage } from '../../services/completion';
 import { resolveRekapJudgeColumns } from '../../utils/judgeAssignmentLabels';
+import { StatusPill, progressTone } from '../ui/StatusPill';
+import { ui } from '../ui/formStyles';
+import { PageHeader } from '../ui';
+import { AppModal } from '../common/AppModal';
+import { enrichMaqra, maqraShortLabel, maqraPageLabel } from '../../utils/maqraLabel';
 
 const ALLOWED_REKAP_STATUSES = [
   'Semua Status',
@@ -32,6 +39,24 @@ const DEFAULT_REKAP_FILTERS = {
   selectedKafilah: 'Semua Grup',
   selectedStatus: 'Semua Status'
 };
+
+/**
+ * Potongan satu kategori kesalahan. Lembar dari database hanya menyimpan jumlah kejadian (errorCounts),
+ * jadi bila rincian potongan kosong dihitung ulang dari besaran potongan kategori (dengan batas maksimumnya).
+ * null = besaran tidak diketahui.
+ */
+function categoryDeduction(
+  stored: number | undefined,
+  count: number,
+  category?: { defaultDeduction?: number; maxDeduction?: number }
+): number | null {
+  if (typeof stored === 'number' && stored > 0) return stored;
+  const unit = Number(category?.defaultDeduction);
+  if (!category || !Number.isFinite(unit) || unit <= 0) return typeof stored === 'number' ? stored : null;
+  let value = Math.round((count * unit + Number.EPSILON) * 100) / 100;
+  if (category.maxDeduction !== undefined && category.maxDeduction >= 0) value = Math.min(value, category.maxDeduction);
+  return value;
+}
 
 export const RekapNilaiView: React.FC = () => {
   const {
@@ -54,8 +79,10 @@ export const RekapNilaiView: React.FC = () => {
     getActiveRubricForBranch,
     getFieldCoverageForStage,
     getStageParticipation,
-    rubricVersions
+    rubricVersions,
+    questions: bankQuestions
   } = useMtq();
+  const maqraLabel = (q: AssignedMaqraItem) => maqraShortLabel(enrichMaqra(q, bankQuestions));
   // Nomor undian yang tampil = hasil undian babak (bila sudah diundi)
   const participants = useMemo(
     () => applyStageLotteryNumbers(rawParticipants, stageParticipations),
@@ -466,44 +493,42 @@ export const RekapNilaiView: React.FC = () => {
           className="sticky left-4 sm:left-8 space-y-5 mb-5"
           style={headerBlockWidth ? { width: `${headerBlockWidth}px` } : undefined}
         >
-          {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            Rekap Nilai Real-Time
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {currentTenant.eventName} · {selectedStage === 'Semua Babak' ? 'Seluruh Babak' : `Babak ${selectedStage}`}
-            {selectedBranch !== 'Semua Cabang' ? ` · ${selectedBranch}` : ''}
-          </p>
-        </div>
-
-        <button
-          onClick={handleExportCSV}
-          className="inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer self-start sm:self-auto"
-        >
-          <Download className="w-4 h-4" />
-          <span>Ekspor CSV</span>
-        </button>
-      </div>
+          <PageHeader
+            title="Rekap Nilai Real-Time"
+            description={
+              <>
+                {currentTenant.eventName} · {selectedStage === 'Semua Babak' ? 'Seluruh Babak' : `Babak ${selectedStage}`}
+                {selectedBranch !== 'Semua Cabang' ? ` · ${selectedBranch}` : ''}
+              </>
+            }
+            actions={
+              <button
+                onClick={handleExportCSV}
+                className={ui.btnPrimary}
+              >
+                <Download className="w-4 h-4" />
+                <span>Ekspor CSV</span>
+              </button>
+            }
+          />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex flex-wrap items-center gap-3">
-        <div className="relative flex-[2] min-w-[240px]">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nomor undian, nama peserta, atau grup..."
-            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 text-slate-800 placeholder-slate-400 bg-white"
+            className="w-full h-10 pl-9 pr-4 text-xs border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 bg-white transition-all"
           />
         </div>
 
         <select
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
-          className="flex-1 min-w-[150px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer hover:border-slate-300"
+          className="flex-1 min-w-[140px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           {stageOptions.map((stg) => (
             <option key={stg} value={stg}>
@@ -516,7 +541,7 @@ export const RekapNilaiView: React.FC = () => {
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
           aria-label="Saring cabang lomba"
-          className="flex-1 min-w-[150px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer hover:border-slate-300"
+          className="flex-1 min-w-[150px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           {branchOptions.map((br) => (
             <option key={br} value={br}>
@@ -528,7 +553,7 @@ export const RekapNilaiView: React.FC = () => {
         <select
           value={selectedKafilah}
           onChange={(e) => setSelectedKafilah(e.target.value)}
-          className="flex-1 min-w-[170px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer hover:border-slate-300"
+          className="flex-1 min-w-[160px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           {kafilahOptions.map((kaf) => (
             <option key={kaf} value={kaf}>
@@ -540,7 +565,7 @@ export const RekapNilaiView: React.FC = () => {
         <select
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value)}
-          className="flex-1 min-w-[160px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer hover:border-slate-300"
+          className="flex-1 min-w-[150px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           <option value="Semua Status">Semua Status</option>
           <option value="Belum Dimulai">Belum Dimulai</option>
@@ -548,6 +573,26 @@ export const RekapNilaiView: React.FC = () => {
           <option value="Menunggu Hakim Lain">Menunggu Hakim Lain</option>
           <option value="Lengkap">Lengkap (Final)</option>
         </select>
+
+        {(searchQuery.trim() ||
+          selectedStage !== 'Semua Babak' ||
+          selectedBranch !== 'Semua Cabang' ||
+          selectedKafilah !== 'Semua Grup' ||
+          selectedStatus !== 'Semua Status') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedStage('Semua Babak');
+              setSelectedBranch('Semua Cabang');
+              setSelectedKafilah('Semua Grup');
+              setSelectedStatus('Semua Status');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
         </div>
@@ -576,34 +621,67 @@ export const RekapNilaiView: React.FC = () => {
           </div>
         )}
 
-        {/* Dynamic Grouped-Header Table: scroll vertikal & horizontal menyatu langsung di <main> agar thead freeze penuh */}
-        <div className="bg-white rounded-sm border border-slate-200 shadow-sm">
-          <table className="w-full text-left border-separate border-spacing-0 min-w-[950px]">
-            <thead className="sticky top-0 z-30 bg-slate-100 shadow-[0_-2px_0_0_#f1f5f9,0_1px_0_0_#cbd5e1]">
-              {/* Top Grouped Header */}
-              <tr className="bg-slate-100 text-slate-600 text-xs font-bold uppercase tracking-wider">
+        {/* Tabel rekap: kolom per hakim (potongan & nilai), angka rata kanan, status satu baris */}
+        {(() => {
+          const tableMinWidth = 56 + 210 + 172 + activeJudges.length * 172 + 96 + 140 + 44;
+          return (
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm">
+          <table
+            className="w-full table-fixed text-left border-separate border-spacing-0 text-[13px]"
+            style={{ minWidth: `${tableMinWidth}px` }}
+          >
+            <colgroup>
+              <col className="w-[56px]" />
+              <col className="w-[210px]" />
+              <col className="w-[172px]" />
+              {activeJudges.map((j, jIdx) => (
+                <React.Fragment key={`col-${j.id}-${jIdx}`}>
+                  <col className="w-[92px]" />
+                  <col className="w-[80px]" />
+                </React.Fragment>
+              ))}
+              <col className="w-[96px]" />
+              <col className="w-[140px]" />
+              <col className="w-[44px]" />
+            </colgroup>
+            <thead className="sticky top-0 z-30 bg-slate-50">
+              <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
                 <th
-                  colSpan={2}
-                  className="sticky left-0 z-40 bg-slate-100 px-4 py-2.5 border-b border-slate-200 sticky-col-divider shadow-[0_1px_0_0_#e2e8f0]"
+                  rowSpan={2}
+                  className="sticky left-0 z-40 bg-slate-50 px-3 py-2.5 w-[56px] min-w-[56px] max-w-[56px] align-bottom border-b border-slate-200 rounded-tl-lg"
                 >
-                  Identitas Peserta
+                  No.
                 </th>
-                <th className="px-1.5 py-2.5 border-b border-r border-slate-200 text-center bg-slate-50 text-slate-700 w-20 max-w-[80px] shadow-[0_1px_0_0_#e2e8f0]">
-                  Maqra / Soal
+                <th
+                  rowSpan={2}
+                  className="sticky left-[56px] z-40 bg-slate-50 px-3 py-2.5 w-[210px] min-w-[210px] max-w-[210px] align-bottom border-b border-slate-200 sticky-col-divider"
+                >
+                  Peserta
+                </th>
+                <th rowSpan={2} className="px-3 py-2.5 align-bottom border-b border-slate-200 whitespace-nowrap">
+                  Maqra
                 </th>
                 {activeJudges.map((j, jIdx) => (
                   <th
                     key={`${j.id}-${jIdx}`}
                     colSpan={2}
-                    className="px-3 py-2.5 border-b border-r border-slate-200 text-center bg-slate-50 shadow-[0_1px_0_0_#e2e8f0]"
+                    className="px-2.5 pt-2.5 pb-1.5 border-b border-l border-slate-200 text-center align-bottom normal-case tracking-normal"
                   >
-                    <span className="block text-slate-800">{j.name.split(',')[0]}</span>
-                    <span className="text-xs text-slate-400 font-normal normal-case tracking-normal">
+                    <span
+                      className="block text-[12px] font-bold text-slate-800 leading-snug line-clamp-2 break-words"
+                      title={j.name}
+                    >
+                      {j.name.split(',')[0]}
+                    </span>
+                    <span
+                      className="block text-[11px] font-semibold text-slate-500 truncate mt-0.5"
+                      title={j.field}
+                    >
                       {j.field}
                     </span>
                     {j.isUnassigned && (
                       <span
-                        className="block mt-0.5 text-[11px] font-semibold normal-case tracking-normal text-amber-700"
+                        className="block mt-0.5 text-[10.5px] font-semibold text-amber-700 truncate"
                         title="Penugasan hakim ini sudah dicabut, tetapi ia sudah memberi penilaian. Nilainya tetap ditampilkan."
                       >
                         Tidak lagi ditugaskan
@@ -611,59 +689,29 @@ export const RekapNilaiView: React.FC = () => {
                     )}
                   </th>
                 ))}
-                <th
-                  colSpan={2}
-                  className="px-4 py-2.5 text-center bg-slate-100 text-slate-700 border-b border-r border-slate-200 shadow-[0_1px_0_0_#e2e8f0]"
-                >
-                  Hasil Rekap
+                <th colSpan={2} className="px-3 pt-2.5 pb-1.5 border-b border-l border-slate-200 text-center align-bottom normal-case tracking-normal text-[12px] text-slate-800">
+                  Hasil
                 </th>
-                <th className="px-3 py-2.5 text-center bg-slate-50 text-slate-700 border-b border-slate-200 w-16 shadow-[0_1px_0_0_#e2e8f0]">
-                  Aksi
+                <th rowSpan={2} className="px-2 py-2.5 w-[44px] align-bottom border-b border-slate-200 rounded-tr-lg">
+                  <span className="sr-only">Rincian</span>
                 </th>
               </tr>
-
-              {/* Secondary Subheaders with Centered Text */}
-              <tr className="bg-slate-50 text-slate-500 text-xs font-semibold uppercase">
-                <th className="sticky left-0 z-40 bg-slate-50 px-3 py-2 w-[84px] min-w-[84px] max-w-[84px] border-b border-r border-slate-200 shadow-[1px_0_0_0_#f8fafc]">
-                  Undian
-                </th>
-                <th className="sticky left-[84px] z-40 bg-slate-50 px-4 py-2 min-w-[170px] border-b border-slate-200 sticky-col-divider">
-                  Nama & Grup
-                </th>
-                <th className="px-1.5 py-2 border-b border-r border-slate-200 bg-slate-50 text-center w-20 max-w-[80px]">
-                  Maqra / Soal
-                </th>
-
+              <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
                 {activeJudges.map((j, jIdx) => (
                   <React.Fragment key={`${j.id}-${jIdx}`}>
-                    <th className="px-2.5 py-2 text-center w-24 min-w-[96px] border-b border-r border-slate-200 bg-slate-50 whitespace-nowrap">
-                      Pengurangan
-                    </th>
-                    <th className="px-2.5 py-2 text-center w-24 min-w-[96px] border-b border-r border-slate-200 bg-slate-50 whitespace-nowrap">
-                      Nilai Hakim
-                    </th>
+                    <th className="px-2.5 py-2 text-right border-b border-l border-slate-200 whitespace-nowrap">Potongan</th>
+                    <th className="px-2.5 py-2 text-right border-b border-slate-200 whitespace-nowrap">Nilai</th>
                   </React.Fragment>
                 ))}
-
-                <th className="px-3 py-2 text-center w-24 border-b border-slate-200 bg-slate-50 text-slate-600">
-                  Rata-Rata
-                </th>
-                <th className="px-4 py-2 text-center w-28 border-b border-r border-slate-200 bg-slate-50 text-slate-600">
-                  Status
-                </th>
-                <th className="px-3 py-2 text-center w-16 border-b border-slate-200 bg-slate-50 text-slate-600">
-                  Rincian
-                </th>
+                <th className="px-2.5 py-2 text-right border-b border-l border-slate-200 whitespace-nowrap">Nilai akhir</th>
+                <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Status</th>
               </tr>
             </thead>
 
-            <tbody className="text-sm">
+            <tbody>
               {filteredParticipants.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6 + activeJudges.length * 2}
-                    className="p-8 text-center text-slate-400"
-                  >
+                  <td colSpan={6 + activeJudges.length * 2} className="p-10 text-center text-slate-400">
                     Tidak ada data peserta yang cocok dengan filter.
                   </td>
                 </tr>
@@ -672,25 +720,18 @@ export const RekapNilaiView: React.FC = () => {
                   const stageQuestions = getParticipantStageQuestions(p.id, p.stageName);
                   const rawProgress = getParticipantProgress(p.id, p.stageName);
 
-                  // Calculate overall average across all questions for this participant
-                  let totalScoreSum = 0;
                   let totalScoreCount = 0;
                   let finalizedScoreCount = 0;
                   let allFinalized = stageQuestions.length > 0 && activeJudges.length > 0;
-
                   stageQuestions.forEach((q) => {
                     activeJudges.forEach((j) => {
                       const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
                       if (asm && asm.status === 'finalized') {
-                        totalScoreSum += asm.finalScore;
                         totalScoreCount++;
                         finalizedScoreCount++;
                       } else {
                         allFinalized = false;
-                        if (asm) {
-                          totalScoreSum += asm.finalScore;
-                          totalScoreCount++;
-                        }
+                        if (asm) totalScoreCount++;
                       }
                     });
                   });
@@ -708,310 +749,197 @@ export const RekapNilaiView: React.FC = () => {
                       ? 'Berlangsung'
                       : rawProgress;
 
-                  const overallAvg = computeParticipantScore(p, stageQuestions).value;
+                  const overallScore = computeParticipantScore(p, stageQuestions);
+                  const openDetail = (questionId: string) => {
+                    setModalSelectedQuestionId(questionId);
+                    setInspectedParticipant(p);
+                  };
 
-                  // Case 1: Participant has NO assigned questions for this stage
-                  if (stageQuestions.length === 0) {
-                    return (
-                      <tr
-                        key={`${p.id}-${pIdx}`}
-                        className="hover:bg-slate-50/80 transition-colors group [&>td]:border-b [&>td]:border-slate-100"
-                      >
-                        <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-3 w-[84px] min-w-[84px] max-w-[84px] font-mono font-bold text-slate-900 border-r border-slate-100 shadow-[1px_0_0_0_#ffffff] group-hover:shadow-[1px_0_0_0_#f8fafc]">
-                          #{p.lotteryNumber}
+                  const identityCells = (rowSpan: number, first: boolean) =>
+                    first ? (
+                      <>
+                        <td
+                          rowSpan={rowSpan}
+                          className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-3 w-[56px] min-w-[56px] max-w-[56px] align-top border-b border-slate-100"
+                        >
+                          <span className="font-mono font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
                         </td>
-                        <td className="sticky left-[84px] z-10 bg-white group-hover:bg-slate-50 px-4 py-3 min-w-[170px] sticky-col-divider">
-                          <p className="font-bold text-slate-900 leading-tight">{p.name}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
+                        <td
+                          rowSpan={rowSpan}
+                          className="sticky left-[56px] z-10 bg-white group-hover:bg-slate-50 px-3 py-3 w-[210px] min-w-[210px] max-w-[210px] align-top border-b border-slate-100 sticky-col-divider"
+                        >
+                          <p className="font-semibold text-slate-900 truncate" title={p.name}>{p.name}</p>
+                          <p className="text-xs text-slate-500 mt-0.5 truncate" title={`${p.participantId} · ${p.kafilahName}`}>
                             {p.participantId} · {p.kafilahName}
                           </p>
                         </td>
-                        <td className="px-3 py-3 border-r border-slate-200 text-center">
-                          <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            Maqra Belum Ditetapkan
-                          </span>
+                      </>
+                    ) : null;
+
+                  const maqraCell = (raw: AssignedMaqraItem) => {
+                    const q = enrichMaqra(raw, bankQuestions);
+                    return (
+                      <td className="px-3 py-3 border-b border-slate-100 align-top">
+                        <span className="block font-semibold text-slate-900 leading-snug truncate" title={maqraShortLabel(q)}>{maqraShortLabel(q)}</span>
+                        {q.code && <span className="block mt-1 font-mono text-[11px] font-bold text-emerald-700 whitespace-nowrap">{q.code}</span>}
+                      </td>
+                    );
+                  };
+
+                  const judgeCells = (q: AssignedMaqraItem) =>
+                    activeJudges.map((j, jIdx) => {
+                      const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
+                      return (
+                        <React.Fragment key={`${j.id}-${jIdx}`}>
+                          <td className={`px-2.5 py-3 text-right tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap ${asm && asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+                            {asm ? (asm.totalDeductions > 0 ? `−${asm.totalDeductions.toFixed(2)}` : '0.00') : <span className="text-slate-300">—</span>}
+                          </td>
+                          <td className="px-2.5 py-3 text-right tabular-nums font-bold text-slate-900 border-b border-slate-100 align-top whitespace-nowrap">
+                            {asm ? (
+                              <span className={asm.status === 'finalized' ? '' : 'text-slate-500'} title={asm.status === 'finalized' ? 'Terkunci' : 'Belum dikunci'}>
+                                {asm.finalScore.toFixed(2)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300 font-normal">—</span>
+                            )}
+                          </td>
+                        </React.Fragment>
+                      );
+                    });
+
+                  const scoreCell = (score: { value: number | null; isFinal: boolean }, hasAny: boolean, big: boolean) => (
+                    <td className="px-3 py-3 text-right tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap">
+                      {hasAny && score.value !== null ? (
+                        <>
+                          <span className={`font-extrabold text-emerald-800 ${big ? 'text-base' : 'text-sm'}`}>{score.value.toFixed(2)}</span>
+                          {!score.isFinal && <span className="block text-[11px] text-amber-700 font-semibold">Sementara</span>}
+                        </>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                  );
+
+                  const detailButton = (questionId: string, title: string) => (
+                    <td className="px-2 py-3 text-center border-b border-slate-100 align-top">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(questionId)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-800 hover:bg-slate-100 transition-colors cursor-pointer inline-flex"
+                        title={title}
+                        aria-label={title}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    </td>
+                  );
+
+                  if (stageQuestions.length === 0) {
+                    return (
+                      <tr key={`${p.id}-${pIdx}`} className="group hover:bg-slate-50/70 transition-colors">
+                        {identityCells(1, true)}
+                        <td className="px-3 py-3 border-b border-slate-100 align-top">
+                          <span className="text-slate-400 whitespace-nowrap">Belum ditetapkan</span>
                         </td>
                         {activeJudges.map((j, jIdx) => (
                           <React.Fragment key={`${j.id}-${jIdx}`}>
-                            <td className="px-2.5 py-3 text-center font-mono text-xs text-slate-400 border-r border-slate-200">
-                              -
-                            </td>
-                            <td className="px-2.5 py-3 text-center font-mono text-slate-300 border-r border-slate-200">
-                              --
-                            </td>
+                            <td className="px-3 py-3 text-right text-slate-300 border-b border-l border-slate-100">—</td>
+                            <td className="px-3 py-3 text-right text-slate-300 border-b border-slate-100">—</td>
                           </React.Fragment>
                         ))}
-                        <td className="px-3 py-3 text-center font-mono text-slate-300">
-                          --
+                        <td className="px-3 py-3 text-right text-slate-300 border-b border-l border-slate-100">—</td>
+                        <td className="px-3 py-3 border-b border-slate-100">
+                          <StatusPill tone="amber">Maqra belum ditetapkan</StatusPill>
                         </td>
-                        <td className="px-4 py-3 text-center border-r border-slate-100">
-                          <span className="text-xs font-medium text-amber-700">
-                            {overallProgress}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <span className="text-slate-300">-</span>
-                        </td>
+                        <td className="border-b border-slate-100" />
                       </tr>
                     );
                   }
 
-                  // Case 2: Participant has exactly 1 assigned question
                   if (stageQuestions.length === 1) {
                     const q = stageQuestions[0];
-                    const judgeAssessments = activeJudges.map((j) =>
-                      getJudgeAssessment(p.id, j.id, p.stageName, q.questionId)
-                    );
-                    const validScores = judgeAssessments
-                      .map((a) => (a ? a.finalScore : null))
-                      .filter((s): s is number => s !== null);
-                    const singleScore = computeParticipantScore(p, stageQuestions);
-                    const isSingleFinalized = singleScore.isFinal;
-                    const avgScore = validScores.length > 0 ? singleScore.value : null;
-
+                    const hasAny = activeJudges.some((j) => getJudgeAssessment(p.id, j.id, p.stageName, q.questionId));
                     return (
-                      <tr
-                        key={`${p.id}-${pIdx}`}
-                        className="hover:bg-slate-50/80 transition-colors group [&>td]:border-b [&>td]:border-slate-100"
-                      >
-                        <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-3 w-[84px] min-w-[84px] max-w-[84px] font-mono font-bold text-slate-900 border-r border-slate-100 shadow-[1px_0_0_0_#ffffff] group-hover:shadow-[1px_0_0_0_#f8fafc]">
-                          #{p.lotteryNumber}
+                      <tr key={`${p.id}-${pIdx}`} className="group hover:bg-slate-50/70 transition-colors">
+                        {identityCells(1, true)}
+                        {maqraCell(q)}
+                        {judgeCells(q)}
+                        {scoreCell(overallScore, hasAny, true)}
+                        <td className="px-3 py-3 border-b border-slate-100 align-top">
+                          <StatusPill tone={progressTone(overallProgress)}>{overallProgress}</StatusPill>
                         </td>
-                        <td className="sticky left-[84px] z-10 bg-white group-hover:bg-slate-50 px-4 py-3 min-w-[170px] sticky-col-divider">
-                          <p className="font-bold text-slate-900 leading-tight">{p.name}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {p.participantId} · {p.kafilahName}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 border-r border-slate-200 text-center">
-                          <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
-                            {q.code}
-                          </span>
-                        </td>
-                        {activeJudges.map((j, jIdx) => {
-                          const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
-                          return (
-                            <React.Fragment key={`${j.id}-${jIdx}`}>
-                              <td className="px-2.5 py-3 text-center font-mono text-xs text-slate-500 tabular-nums border-r border-slate-200 w-24 min-w-[96px]">
-                                {asm ? `-${asm.totalDeductions.toFixed(2)}` : '-'}
-                              </td>
-                              <td className="px-2.5 py-3 text-center font-mono font-bold border-r border-slate-200 tabular-nums w-24 min-w-[96px] whitespace-nowrap">
-                                {asm ? (
-                                  <span className="text-slate-900">{asm.finalScore.toFixed(2)}</span>
-                                ) : (
-                                  <span className="text-slate-300 font-normal">--</span>
-                                )}
-                              </td>
-                            </React.Fragment>
-                          );
-                        })}
-                        <td className="px-3 py-3 text-center font-mono font-extrabold text-slate-900">
-                          {avgScore !== null ? (
-                            <div>
-                              <span className="text-sm">{avgScore.toFixed(2)}</span>
-                              {!isSingleFinalized && (
-                                <span className="block text-xs text-slate-500 font-normal">
-                                  Sementara
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-slate-300">--</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-center border-r border-slate-100">
-                          <span className="text-xs font-medium text-slate-700">
-                            {overallProgress}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <button
-                            onClick={() => {
-                              setModalSelectedQuestionId(q.questionId);
-                              setInspectedParticipant(p);
-                            }}
-                            className="p-1 rounded text-slate-400 hover:text-emerald-800 hover:bg-slate-100 transition-colors cursor-pointer inline-flex items-center justify-center"
-                            title="Lihat Rincian Pengurangan Nilai"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        </td>
+                        {detailButton(q.questionId, 'Lihat rincian penilaian')}
                       </tr>
                     );
                   }
 
-                  // Case 3: Participant has MULTIPLE assigned questions (Setiap satu maqra satu baris + baris akumulasi)
+                  // Beberapa maqra: satu baris per maqra + baris akumulasi peserta
                   return (
                     <React.Fragment key={`${p.id}-${pIdx}`}>
                       {stageQuestions.map((q, qIdx) => {
-                        const judgeAssessments = activeJudges.map((j) =>
-                          getJudgeAssessment(p.id, j.id, p.stageName, q.questionId)
-                        );
-                        const validScores = judgeAssessments
-                          .map((a) => (a ? a.finalScore : null))
-                          .filter((s): s is number => s !== null);
+                        const judgeAsms = activeJudges.map((j) => getJudgeAssessment(p.id, j.id, p.stageName, q.questionId));
                         const maqraScore = computeParticipantScore(p, [q]);
-                        const isMaqraFinalized = maqraScore.isFinal;
-                        const maqraAvg = validScores.length > 0 ? maqraScore.value : null;
-                        const maqraStatus = isMaqraFinalized
+                        const maqraStatus = maqraScore.isFinal
                           ? 'Selesai'
-                          : judgeAssessments.some((a) => a?.status === 'in_progress')
+                          : judgeAsms.some((a) => a?.status === 'in_progress')
                           ? 'Berlangsung'
                           : 'Menunggu';
-
                         return (
-                          <tr
-                            key={`${p.id}-${q.id || q.questionId}-${qIdx}`}
-                            className={`hover:bg-slate-50/80 transition-colors group [&>td]:border-b [&>td]:border-b-slate-100 ${
-                              qIdx === 0 ? '[&>td]:border-t-2 [&>td]:border-t-slate-200' : ''
-                            }`}
-                          >
-                            {/* Sticky Participant columns for first question row, or empty continuation */}
-                            <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-2.5 w-[84px] min-w-[84px] max-w-[84px] font-mono font-bold text-slate-900 border-r border-slate-100 shadow-[1px_0_0_0_#ffffff] group-hover:shadow-[1px_0_0_0_#f8fafc]">
-                              #{p.lotteryNumber}
-                            </td>
-                            <td className="sticky left-[84px] z-10 bg-white group-hover:bg-slate-50 px-4 py-2.5 min-w-[170px] sticky-col-divider">
-                              <p className="font-bold text-slate-900 leading-tight">
-                                {p.name}
-                              </p>
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                {p.participantId} · {p.kafilahName}
-                              </p>
-                            </td>
-
-                            {/* Maqra Specific Column */}
-                            <td className="px-3 py-2.5 border-r border-slate-200 text-center bg-slate-50/30">
-                              <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-sm border border-emerald-200 inline-block">
-                                {q.code}
-                              </span>
-                            </td>
-
-                            {/* Scores for this specific maqra */}
-                            {activeJudges.map((j, jIdx) => {
-                              const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
-                              return (
-                                <React.Fragment key={`${j.id}-${jIdx}`}>
-                                  <td className="px-2.5 py-2.5 text-center font-mono text-xs text-slate-500 tabular-nums border-r border-slate-200 w-24 min-w-[96px]">
-                                    {asm ? `-${asm.totalDeductions.toFixed(2)}` : '-'}
-                                  </td>
-                                  <td className="px-2.5 py-2.5 text-center font-mono font-bold border-r border-slate-200 tabular-nums w-24 min-w-[96px] whitespace-nowrap">
-                                    {asm ? (
-                                      <span className="text-slate-900">{asm.finalScore.toFixed(2)}</span>
-                                    ) : (
-                                      <span className="text-slate-300 font-normal">--</span>
-                                    )}
-                                  </td>
-                                </React.Fragment>
-                              );
-                            })}
-
-                            {/* Rata-Rata Maqra */}
-                            <td className="px-3 py-2.5 text-center font-mono font-bold text-slate-800">
-                              {maqraAvg !== null ? (
-                                <div>
-                                  <span className="text-xs">{maqraAvg.toFixed(2)}</span>
-                                  {!isMaqraFinalized && (
-                                    <span className="block text-xs text-slate-400 font-normal">
-                                      Sementara
-                                    </span>
-                                  )}
-                                </div>
+                          <tr key={`${p.id}-${q.id || q.questionId}-${qIdx}`} className="group hover:bg-slate-50/70 transition-colors">
+                            {identityCells(stageQuestions.length + 1, qIdx === 0)}
+                            {maqraCell(q)}
+                            {judgeCells(q)}
+                            {scoreCell(maqraScore, judgeAsms.some(Boolean), false)}
+                            <td className="px-3 py-3 border-b border-slate-100 align-top">
+                              {maqraStatus === 'Selesai' ? (
+                                <span className="text-slate-400">-</span>
                               ) : (
-                                <span className="text-slate-300">--</span>
+                                <StatusPill tone={progressTone(maqraStatus)}>{maqraStatus}</StatusPill>
                               )}
                             </td>
-
-                            {/* Status Maqra */}
-                            <td className="px-4 py-2.5 text-center border-r border-slate-100">
-                              <span
-                                className={`text-xs font-semibold ${
-                                  isMaqraFinalized
-                                    ? 'text-emerald-700'
-                                    : maqraStatus === 'Berlangsung'
-                                    ? 'text-amber-700'
-                                    : 'text-slate-400'
-                                }`}
-                              >
-                                {maqraStatus}
-                              </span>
-                            </td>
-
-                            {/* Aksi Per Maqra */}
-                            <td className="px-3 py-2.5 text-center">
-                              <button
-                                onClick={() => {
-                                  setModalSelectedQuestionId(q.questionId);
-                                  setInspectedParticipant(p);
-                                }}
-                                className="p-1 rounded text-slate-400 hover:text-emerald-800 hover:bg-slate-100 transition-colors cursor-pointer inline-flex items-center justify-center"
-                                title={`Rincian Maqra ${qIdx + 1}`}
-                              >
-                                <Eye className="w-4 h-4" />
-                              </button>
-                            </td>
+                            {detailButton(q.questionId, `Rincian maqra ${qIdx + 1}`)}
                           </tr>
                         );
                       })}
-
-                      {/* Participant Aggregate Summary Row */}
-                      <tr className="bg-emerald-50/40 [&>td]:border-b-2 [&>td]:border-b-slate-300 text-xs font-semibold">
-                        <td
-                          colSpan={2}
-                          className="sticky left-0 z-10 bg-emerald-50 px-4 py-2 text-slate-700 font-bold text-xs uppercase tracking-wide sticky-col-divider"
-                        >
-                          Akumulasi Peserta #{p.lotteryNumber}
-                        </td>
-                        <td className="px-3 py-2 text-center text-emerald-950 font-bold text-xs border-r border-slate-200">
-                          Total Maqra {stageQuestions.length}
+                      <tr className="bg-emerald-50/50">
+                        <td className="px-3 py-2.5 border-b-2 border-slate-200 text-xs font-bold uppercase tracking-[0.05em] text-emerald-900 whitespace-nowrap">
+                          Akumulasi {stageQuestions.length} maqra
                         </td>
                         {activeJudges.map((j, jIdx) => {
                           const judgeScores = stageQuestions
                             .map((q) => getJudgeAssessment(p.id, j.id, p.stageName, q.questionId))
                             .map((a) => (a ? a.finalScore : null))
-                            .filter((s): s is number => s !== null);
-                          const jAvg =
-                            judgeScores.length > 0
-                              ? judgeScores.reduce((a, b) => a + b, 0) / judgeScores.length
-                              : null;
-
+                            .filter((v): v is number => v !== null);
+                          const jAvg = judgeScores.length > 0 ? judgeScores.reduce((x, y) => x + y, 0) / judgeScores.length : null;
                           return (
                             <React.Fragment key={`${j.id}-${jIdx}`}>
-                              <td className="px-2.5 py-2 text-center text-slate-400 font-mono text-xs border-r border-slate-200">
-                                Σ Maqra
-                              </td>
-                              <td className="px-2.5 py-2 text-center font-mono font-extrabold text-emerald-950 border-r border-slate-200">
-                                {jAvg !== null ? jAvg.toFixed(2) : '--'}
+                              <td className="px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-right text-[11px] text-slate-400">rata-rata</td>
+                              <td className="px-2.5 py-2.5 border-b-2 border-slate-200 text-right tabular-nums font-extrabold text-emerald-950">
+                                {jAvg !== null ? jAvg.toFixed(2) : <span className="text-slate-300 font-normal">—</span>}
                               </td>
                             </React.Fragment>
                           );
                         })}
-                        <td className="px-3 py-2 text-center font-mono font-extrabold text-emerald-950 text-sm">
-                          {overallAvg !== null ? (
-                            <div>
-                              <span>{overallAvg.toFixed(2)}</span>
-                              {!allFinalized && (
-                                <span className="block text-xs text-amber-700 font-normal">
-                                  Sementara
-                                </span>
-                              )}
-                            </div>
+                        <td className="px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-right tabular-nums whitespace-nowrap">
+                          {overallScore.value !== null ? (
+                            <>
+                              <span className="font-extrabold text-base text-emerald-800">{overallScore.value.toFixed(2)}</span>
+                              {!overallScore.isFinal && <span className="block text-[11px] text-amber-700 font-semibold">Sementara</span>}
+                            </>
                           ) : (
-                            <span className="text-slate-300">--</span>
+                            <span className="text-slate-300">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-2 text-center border-r border-slate-200">
-                          <span className="text-xs font-bold text-emerald-900">
-                            {overallProgress}
-                          </span>
+                        <td className="px-3 py-2.5 border-b-2 border-slate-200">
+                          <StatusPill tone={progressTone(overallProgress)}>{overallProgress}</StatusPill>
                         </td>
-                        <td className="px-3 py-2 text-center">
+                        <td className="px-2 py-2.5 border-b-2 border-slate-200 text-center">
                           <button
-                            onClick={() => {
-                              setModalSelectedQuestionId(stageQuestions[0]?.questionId || '');
-                              setInspectedParticipant(p);
-                            }}
-                            className="p-1 rounded text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer inline-flex items-center justify-center"
-                            title="Buka Rincian Lengkap"
+                            type="button"
+                            onClick={() => openDetail(stageQuestions[0]?.questionId || '')}
+                            className="p-1.5 rounded-sm text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer inline-flex"
+                            title="Buka rincian lengkap"
+                            aria-label="Buka rincian lengkap"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -1024,195 +952,185 @@ export const RekapNilaiView: React.FC = () => {
             </tbody>
           </table>
         </div>
+          );
+        })()}
       </div>
 
-      {/* Detail Breakdown Modal per Judge & Maqra for Inspected Participant */}
+      {/* Rincian Penilaian Juri per maqra */}
       {inspectedParticipant && (() => {
-        const participantQuestions = getParticipantStageQuestions(
-          inspectedParticipant.id,
-          inspectedParticipant.stageName
-        );
-        const activeQuestionId =
-          modalSelectedQuestionId || participantQuestions[0]?.questionId || '';
+        const participantQuestions = getParticipantStageQuestions(inspectedParticipant.id, inspectedParticipant.stageName);
+        const activeQuestionId = modalSelectedQuestionId || participantQuestions[0]?.questionId || '';
         const activeQuestion =
-          participantQuestions.find((q) => q.questionId === activeQuestionId) ||
-          participantQuestions[0];
-
-        const participantAssessments = activeJudges.map((j) =>
-          getJudgeAssessment(
-            inspectedParticipant.id,
-            j.id,
-            inspectedParticipant.stageName,
-            activeQuestionId
-          )
-        );
+          participantQuestions.find((q) => q.questionId === activeQuestionId) || participantQuestions[0];
+        const asmFor = (judgeId: string, questionId: string) =>
+          getJudgeAssessment(inspectedParticipant.id, judgeId, inspectedParticipant.stageName, questionId);
+        const participantAssessments = activeJudges.map((j) => asmFor(j.id, activeQuestionId));
         const finalizedJudges = participantAssessments.filter((a) => a?.status === 'finalized').length;
-        const validJudgeScores = participantAssessments
-          .map((a) => (a ? a.finalScore : null))
-          .filter((s): s is number => s !== null);
+        const hasAnyScore = participantAssessments.some(Boolean);
         const inspectedScore = activeQuestion ? computeParticipantScore(inspectedParticipant, [activeQuestion]) : null;
-        const avgScore =
-          validJudgeScores.length > 0 && inspectedScore?.value != null ? inspectedScore.value.toFixed(2) : '—';
+        const progressPct = activeJudges.length > 0 ? Math.round((finalizedJudges / activeJudges.length) * 100) : 0;
+        const maqraState = (questionId: string): 'done' | 'progress' | 'idle' => {
+          const list = activeJudges.map((j) => asmFor(j.id, questionId));
+          if (list.length > 0 && list.every((a) => a?.status === 'finalized')) return 'done';
+          return list.some(Boolean) ? 'progress' : 'idle';
+        };
+        const pageLabel = (q: AssignedMaqraItem) => maqraPageLabel(q, 'Halaman');
 
         return (
-          <div className="fixed inset-0 bg-slate-950/75 flex items-center justify-center p-3 sm:p-5 z-50">
-            <div className="bg-white rounded-xl max-w-3xl w-full shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-              {/* Header */}
-              <div className="p-4 sm:p-5 border-b border-slate-100 flex items-start justify-between bg-slate-50">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-bold text-emerald-800 bg-emerald-100/70 px-2.5 py-0.5 rounded-full border border-emerald-200 uppercase tracking-wider">
-                      Rincian Penilaian Juri
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="text-xs font-semibold text-slate-600">
-                      Babak {inspectedParticipant.stageName}
-                    </span>
-                  </div>
-                  <h3 className="font-extrabold text-lg text-slate-900 leading-tight">
-                    #{inspectedParticipant.lotteryNumber} {inspectedParticipant.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {inspectedParticipant.participantId} · {inspectedParticipant.kafilahName} · {inspectedParticipant.branchName}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setInspectedParticipant(null)}
-                  aria-label="Tutup rincian penilaian"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  <X className="w-5 h-5" />
+          <>
+            <AppModal
+              isOpen
+              onClose={() => setInspectedParticipant(null)}
+              title={
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-blue-50 text-blue-700 text-[11.5px] font-semibold whitespace-nowrap shrink-0">
+                    Babak {inspectedParticipant.stageName}
+                  </span>
+                  <span className="truncate">
+                    {inspectedParticipant.lotteryNumber ? `#${inspectedParticipant.lotteryNumber} ` : ''}
+                    {inspectedParticipant.name}
+                  </span>
+                </span>
+              }
+              subtitle={[
+                inspectedParticipant.participantId,
+                inspectedParticipant.originInstitution || inspectedParticipant.kafilahName,
+                inspectedParticipant.branchName
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              maxWidthClass="max-w-[1000px]"
+              footerStart={
+                <span className="inline-flex items-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Tersinkron langsung
+                </span>
+              }
+              footer={
+                <button type="button" onClick={() => setInspectedParticipant(null)} className={ui.btnSecondary}>
+                  Tutup
                 </button>
-              </div>
-
-              {/* Maqra Navigation Tabs if Multi-Maqra */}
-              {participantQuestions.length > 1 && (
-                <div className="flex items-center gap-2 px-4 sm:px-5 py-2.5 bg-slate-100/80 border-b border-slate-200 overflow-x-auto">
-                  <span className="text-xs font-bold text-slate-600 uppercase tracking-wider shrink-0 mr-1">
-                    Pilih Maqra:
-                  </span>
-                  {participantQuestions.map((q, idx) => {
-                    const isSelected = q.questionId === activeQuestionId;
-                    return (
-                      <button
-                        key={`${q.id || q.questionId}-${idx}`}
-                        onClick={() => setModalSelectedQuestionId(q.questionId)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                          isSelected
-                            ? 'bg-emerald-800 text-white shadow-sm'
-                            : 'bg-white text-slate-700 hover:bg-slate-200 border border-slate-200'
-                        }`}
-                      >
-                        <span className="font-mono text-xs opacity-75">Maqra {idx + 1}:</span>
-                        <span>[{q.code}] {q.title}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Active Maqra Context Banner */}
-              {activeQuestion && (
-                <div className="px-4 sm:px-5 py-2.5 bg-emerald-50/50 border-b border-emerald-100 flex flex-wrap items-center justify-between text-xs gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-200">
-                      {activeQuestion.code}
-                    </span>
-                    <span className="font-semibold text-slate-800">{activeQuestion.title}</span>
+              }
+            >
+              <div className="space-y-5" data-testid="judge-breakdown-modal">
+                {participantQuestions.length > 1 ? (
+                  <div className="flex gap-1 p-1 rounded-md bg-slate-100 overflow-x-auto" role="tablist" aria-label="Pilih maqra">
+                    {participantQuestions.map((q, idx) => {
+                      const selected = q.questionId === activeQuestionId;
+                      const st = maqraState(q.questionId);
+                      return (
+                        <button
+                          key={`${q.id || q.questionId}-${idx}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          onClick={() => setModalSelectedQuestionId(q.questionId)}
+                          className={`flex-1 min-w-[220px] flex items-center gap-2.5 px-3 h-10 rounded-sm text-left text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
+                            selected ? 'bg-white shadow-sm' : 'hover:bg-white/60'
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              st === 'done' ? 'bg-emerald-500' : st === 'progress' ? 'bg-amber-500' : 'bg-slate-300'
+                            }`}
+                          />
+                          <b className="font-bold text-slate-900">Maqra {idx + 1}</b>
+                          <span className="text-slate-500 truncate">{maqraLabel(q)}</span>
+                          {q.code && <span className={`${ui.codeChip} ml-auto`}>{q.code}</span>}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <span className="text-slate-600 text-xs font-medium">
-                    {activeQuestion.surahName ? `QS. ${activeQuestion.surahName}: ${activeQuestion.startAyah || 1} - ${activeQuestion.endAyah || 1}` : ''}
-                    {activeQuestion.pageStart ? ` · Halaman ${activeQuestion.pageStart}` : ''}
-                  </span>
-                </div>
-              )}
+                ) : (
+                  activeQuestion && (
+                    <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+                      {activeQuestion.code && <span className={ui.codeChip}>{activeQuestion.code}</span>}
+                      <b className="font-semibold text-slate-900">{maqraLabel(activeQuestion)}</b>
+                      <span className="text-slate-500">{pageLabel(activeQuestion)}</span>
+                    </div>
+                  )
+                )}
 
-              {/* Summary Metrics Cards */}
-              <div className="grid grid-cols-3 gap-3 p-4 sm:p-5 bg-white border-b border-slate-100">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <span className="text-xs text-slate-500 block font-medium">Hakim Bertugas</span>
-                  <span className="font-mono font-bold text-base text-slate-900 mt-0.5 block tabular-nums">
-                    {activeJudges.length} Dewan Hakim
-                  </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-lg border border-slate-200 px-4 py-3.5">
+                    <div className="text-[13px] text-slate-500">Dewan hakim</div>
+                    <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tabular-nums">{activeJudges.length}</div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 px-4 py-3.5">
+                    <div className="text-[13px] text-slate-500">Status penilaian maqra</div>
+                    <div className="mt-0.5 tabular-nums">
+                      <span className="text-2xl font-extrabold text-slate-900">{finalizedJudges}</span>{' '}
+                      <span className="text-sm font-semibold text-slate-500">dari {activeJudges.length} selesai</span>
+                    </div>
+                    <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 px-4 py-3.5">
+                    <div className="text-[13px] text-slate-500">Nilai maqra (rata-rata bidang)</div>
+                    <div className="mt-0.5 tabular-nums">
+                      {hasAnyScore && inspectedScore?.value != null ? (
+                        <>
+                          <span className="text-2xl font-extrabold text-emerald-800">{inspectedScore.value.toFixed(2)}</span>
+                          {!inspectedScore.isFinal && (
+                            <span className="ml-2 text-xs font-semibold text-amber-700">Sementara</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-2xl font-extrabold text-slate-300">—</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/80">
-                  <span className="text-xs text-emerald-800 block font-medium">Status Penilaian Maqra</span>
-                  <span className="font-mono font-bold text-base text-emerald-900 mt-0.5 block tabular-nums">
-                    {finalizedJudges} dari {activeJudges.length} Selesai
-                  </span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <span className="text-xs text-slate-500 block font-medium">Nilai Maqra Ini</span>
-                  <span className="font-mono font-bold text-base text-emerald-900 mt-0.5 block tabular-nums">
-                    {avgScore} {inspectedScore && !inspectedScore.isFinal && validJudgeScores.length > 0 ? '(Sementara)' : ''}
-                  </span>
-                </div>
-              </div>
 
-              {/* Structured Judges Breakdown Table */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                  <table className="w-full text-left border-collapse text-xs">
+                <div className="rounded-lg border border-slate-200 overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-[13px]">
                     <thead>
-                      <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase text-xs tracking-wider">
-                        <th className="px-4 py-2.5">Dewan Hakim & Bidang</th>
-                        <th className="px-4 py-2.5">Rincian Kesalahan</th>
-                        <th className="px-3 py-2.5 text-center">Pengurangan</th>
-                        <th className="px-3 py-2.5 text-center">Nilai Akhir</th>
-                        <th className="px-4 py-2.5 text-center">Status</th>
+                      <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                        <th className="px-4 py-2.5 text-left border-b border-slate-200">Dewan hakim</th>
+                        <th className="px-4 py-2.5 text-left border-b border-slate-200">Rincian kesalahan</th>
+                        <th className="px-4 py-2.5 text-right border-b border-slate-200 whitespace-nowrap">Pengurangan</th>
+                        <th className="px-4 py-2.5 text-right border-b border-slate-200">Nilai</th>
+                        <th className="px-4 py-2.5 text-left border-b border-slate-200">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {activeJudges.map((j, jIdx) => {
-                        const asm = getJudgeAssessment(
-                          inspectedParticipant.id,
-                          j.id,
-                          inspectedParticipant.stageName,
-                          activeQuestionId
-                        );
+                        const asm = asmFor(j.id, activeQuestionId);
                         const isFinal = asm?.status === 'finalized';
                         const inProgress = asm?.status === 'in_progress';
-                        const activeErrors = Object.entries(asm?.errorCounts || {}).filter(
-                          ([_, count]) => count > 0
-                        );
-
+                        const activeErrors = Object.entries(asm?.errorCounts || {}).filter(([, count]) => count > 0);
+                        const annotationCount = asm ? asm.annotationCount ?? asm.annotations?.length ?? 0 : 0;
                         return (
-                          <tr key={`${j.id}-${jIdx}`} className="hover:bg-slate-50/70 transition-colors">
-                            <td className="px-4 py-3 align-top">
-                              <p className="font-bold text-slate-900">{j.name}</p>
-                              <p className="text-xs text-slate-500 mt-0.5">{j.field}</p>
-                              {asm && (asm.annotationCount ?? asm.annotations?.length ?? 0) > 0 && (
-                                <span className="inline-block text-xs text-slate-400 mt-1 font-mono">
-                                  {asm.annotationCount ?? asm.annotations.length} anotasi mushaf
-                                </span>
-                              )}
+                          <tr key={`${j.id}-${jIdx}`} className="align-top">
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-slate-900">{j.name}</p>
+                              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                <span className={ui.grayChip}>{j.field}</span>
+                                {annotationCount > 0 && (
+                                  <span className={`${ui.grayChip} gap-1`}>
+                                    <PenLine className="w-3 h-3" />
+                                    {annotationCount} anotasi
+                                  </span>
+                                )}
+                              </div>
                             </td>
-
-                            <td className="px-4 py-3 align-top">
+                            <td className="px-4 py-3">
                               {!asm ? (
-                                <span className="text-slate-400 italic">Belum mulai menilai</span>
+                                <span className="text-slate-400">Belum mulai menilai</span>
                               ) : activeErrors.length === 0 ? (
-                                <span className="text-emerald-700 font-medium">
-                                  Sempurna (0 kesalahan tercatat)
-                                </span>
+                                <span className="text-slate-500">Tidak ada kesalahan</span>
                               ) : (
                                 <div className="space-y-1">
                                   {activeErrors.map(([catId, count], catIdx) => {
-                                    const deduction = asm.deductions?.[catId] || 0;
                                     const categoryObj = errorCategories.find((c) => c.id === catId);
-                                    const categoryName = categoryObj
-                                      ? categoryObj.name
-                                      : catId.replace('cat-', '').replace(/-/g, ' ');
+                                    const categoryName = categoryObj ? categoryObj.name : catId.replace('cat-', '').replace(/-/g, ' ');
+                                    const deduction = categoryDeduction(asm.deductions?.[catId], count, categoryObj);
                                     return (
-                                      <div
-                                        key={`${catId}-${catIdx}`}
-                                        className="flex items-center justify-between text-xs gap-2"
-                                      >
-                                        <span className="text-slate-700 font-medium">
-                                          {categoryName}:
-                                        </span>
-                                        <span className="font-mono text-slate-500 tabular-nums">
-                                          {count}x (-{deduction.toFixed(2)})
+                                      <div key={`${catId}-${catIdx}`} className="grid grid-cols-[1fr_auto] gap-4">
+                                        <span className="text-slate-700">{categoryName}</span>
+                                        <span className="text-slate-500 tabular-nums whitespace-nowrap">
+                                          {count}× {deduction !== null ? `· −${deduction.toFixed(2)}` : ''}
                                         </span>
                                       </div>
                                     );
@@ -1220,24 +1138,22 @@ export const RekapNilaiView: React.FC = () => {
                                 </div>
                               )}
                             </td>
-
-                            <td className="px-3 py-3 align-top text-center font-mono font-bold text-rose-600 tabular-nums">
-                              {asm ? `-${asm.totalDeductions.toFixed(2)}` : '—'}
+                            <td className={`px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap ${asm && asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+                              {asm ? (asm.totalDeductions > 0 ? `−${asm.totalDeductions.toFixed(2)}` : '0.00') : '—'}
                             </td>
-
-                            <td className="px-3 py-3 align-top text-center font-mono font-bold text-slate-900 text-sm tabular-nums">
-                              {asm ? asm.finalScore.toFixed(2) : '—'}
+                            <td className="px-4 py-3 text-right font-extrabold text-[15px] text-slate-900 tabular-nums whitespace-nowrap">
+                              {asm ? asm.finalScore.toFixed(2) : <span className="text-slate-300 font-normal">—</span>}
                             </td>
-
-                            <td className="px-4 py-3 align-top text-center">
+                            <td className="px-4 py-3">
                               {isFinal ? (
-                                <div>
-                                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                    <span>Terkunci</span>
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold whitespace-nowrap">
+                                    <Lock className="w-3 h-3" />
+                                    Terkunci
                                   </span>
                                   {currentUser.role !== 'judge' && (
                                     <button
+                                      type="button"
                                       onClick={() =>
                                         setReopenTarget({
                                           participantId: inspectedParticipant.id,
@@ -1247,22 +1163,17 @@ export const RekapNilaiView: React.FC = () => {
                                           questionId: activeQuestionId
                                         })
                                       }
-                                      className="mt-1.5 block mx-auto text-xs font-bold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md cursor-pointer transition-colors shadow-sm"
+                                      className="text-xs font-semibold text-amber-700 hover:text-amber-900 cursor-pointer"
                                       title="Buka kembali lembar nilai untuk koreksi dewan hakim"
                                     >
-                                      Buka Kunci
+                                      Buka kunci
                                     </button>
                                   )}
                                 </div>
                               ) : inProgress ? (
-                                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                                  <Clock className="w-3 h-3 text-amber-600" />
-                                  <span>Menilai</span>
-                                </span>
+                                <StatusPill tone="amber">Sedang menilai</StatusPill>
                               ) : (
-                                <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                                  Menunggu
-                                </span>
+                                <StatusPill tone="gray">Belum menilai</StatusPill>
                               )}
                             </td>
                           </tr>
@@ -1272,77 +1183,72 @@ export const RekapNilaiView: React.FC = () => {
                   </table>
                 </div>
               </div>
+            </AppModal>
 
-              {/* Modal Footer */}
-              <div className="p-3 sm:p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-                <span className="text-xs text-slate-500">
-                  Tersimpan di browser (Lokal Prototipe)
-                </span>
-                <button
-                  onClick={() => setInspectedParticipant(null)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
-                >
-                  Tutup Rincian
-                </button>
-              </div>
-            </div>
-
-            {/* Reopen Assessment Confirmation Modal */}
+            {/* Konfirmasi buka kunci lembar penilaian */}
             {reopenTarget && (
-              <div className="fixed inset-0 z-60 bg-slate-900/60 flex items-center justify-center p-4">
-                <div className="bg-white rounded-xl max-w-md w-full p-5 space-y-4 shadow-lg border border-slate-200">
-                  <div className="flex items-center gap-3 text-amber-800">
-                    <div className="p-2 bg-amber-100 rounded-xl">
-                      <Clock className="w-5 h-5 text-amber-700" />
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-sm text-slate-900">Buka Kunci Lembar Penilaian</h4>
-                      <p className="text-xs text-slate-500">Kebijakan Koreksi & Rekam Jejak Audit</p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Anda akan membuka kembali lembar penilaian <strong>{reopenTarget.judgeName}</strong> untuk peserta ini pada Babak {reopenTarget.stageName}. Tindakan ini akan dicatat secara permanen di Audit Log.
-                  </p>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Alasan Pembukaan Kembali (Wajib untuk Audit):
+              <div className="relative z-[60]">
+                <AppModal
+                  isOpen
+                  onClose={() => {
+                    setReopenTarget(null);
+                    setReopenReason('');
+                    setReopenAlert(null);
+                  }}
+                  title="Buka Kunci Lembar Penilaian"
+                  subtitle="Kebijakan koreksi · tercatat di Audit Log"
+                  maxWidthClass="max-w-md"
+                  footer={
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReopenTarget(null);
+                          setReopenReason('');
+                          setReopenAlert(null);
+                        }}
+                        className={ui.btnSecondary}
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleConfirmReopen}
+                        disabled={reopenReason.trim().length < 5}
+                        className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                      >
+                        Buka Kunci Lembar
+                      </button>
+                    </>
+                  }
+                >
+                  <div className="space-y-4">
+                    <p className="text-[13px] text-slate-600 leading-relaxed">
+                      Anda akan membuka kembali lembar penilaian <strong>{reopenTarget.judgeName}</strong> untuk peserta ini pada babak{' '}
+                      {reopenTarget.stageName}. Tindakan ini dicatat permanen di Audit Log.
+                    </p>
+                    <label className="block">
+                      <span className={ui.label}>
+                        Alasan pembukaan kembali <span className={ui.required}>*</span>
+                      </span>
+                      <textarea
+                        value={reopenReason}
+                        onChange={(e) => setReopenReason(e.target.value)}
+                        placeholder="Mis. salah input satu kategori, permohonan resmi dewan hakim"
+                        rows={3}
+                        className={ui.textarea}
+                      />
                     </label>
-                    <textarea
-                      value={reopenReason}
-                      onChange={(e) => setReopenReason(e.target.value)}
-                      placeholder="Contoh: Kesalahan input salah satu kategori, permohonan resmi dewan hakim..."
-                      rows={3}
-                      className="w-full p-2.5 text-xs border border-slate-300 rounded-xl focus:border-emerald-600 outline-none"
-                    />
+                    {reopenAlert && reopenAlert.type === 'error' && (
+                      <div className="px-3 py-2.5 bg-rose-50 border border-rose-200 rounded-lg text-[13px] text-rose-700">
+                        {reopenAlert.message}
+                      </div>
+                    )}
                   </div>
-                  {reopenAlert && reopenAlert.type === 'error' && (
-                    <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
-                      {reopenAlert.message}
-                    </div>
-                  )}
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <button
-                      onClick={() => {
-                        setReopenTarget(null);
-                        setReopenReason('');
-                        setReopenAlert(null);
-                      }}
-                      className="px-3 py-1.5 border border-slate-300 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      onClick={handleConfirmReopen}
-                      disabled={reopenReason.trim().length < 5}
-                      className="px-4 py-1.5 bg-amber-700 hover:bg-amber-800 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer transition-all"
-                    >
-                      Buka Kunci Lembar
-                    </button>
-                  </div>
-                </div>
+                </AppModal>
               </div>
             )}
-          </div>
+          </>
         );
       })()}
     </div>

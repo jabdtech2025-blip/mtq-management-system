@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
+let openModalCount = 0;
+let savedBodyOverflow = '';
+
 export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -12,6 +15,12 @@ export interface ModalProps {
   footer?: React.ReactNode;
   children: React.ReactNode;
   headerBgClass?: string;
+  /** Teks/elemen di sisi kiri footer (mis. keterangan), tombol tetap di kanan. */
+  footerStart?: React.ReactNode;
+  /** Elemen tambahan di header, sebelum tombol tutup (mis. navigasi halaman). */
+  headerExtra?: React.ReactNode;
+  /** Kelas tambahan/pengganti untuk area isi. */
+  bodyClassName?: string;
 }
 
 /**
@@ -32,7 +41,10 @@ export const Modal: React.FC<ModalProps> = ({
   isBusy = false,
   footer,
   children,
-  headerBgClass = 'bg-slate-50'
+  headerBgClass = 'bg-white',
+  footerStart,
+  headerExtra,
+  bodyClassName = 'px-4 py-4 md:px-6 md:py-5'
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = React.useId();
@@ -45,6 +57,12 @@ export const Modal: React.FC<ModalProps> = ({
     if (!isOpen) return;
 
     const previousActiveElement = document.activeElement as HTMLElement | null;
+
+    if (openModalCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openModalCount += 1;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !isBusyRef.current) {
@@ -78,6 +96,10 @@ export const Modal: React.FC<ModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+      }
       if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
         previousActiveElement.focus();
       }
@@ -100,21 +122,22 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className={`bg-white rounded-xl shadow-lg border border-slate-200 w-full ${maxWidthClass} max-h-[90vh] flex flex-col overflow-hidden transition-transform duration-200 ease-out`}
+        className={`bg-white rounded-xl shadow-xl border border-slate-200/80 w-full ${maxWidthClass} max-h-[90vh] flex flex-col overflow-hidden transition-transform duration-200 ease-out`}
       >
         {/* Sticky Header */}
         <div
-          className={`px-4 py-3.5 md:px-6 md:py-4 border-b border-slate-100 flex items-center justify-between shrink-0 ${headerBgClass}`}
+          className={`px-4 py-4 md:px-6 md:py-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 ${headerBgClass}`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {icon && <div className="shrink-0">{icon}</div>}
             <div className="min-w-0">
-              <h3 id={titleId} className="font-bold text-slate-900 text-base truncate">
+              <h3 id={titleId} className="font-bold text-slate-900 text-base md:text-lg leading-snug truncate">
                 {title}
               </h3>
-              {subtitle && <div className="text-xs text-slate-500 mt-0.5">{subtitle}</div>}
+              {subtitle && <div className="text-[13px] text-slate-500 mt-0.5">{subtitle}</div>}
             </div>
           </div>
+          {headerExtra && <div className="shrink-0 flex items-center gap-2">{headerExtra}</div>}
           <button
             type="button"
             onClick={() => {
@@ -122,18 +145,19 @@ export const Modal: React.FC<ModalProps> = ({
             }}
             disabled={isBusy}
             aria-label="Tutup modal"
-            className="text-slate-400 hover:text-slate-600 p-2 rounded-sm hover:bg-slate-200/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-2 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-4 md:p-6 overflow-y-auto flex-1">{children}</div>
+        <div className={`overflow-y-auto flex-1 ${bodyClassName}`}>{children}</div>
 
         {/* Sticky Footer */}
         {footer && (
-          <div className="px-4 py-3.5 md:px-6 md:py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-4 py-3.5 md:px-6 md:py-4 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+            {footerStart && <div className="mr-auto min-w-0 text-xs text-slate-500">{footerStart}</div>}
             {footer}
           </div>
         )}

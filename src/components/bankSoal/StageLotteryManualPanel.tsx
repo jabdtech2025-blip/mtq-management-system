@@ -83,7 +83,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
 
   if (!stage) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-10 text-center text-xs text-slate-500" data-testid="manual-lottery-pick-stage">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-10 text-center text-xs text-slate-500" data-testid="manual-lottery-pick-stage">
         Pilih satu <b>cabang</b> dan satu <b>babak</b> pada penyaring di atas untuk mengatur nomor undian babak tersebut.
       </div>
     );
@@ -110,7 +110,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden" data-testid="manual-lottery-panel">
+    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden" data-testid="manual-lottery-panel">
       <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-extrabold text-slate-900">
@@ -204,12 +204,12 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[560px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 uppercase tracking-wider">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="py-2.5 px-4 w-32">Nomor Undian</th>
-                <th className="py-2.5 px-4">Peserta</th>
-                <th className="py-2.5 px-4">Grup</th>
-                <th className="py-2.5 px-4">Sebelumnya</th>
+                <th className="py-3 px-4 w-32 whitespace-nowrap">Nomor Undian</th>
+                <th className="py-3 px-4">Peserta</th>
+                <th className="py-3 px-4">Grup</th>
+                <th className="py-3 px-4 whitespace-nowrap">Sebelumnya</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

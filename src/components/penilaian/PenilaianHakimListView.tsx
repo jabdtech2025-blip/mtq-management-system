@@ -4,16 +4,12 @@ import { buildViewFilterKey, readViewFilters, writeViewFilters } from '../../uti
 import { resolveRequiredJudgeIdsForStage } from '../../services/completion';
 import { selectAssignedJudges } from '../../utils/judgeAssignmentLabels';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import {
-  BookmarkCheck,
-  Search,
-  Lock,
-  Clock,
-  CheckCircle2,
-  Users
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
-import { PageHeader, StatCard, Card, Badge, Button, Input, Select, EmptyState } from '../ui';
+import { PageHeader, Card, Input, Select, EmptyState } from '../ui';
+import { StatusPill } from '../ui/StatusPill';
+import { ui } from '../ui/formStyles';
+import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 
 const ALLOWED_PENILAIAN_STATUS_FILTERS = [
   'Semua Status',
@@ -46,7 +42,8 @@ export const PenilaianHakimListView: React.FC = () => {
     setCurrentView,
     cabangList,
     stages,
-    getFieldCoverageForStage
+    getFieldCoverageForStage,
+    questions: bankQuestions
   } = useMtq();
   // Nomor undian yang tampil = hasil undian babak (bila sudah diundi)
   const participants = useMemo(
@@ -303,7 +300,7 @@ export const PenilaianHakimListView: React.FC = () => {
         new Set(
           otherFinalized
             .filter((a) => fieldsToCheck.length === 0 || fieldsToCheck.some((field) => holdsField(a.judgeId, field)))
-            .map((a) => users.find((u) => u.id === a.judgeId)?.name || a.judgeName || 'Juri lain')
+            .map((a) => users.find((u) => u.id === a.judgeId)?.name || a.judgeName || 'Hakim lain')
         )
       );
       const assessedByAnyone =
@@ -392,43 +389,33 @@ export const PenilaianHakimListView: React.FC = () => {
         }
       />
 
-      {/* 4 Summary StatCards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Ditugaskan"
-          value={totalAssigned}
-          icon={<Users />}
-          tone="slate"
-        />
-        <StatCard
-          label="Selesai (Final/Terkunci)"
-          value={totalFinal}
-          icon={<CheckCircle2 />}
-          tone="emerald"
-        />
-        <StatCard
-          label="Sedang Berlangsung"
-          value={totalInProgress}
-          icon={<Clock />}
-          tone="amber"
-        />
-        <StatCard
-          label="Menunggu Tampil"
-          value={totalPending}
-          icon={<Clock />}
-          tone="sky"
-        />
+      {/* Ringkasan */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {(
+          [
+            ['Ditugaskan', totalAssigned, 'peserta', 'text-slate-900'],
+            ['Selesai', totalFinal, 'lembar terkunci', 'text-emerald-700'],
+            ['Sedang dinilai', totalInProgress, 'belum dikunci', 'text-amber-700'],
+            ['Belum dimulai', totalPending, 'menunggu tampil', 'text-slate-900']
+          ] as const
+        ).map(([label, value, sub, tone]) => (
+          <div key={label} className="bg-white rounded-lg border border-slate-200 px-4 py-3.5">
+            <div className="text-xs font-semibold text-slate-500">{label}</div>
+            <div className={`text-2xl font-extrabold tabular-nums mt-0.5 ${tone}`}>{value}</div>
+            <div className="text-xs text-slate-400">{sub}</div>
+          </div>
+        ))}
       </div>
 
       {/* Filter and Search Bar */}
-      <Card className="p-4 flex flex-wrap items-center gap-3">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-2.5">
         <Input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Cari nomor undian, nama peserta, atau grup..."
           leftIcon={<Search className="w-4 h-4" />}
-          containerClassName="flex-[2] min-w-[240px]"
+          containerClassName="flex-[2] min-w-[220px]"
         />
 
         {currentUser.role !== 'judge' && assignedJudges.length === 0 && (
@@ -466,14 +453,14 @@ export const PenilaianHakimListView: React.FC = () => {
           <option value="Final">Final/Terkunci</option>
           <option value="Menunggu">Menunggu</option>
           <option value="Belum Dinilai Siapa Pun">Belum Dinilai Siapa Pun</option>
-          <option value="Dinilai Juri Lain">Sudah Dinilai Juri Lain</option>
+          <option value="Dinilai Juri Lain">Sudah Dinilai Hakim Lain</option>
         </Select>
 
         <Select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
           aria-label="Cabang"
-          containerClassName="flex-1 min-w-[170px]"
+          containerClassName="flex-1 min-w-[160px]"
         >
           <option value="Semua Cabang">Semua Cabang</option>
           {tenantBranchNames.map((name) => (
@@ -487,7 +474,7 @@ export const PenilaianHakimListView: React.FC = () => {
           value={stageFilter}
           onChange={(e) => setStageFilter(e.target.value)}
           aria-label="Babak"
-          containerClassName="flex-1 min-w-[150px]"
+          containerClassName="flex-1 min-w-[140px]"
         >
           <option value="Semua Babak">Semua Babak</option>
           {tenantStageNames.map((name) => (
@@ -496,7 +483,25 @@ export const PenilaianHakimListView: React.FC = () => {
             </option>
           ))}
         </Select>
-      </Card>
+
+        {(searchQuery.trim() ||
+          statusFilter !== 'Semua Status' ||
+          branchFilter !== 'Semua Cabang' ||
+          stageFilter !== 'Semua Babak') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setStatusFilter('Semua Status');
+              setBranchFilter('Semua Cabang');
+              setStageFilter('Semua Babak');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+          >
+            Reset
+          </button>
+        )}
+      </div>
 
       {/* Participants Assignment Table (min 14px text-sm for scoring table rows) */}
       <Card noPadding>
@@ -508,120 +513,96 @@ export const PenilaianHakimListView: React.FC = () => {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 font-bold uppercase tracking-wider">
+            <table className="w-full text-left border-collapse text-[13px] min-w-[860px]">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] text-slate-500 font-bold uppercase tracking-[0.05em]">
                 <tr>
-                  <th className="py-3.5 px-4 text-center">Undian</th>
-                  <th className="py-3.5 px-4">ID Peserta</th>
-                  <th className="py-3.5 px-4">Nama Lengkap Peserta</th>
-                  <th className="py-3.5 px-4">Grup</th>
-                  <th className="py-3.5 px-4">Cabang & Babak</th>
-                  <th className="py-3.5 px-4">Soal Maqra Ditugaskan</th>
-                  <th className="py-3.5 px-4 text-center">{currentUser.role === 'judge' ? 'Status Saya' : 'Status Hakim'}</th>
-                  <th className="py-3.5 px-4 text-center">{currentUser.role === 'judge' ? 'Nilai Saya' : 'Nilai Hakim'}</th>
-                  <th className="py-3.5 px-4 text-center">Aksi Penilaian</th>
+                  <th className="py-2.5 px-4 w-[84px] border-b border-slate-200">No.</th>
+                  <th className="py-2.5 px-4 border-b border-slate-200">Peserta</th>
+                  <th className="py-2.5 px-4 border-b border-slate-200">Maqra</th>
+                  <th className="py-2.5 px-4 border-b border-slate-200 w-[200px]">{currentUser.role === 'judge' ? 'Status saya' : 'Status hakim'}</th>
+                  <th className="py-2.5 px-4 border-b border-slate-200 text-right w-[90px]">{currentUser.role === 'judge' ? 'Nilai saya' : 'Nilai'}</th>
+                  <th className="py-2.5 px-4 border-b border-slate-200 w-[160px]"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800">
                 {filteredParticipants.map((p, pIdx) => {
                   const isFinal = p.judgeStatus === 'finalized';
                   const isInProgress = p.judgeStatus === 'in_progress';
-
+                  const maqraCountLabel = p.totalQuestions > 0 ? `${p.finalizedCount}/${p.totalQuestions} maqra` : '';
                   return (
-                    <tr key={`${p.id}-${pIdx}`} className="even:bg-slate-50/40 hover:bg-emerald-50/40 transition-colors">
-                      <td className="py-3.5 px-4 text-center font-bold text-slate-900 font-mono tabular-nums text-sm">
-                        {p.lotteryNumber}
+                    <tr key={`${p.id}-${pIdx}`} className="hover:bg-slate-50/70 transition-colors align-top">
+                      <td className="py-3 px-4">
+                        <span className="font-mono font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
                       </td>
-                      <td className="py-3.5 px-4 font-mono tabular-nums font-bold text-emerald-800 text-xs">
-                        {p.participantId}
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-slate-900">{p.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {[p.participantId, p.kafilahName].filter(Boolean).join(' · ')}
+                        </p>
+                        {(branchFilter === 'Semua Cabang' || stageFilter === 'Semua Babak') && (
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            {p.branchName} · {p.stageName}
+                          </p>
+                        )}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900 text-sm">
-                        {p.name}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-600 text-sm">{p.kafilahName}</td>
-                      <td className="py-3.5 px-4">
-                        <p className="font-medium text-slate-800 text-sm">{p.branchName}</p>
-                        <p className="text-xs text-slate-500">{p.stageName}</p>
-                      </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         {p.totalQuestions === 0 ? (
-                          <Badge variant="warning">Maqra Belum Ditetapkan</Badge>
+                          <span className="text-slate-400">Belum ditetapkan</span>
                         ) : (
-                          <div className="space-y-1">
-                            {p.stageQuestions.map((q, qIdx) => (
-                              <div key={`${q.id || q.questionId}-${qIdx}`} className="flex flex-wrap items-center gap-1.5 text-xs">
-                                <span className="font-semibold text-emerald-800">
-                                  {q.code ? `${q.code}: ` : ''}{q.title}
-                                </span>
-                                <span className="text-xs text-slate-500 font-mono tabular-nums">
-                                  (Hal. {q.pageStart && q.pageEnd && q.pageStart !== q.pageEnd ? `${q.pageStart}-${q.pageEnd}` : q.pageNumber})
-                                </span>
-                              </div>
-                            ))}
+                          <div className="space-y-2">
+                            {p.stageQuestions.map((raw, qIdx) => {
+                              const q = enrichMaqra(raw, bankQuestions);
+                              return (
+                                <div key={`${q.id || q.questionId}-${qIdx}`}>
+                                  <p className="font-semibold text-slate-900">{maqraFullLabel(q)}</p>
+                                  <p className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
+                                    {[maqraPageLabel(q), q.code].filter(Boolean).join(' · ')}
+                                  </p>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3 px-4">
                         {p.judgeStatus === 'no_maqra' ? (
-                          <Badge variant="neutral">Maqra Belum Ada</Badge>
+                          <StatusPill tone="gray">Menunggu maqra</StatusPill>
                         ) : isFinal ? (
-                          <Badge variant="success" icon={<Lock className="w-3 h-3" />}>
-                            Final ({p.finalizedCount}/{p.totalQuestions} Maqra)
-                          </Badge>
+                          <StatusPill tone="green">Selesai</StatusPill>
                         ) : isInProgress ? (
-                          <Badge variant="warning" dot>
-                            Berlangsung ({p.finalizedCount}/{p.totalQuestions} Maqra)
-                          </Badge>
+                          <StatusPill tone="amber">Sedang menilai</StatusPill>
                         ) : p.coveredByOthers ? (
-                          <Badge variant="info" icon={<Lock className="w-3 h-3" />}>
-                            Sudah Dinilai Juri Lain
-                          </Badge>
+                          <StatusPill tone="blue">Dinilai hakim lain</StatusPill>
                         ) : (
-                          <Badge variant="neutral" icon={<Clock className="w-3 h-3" />}>
-                            Belum Dimulai (0/{p.totalQuestions} Maqra)
-                          </Badge>
+                          <StatusPill tone="gray">Belum dimulai</StatusPill>
                         )}
+                        {maqraCountLabel && <p className="text-xs text-slate-500 mt-1">{maqraCountLabel}</p>}
                         {p.otherJudgeNames.length > 0 && p.judgeStatus !== 'no_maqra' && (
                           <p className="mt-1 text-[11px] text-slate-500" data-testid="other-judges-note">
                             Dinilai juga: {p.otherJudgeNames.join(', ')}
                           </p>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-center font-bold font-mono text-sm tabular-nums text-slate-900">
-                        {p.judgeScore}
+                      <td className="py-3 px-4 text-right font-extrabold text-sm tabular-nums text-slate-900 whitespace-nowrap">
+                        {p.judgeScore === '--' ? <span className="text-slate-300 font-normal">—</span> : p.judgeScore}
                       </td>
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3 px-4 text-right">
                         {p.totalQuestions === 0 ? (
-                          <Button size="sm" variant="secondary" disabled title="Peserta belum memiliki maqra pada babak ini">
-                            Menunggu Maqra
-                          </Button>
-                        ) : isInProgress ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => handleOpenScoring(p.id)}
-                            leftIcon={<BookmarkCheck className="w-3.5 h-3.5" />}
-                          >
-                            Lanjut Menilai
-                          </Button>
-                        ) : isFinal ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleOpenScoring(p.id)}
-                            leftIcon={<BookmarkCheck className="w-3.5 h-3.5" />}
-                          >
-                            Lihat Lembar
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleOpenScoring(p.id)}
-                            leftIcon={<BookmarkCheck className="w-3.5 h-3.5" />}
-                          >
+                          <button type="button" disabled className={ui.btnSmall} title="Peserta belum memiliki maqra pada babak ini">
                             Mulai Menilai
-                          </Button>
+                          </button>
+                        ) : isInProgress ? (
+                          <button type="button" onClick={() => handleOpenScoring(p.id)} className={ui.btnSmallPrimary}>
+                            Lanjut Menilai
+                          </button>
+                        ) : isFinal ? (
+                          <button type="button" onClick={() => handleOpenScoring(p.id)} className={ui.btnSmall}>
+                            Lihat Lembar
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => handleOpenScoring(p.id)} className={ui.btnSmallPrimary}>
+                            Mulai Menilai
+                          </button>
                         )}
                       </td>
                     </tr>

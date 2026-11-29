@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share, PlusSquare, Smartphone, CheckCircle2 } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { Button, Modal } from '../ui';
@@ -121,38 +122,43 @@ export const PWAInstallHeaderButton: React.FC = () => {
         <span>Instal Aplikasi</span>
       </button>
 
-      <Modal
-        isOpen={isGuideModalOpen}
-        onClose={() => setIsGuideModalOpen(false)}
-        title="Instal Aplikasi di iPhone / iPad"
-        subtitle="Pasang Manajemen MTQ ke Layar Utama perangkat Anda"
-        maxWidthClass="max-w-md"
-        footer={
-          <Button variant="secondary" onClick={() => setIsGuideModalOpen(false)}>
-            Tutup
-          </Button>
-        }
-      >
-        <div className="space-y-3 text-xs text-slate-700">
-          <p className="leading-relaxed">
-            Untuk memasang aplikasi di perangkat iOS / iPadOS agar berjalan layar penuh:
-          </p>
-          <ol className="list-decimal list-inside space-y-2 bg-slate-50 p-3.5 rounded-md border border-slate-200">
-            <li>
-              Ketuk ikon <strong className="text-slate-900">Bagikan</strong>{' '}
-              <Share className="w-3.5 h-3.5 inline text-emerald-700" /> di bilah navigasi Safari.
-            </li>
-            <li>
-              Gulir ke bawah lalu pilih{' '}
-              <strong className="text-slate-900">Tambahkan ke Layar Utama</strong>{' '}
-              <PlusSquare className="w-3.5 h-3.5 inline text-emerald-700" />.
-            </li>
-            <li>
-              Ketuk <strong className="text-slate-900">Tambah</strong> di sudut kanan atas.
-            </li>
-          </ol>
-        </div>
-      </Modal>
+      {isGuideModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <Modal
+            isOpen={isGuideModalOpen}
+            onClose={() => setIsGuideModalOpen(false)}
+            title="Instal Aplikasi di iPhone / iPad"
+            subtitle="Pasang Manajemen MTQ ke Layar Utama perangkat Anda"
+            maxWidthClass="max-w-md"
+            footer={
+              <Button variant="secondary" onClick={() => setIsGuideModalOpen(false)}>
+                Tutup
+              </Button>
+            }
+          >
+            <div className="space-y-3 text-xs text-slate-700">
+              <p className="leading-relaxed">
+                Untuk memasang aplikasi di perangkat iOS / iPadOS agar berjalan layar penuh:
+              </p>
+              <ol className="list-decimal list-inside space-y-2 bg-slate-50 p-3.5 rounded-md border border-slate-200">
+                <li>
+                  Ketuk ikon <strong className="text-slate-900">Bagikan</strong>{' '}
+                  <Share className="w-3.5 h-3.5 inline text-emerald-700" /> di bilah navigasi Safari.
+                </li>
+                <li>
+                  Gulir ke bawah lalu pilih{' '}
+                  <strong className="text-slate-900">Tambahkan ke Layar Utama</strong>{' '}
+                  <PlusSquare className="w-3.5 h-3.5 inline text-emerald-700" />.
+                </li>
+                <li>
+                  Ketuk <strong className="text-slate-900">Tambah</strong> di sudut kanan atas.
+                </li>
+              </ol>
+            </div>
+          </Modal>,
+          document.body
+        )}
     </>
   );
 };

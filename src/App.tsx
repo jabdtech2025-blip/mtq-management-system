@@ -127,6 +127,12 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-emerald-900 focus:shadow-md focus:outline focus:outline-2 focus:outline-emerald-600"
+      >
+        Lewati ke konten utama
+      </a>
       {/* Sidebar: persistent on desktop, off-canvas drawer on tablet & mobile */}
       <Sidebar />
 
@@ -145,8 +151,9 @@ const MainLayout: React.FC = () => {
               </span>
             </div>
             <button
+              type="button"
               onClick={exitOfflineDemoSimulation}
-              className="bg-white hover:bg-amber-50 text-amber-950 px-3 py-1 rounded-sm text-xs font-bold cursor-pointer transition-all shrink-0"
+              className="bg-white hover:bg-amber-50 text-amber-950 px-3 py-1 rounded-sm text-xs font-bold cursor-pointer transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
             >
               Keluar dari Demo
             </button>
@@ -155,7 +162,7 @@ const MainLayout: React.FC = () => {
 
         {/* Mode Supervisi Workspace Tenant untuk Superadmin */}
         {isSuperadminWorkspaceMode && (
-          <div className="bg-purple-950 text-purple-100 px-4 py-2 text-xs font-semibold flex flex-row items-center justify-between gap-3 shrink-0 z-40 border-b border-purple-800 shadow-xs">
+          <div className="bg-purple-950 text-purple-100 px-4 py-2 text-xs font-semibold flex flex-row items-center justify-between gap-3 shrink-0 z-40 border-b border-purple-800 shadow-sm">
             <div className="flex items-center gap-2 min-w-0">
               <span className="px-2 py-0.5 rounded-sm bg-purple-800 text-white font-mono text-[11px] font-bold shrink-0">
                 Supervisi Aktif
@@ -168,7 +175,7 @@ const MainLayout: React.FC = () => {
             <button
               type="button"
               onClick={exitTenantWorkspace}
-              className="inline-flex items-center gap-1.5 bg-white hover:bg-purple-50 text-purple-950 px-3 py-1.5 rounded-md text-xs font-extrabold cursor-pointer transition-all shrink-0 shadow-xs"
+              className="inline-flex items-center gap-1.5 bg-white hover:bg-purple-50 text-purple-950 px-3 py-1.5 rounded-md text-xs font-extrabold cursor-pointer transition-all shrink-0 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Kembali ke Panel Platform</span>
@@ -180,6 +187,7 @@ const MainLayout: React.FC = () => {
         <TopHeader />
 
         <main
+          id="main-content"
           className={`flex-1 min-w-0 ${
             isScoringView
               ? 'overflow-hidden'

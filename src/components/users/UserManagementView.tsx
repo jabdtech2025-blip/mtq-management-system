@@ -10,13 +10,13 @@ import {
   Pencil,
   Power,
   Trash2,
-  X,
   AlertCircle,
   ArrowRight
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { User, UserRole } from '../../types/mtq';
 import { buildJudgeAssignmentLabels } from '../../utils/judgeAssignmentLabels';
+import { Badge, ConfirmDialog, Modal, PageHeader } from '../ui';
 
 const MAX_ASSIGNMENT_ROWS = 3;
 
@@ -92,6 +92,8 @@ export const UserManagementView: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [deletingUser, setDeletingUser] = useState<User | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -219,37 +221,26 @@ export const UserManagementView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Manajemen Pengguna & Dewan Hakim
-            </h1>
-            <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              {tenantUsers.length} Akun Terdaftar
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {currentTenant.name} · Kelola dewan hakim, admin cabang, dan penugasan mimbar perlombaan
-          </p>
-        </div>
-
-        <button
-          onClick={handleOpenAdd}
-          className="inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all self-start sm:self-auto cursor-pointer"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Tambah Pengguna / Hakim</span>
-        </button>
-      </div>
-
-
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Manajemen Pengguna & Dewan Hakim"
+        badge={<Badge variant="success">{tenantUsers.length} Akun Terdaftar</Badge>}
+        description={`${currentTenant.name} · Kelola dewan hakim, admin cabang, dan penugasan mimbar perlombaan`}
+        actions={
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Tambah Pengguna / Hakim</span>
+          </button>
+        }
+      />
 
       {operationBanner && (
         <div
-          className={`rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs border ${
+          className={`rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs border ${
             operationBanner.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : operationBanner.type === 'warning'
@@ -259,8 +250,9 @@ export const UserManagementView: React.FC = () => {
         >
           <span>{operationBanner.message}</span>
           <button
+            type="button"
             onClick={() => setOperationBanner(null)}
-            className="text-slate-500 hover:text-slate-800 font-bold px-2 py-0.5"
+            className="text-slate-500 hover:text-slate-800 font-bold px-2 py-0.5 cursor-pointer"
           >
             Tutup
           </button>
@@ -268,41 +260,54 @@ export const UserManagementView: React.FC = () => {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex flex-wrap items-center gap-3">
-        <div className="relative flex-[2] min-w-[240px]">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+        <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nama pengguna, username, email, atau bidang..."
-            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 text-slate-800 placeholder-slate-400 bg-white"
+            className="w-full h-10 pl-9 pr-4 text-xs border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 bg-white transition-all"
           />
         </div>
 
         <select
           value={selectedRoleFilter}
           onChange={(e) => setSelectedRoleFilter(e.target.value)}
-          className="flex-1 sm:max-w-xs min-w-[180px] px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none bg-white font-medium text-slate-700"
+          className="flex-1 sm:max-w-xs min-w-[180px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
         >
           <option value="Semua Peran">Semua Peran</option>
           <option value="Admin">Admin MTQ</option>
           <option value="Hakim">Dewan Hakim</option>
         </select>
+
+        {(searchQuery.trim() || selectedRoleFilter !== 'Semua Peran') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedRoleFilter('Semua Peran');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+          >
+            Reset
+          </button>
+        )}
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[780px] text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-xs tracking-wider">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+              <tr>
                 <th className="px-5 py-3">Nama Pengguna</th>
                 <th className="px-4 py-3">Username / Email</th>
-                <th className="px-4 py-3">Peran</th>
+                <th className="px-4 py-3 whitespace-nowrap">Peran</th>
                 <th className="px-4 py-3">Penugasan Bidang & Cabang</th>
-                <th className="px-4 py-3">Status & Provisioning</th>
-                <th className="px-5 py-3 text-right">Aksi</th>
+                <th className="px-4 py-3 whitespace-nowrap">Status & Provisioning</th>
+                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -329,21 +334,21 @@ export const UserManagementView: React.FC = () => {
                         <p className="text-xs text-slate-400">{u.email || '-'}</p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
+                        <Badge
+                          variant={
                             u.role === 'superadmin'
-                              ? 'bg-purple-100 text-purple-800'
+                              ? 'purple'
                               : u.role === 'admin'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}
+                              ? 'success'
+                              : 'info'
+                          }
                         >
                           {u.role === 'superadmin'
                             ? 'Superadmin'
                             : u.role === 'admin'
                             ? 'Admin MTQ'
-                            : u.judgeCategory || 'Hakim'}
-                        </span>
+                            : u.judgeCategory || 'Dewan Hakim'}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3.5">
                         {u.role === 'judge' ? (
@@ -352,10 +357,9 @@ export const UserManagementView: React.FC = () => {
                             if (labels.length === 0) {
                               return (
                                 <div>
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                    <AlertCircle className="w-3 h-3" />
+                                  <Badge variant="warning" icon={<AlertCircle />}>
                                     Belum ditugaskan
-                                  </span>
+                                  </Badge>
                                   {u.judgeField && (
                                     <p className="text-xs text-slate-400 mt-1">Bidang akun: {u.judgeField}</p>
                                   )}
@@ -391,24 +395,20 @@ export const UserManagementView: React.FC = () => {
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${
+                          <Badge
+                            variant={
                               provStatus === 'Aktif'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ? 'success'
                                 : provStatus === 'Menunggu Verifikasi' || provStatus === 'Mengundang...'
-                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                ? 'warning'
                                 : provStatus === 'Gagal / Perlu Tindakan Admin'
-                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                : 'bg-slate-100 text-slate-500'
-                            }`}
+                                ? 'danger'
+                                : 'neutral'
+                            }
+                            icon={provStatus === 'Aktif' ? <CheckCircle2 /> : <XCircle />}
                           >
-                            {provStatus === 'Aktif' ? (
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <XCircle className="w-3 h-3 text-current" />
-                            )}
-                            <span>{provStatus}</span>
-                          </span>
+                            {provStatus}
+                          </Badge>
                           {u.provisioningMessage && (
                             <p className="text-xs text-slate-500 max-w-xs leading-snug">
                               {u.provisioningMessage}
@@ -416,78 +416,79 @@ export const UserManagementView: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
-                        {provStatus === 'Gagal / Perlu Tindakan Admin' && (
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {provStatus === 'Gagal / Perlu Tindakan Admin' && (
+                            <button
+                              type="button"
+                              onClick={() => handleRetryProvisioning(u.id)}
+                              className="px-2 py-1 text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 rounded-md cursor-pointer transition-colors"
+                              title="Coba Ulang Provisioning"
+                            >
+                              Coba Ulang
+                            </button>
+                          )}
+                          {u.email && isLiveSupabaseMode && (
+                            <button
+                              type="button"
+                              onClick={() => handleSendPasswordReset(u.email)}
+                              className="px-2 py-1 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-md cursor-pointer transition-colors"
+                              title="Kirim Email Reset Kata Sandi"
+                            >
+                              Reset Sandi
+                            </button>
+                          )}
                           <button
-                            onClick={() => handleRetryProvisioning(u.id)}
-                            className="px-2 py-1 text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 rounded"
-                            title="Coba Ulang Provisioning"
+                            type="button"
+                            onClick={() => handleOpenEdit(u)}
+                            className="p-1.5 text-slate-500 hover:text-emerald-800 hover:bg-emerald-50 rounded-md cursor-pointer transition-colors"
+                            title="Edit Profil"
                           >
-                            Coba Ulang
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        {u.email && isLiveSupabaseMode && (
                           <button
-                            onClick={() => handleSendPasswordReset(u.email)}
-                            className="px-2 py-1 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded"
-                            title="Kirim Email Reset Kata Sandi"
+                            type="button"
+                            onClick={async () => {
+                              const res = await toggleUserStatus(u.id);
+                              setOperationBanner({
+                                type: res.success ? 'success' : 'error',
+                                message: res.message
+                              });
+                            }}
+                            disabled={
+                              u.id === currentUser.id ||
+                              Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
+                            }
+                            className="p-1.5 text-slate-500 hover:text-amber-800 hover:bg-amber-50 rounded-md cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            title={
+                              u.id === currentUser.id ||
+                              Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
+                                ? 'Tidak dapat menonaktifkan akun yang sedang Anda gunakan sendiri'
+                                : u.status !== 'Nonaktif'
+                                ? 'Nonaktifkan Akun'
+                                : 'Aktifkan Akun'
+                            }
                           >
-                            Reset Sandi
+                            <Power className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        <button
-                          onClick={() => handleOpenEdit(u)}
-                          className="p-1.5 text-slate-500 hover:text-emerald-800 hover:bg-emerald-50 rounded"
-                          title="Edit Profil"
-                        >
-                          <Pencil className="w-3.5 h-3.5 inline" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            const res = await toggleUserStatus(u.id);
-                            setOperationBanner({
-                              type: res.success ? 'success' : 'error',
-                              message: res.message
-                            });
-                          }}
-                          disabled={
-                            u.id === currentUser.id ||
-                            Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
-                          }
-                          className="p-1.5 text-slate-500 hover:text-amber-800 hover:bg-amber-50 rounded disabled:opacity-30 disabled:cursor-not-allowed"
-                          title={
-                            u.id === currentUser.id ||
-                            Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
-                              ? 'Tidak dapat menonaktifkan akun yang sedang Anda gunakan sendiri'
-                              : u.status !== 'Nonaktif'
-                              ? 'Nonaktifkan Akun'
-                              : 'Aktifkan Akun'
-                          }
-                        >
-                          <Power className="w-3.5 h-3.5 inline" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            const res = await deleteUser(u.id);
-                            setOperationBanner({
-                              type: res.success ? 'success' : 'error',
-                              message: res.message
-                            });
-                          }}
-                          disabled={
-                            u.id === currentUser.id ||
-                            Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
-                          }
-                          className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded disabled:opacity-30 disabled:cursor-not-allowed"
-                          title={
-                            u.id === currentUser.id ||
-                            Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
-                              ? 'Tidak dapat menghapus akun yang sedang Anda gunakan sendiri'
-                              : 'Hapus Akun'
-                          }
-                        >
-                          <Trash2 className="w-3.5 h-3.5 inline" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingUser(u)}
+                            disabled={
+                              u.id === currentUser.id ||
+                              Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
+                            }
+                            className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            title={
+                              u.id === currentUser.id ||
+                              Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
+                                ? 'Tidak dapat menghapus akun yang sedang Anda gunakan sendiri'
+                                : 'Hapus Akun'
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -499,173 +500,195 @@ export const UserManagementView: React.FC = () => {
       </div>
 
       {/* Add / Edit User Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-lg w-full shadow-lg border border-slate-200 p-6">
-            <div className="flex items-center justify-between pb-3 border-b mb-4">
-              <h3 className="font-extrabold text-base text-slate-900">
-                {editingUser ? 'Edit Pengguna / Hakim' : 'Tambah Pengguna Baru'}
-              </h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                aria-label="Tutup modal pengguna"
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-md"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingUser ? 'Edit Pengguna / Hakim' : 'Tambah Pengguna Baru'}
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="user-management-form"
+              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+            >
+              {editingUser ? 'Simpan Perubahan' : 'Tambah Pengguna'}
+            </button>
+          </>
+        }
+      >
+        <form id="user-management-form" onSubmit={handleSaveUser} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Nama Lengkap & Gelar</label>
+              <input
+                type="text"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                required
+                placeholder="KH. Ahmad Dahlan, M.Ag"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
             </div>
-
-            <form onSubmit={handleSaveUser} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Nama Lengkap & Gelar</label>
-                  <input
-                    type="text"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    required
-                    placeholder="KH. Ahmad Dahlan, M.Ag"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Peran Akun</label>
-                  <select
-                    value={formRole}
-                    onChange={(e) => setFormRole(e.target.value as UserRole)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="judge">Dewan Hakim</option>
-                    <option value="admin">Admin MTQ</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Username</label>
-                  <input
-                    type="text"
-                    value={formUsername}
-                    onChange={(e) => setFormUsername(e.target.value)}
-                    required
-                    placeholder="hakim_dahlan"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">
-                    Email {!editingUser && formPassword ? '(Wajib)' : '(Opsional)'}
-                  </label>
-                  <input
-                    type="email"
-                    value={formEmail}
-                    onChange={(e) => setFormEmail(e.target.value)}
-                    required={!editingUser && Boolean(formPassword)}
-                    placeholder="hakim@mtq.id"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              </div>
-
-              {!editingUser && (
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">
-                    Kata Sandi Awal (Minimal 8 Karakter)
-                  </label>
-                  <input
-                    type="password"
-                    minLength={8}
-                    value={formPassword}
-                    onChange={(e) => setFormPassword(e.target.value)}
-                    placeholder="Isi kata sandi untuk langsung membuat akun login"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                  />
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    Jika diisi, sistem akan langsung mendaftarkan akun di auth.users dan public.profiles dengan kata sandi ini tanpa mengeluarkan sesi aktif Anda.
-                  </p>
-                </div>
-              )}
-
-              {formRole === 'judge' && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-                  <p className="font-bold text-xs uppercase tracking-wider text-emerald-800">
-                    Bidang & Penugasan Hakim
-                  </p>
-                  <div>
-                    <label className="font-bold text-slate-600 block mb-1">Bidang Penilaian Utama</label>
-                    <select
-                      value={formField}
-                      onChange={(e) => setFormField(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-800"
-                    >
-                      {activeRubricFields.map((fieldName) => (
-                        <option key={fieldName} value={fieldName}>
-                          {fieldName}
-                        </option>
-                      ))}
-                      {formField && !activeRubricFields.includes(formField) && (
-                        <option value={formField}>{formField}</option>
-                      )}
-                    </select>
-                  </div>
-
-                  {editingUser && (assignmentsByJudge.get(editingUser.id) || []).length > 0 && (
-                    <div>
-                      <p className="font-bold text-slate-600 mb-1">Penugasan saat ini</p>
-                      <ul className="space-y-0.5 text-slate-700">
-                        {(assignmentsByJudge.get(editingUser.id) || []).map((a) => (
-                          <li key={a.key}>
-                            <span className="font-semibold">{a.field}</span>
-                            <span className="text-slate-500">
-                              {' '}· {a.branch} ({a.stage})
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  <div className="flex items-start gap-2 rounded-lg bg-white border border-slate-200 p-2.5 text-slate-600 leading-relaxed">
-                    <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-700" />
-                    <div className="space-y-1.5">
-                      <p>
-                        {editingUser
-                          ? 'Cabang, babak, dan bidang yang dinilai hakim diatur di menu Penugasan Hakim, bukan di formulir ini.'
-                          : 'Setelah akun dibuat, tugaskan hakim pada cabang, babak, dan bidang di menu Penugasan Hakim.'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={openJudgeAssignmentPage}
-                        className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer"
-                      >
-                        <span>Buka Master Data &amp; Rubrik › Penugasan Hakim</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-emerald-800 text-white rounded-lg font-bold"
-                >
-                  {editingUser ? 'Simpan Perubahan' : 'Tambah Pengguna'}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Peran Akun</label>
+              <select
+                value={formRole}
+                onChange={(e) => setFormRole(e.target.value as UserRole)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="judge">Dewan Hakim</option>
+                <option value="admin">Admin MTQ</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">Username</label>
+              <input
+                type="text"
+                value={formUsername}
+                onChange={(e) => setFormUsername(e.target.value)}
+                required
+                placeholder="hakim_dahlan"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">
+                Email {!editingUser && formPassword ? '(Wajib)' : '(Opsional)'}
+              </label>
+              <input
+                type="email"
+                value={formEmail}
+                onChange={(e) => setFormEmail(e.target.value)}
+                required={!editingUser && Boolean(formPassword)}
+                placeholder="hakim@mtq.id"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+              />
+            </div>
+          </div>
+
+          {!editingUser && (
+            <div>
+              <label className="font-bold text-slate-600 block mb-1">
+                Kata Sandi Awal (Minimal 8 Karakter)
+              </label>
+              <input
+                type="password"
+                minLength={8}
+                value={formPassword}
+                onChange={(e) => setFormPassword(e.target.value)}
+                placeholder="Isi kata sandi untuk langsung membuat akun login"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              />
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                Jika diisi, sistem akan langsung membuat akun login dengan kata sandi ini tanpa mengeluarkan sesi aktif Anda.
+              </p>
+            </div>
+          )}
+
+          {formRole === 'judge' && (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-3">
+              <p className="font-bold text-xs uppercase tracking-wider text-emerald-800">
+                Bidang & Penugasan Hakim
+              </p>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Bidang Penilaian Utama</label>
+                <select
+                  value={formField}
+                  onChange={(e) => setFormField(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-800"
+                >
+                  {activeRubricFields.map((fieldName) => (
+                    <option key={fieldName} value={fieldName}>
+                      {fieldName}
+                    </option>
+                  ))}
+                  {formField && !activeRubricFields.includes(formField) && (
+                    <option value={formField}>{formField}</option>
+                  )}
+                </select>
+              </div>
+
+              {editingUser && (assignmentsByJudge.get(editingUser.id) || []).length > 0 && (
+                <div>
+                  <p className="font-bold text-slate-600 mb-1">Penugasan saat ini</p>
+                  <ul className="space-y-0.5 text-slate-700">
+                    {(assignmentsByJudge.get(editingUser.id) || []).map((a) => (
+                      <li key={a.key}>
+                        <span className="font-semibold">{a.field}</span>
+                        <span className="text-slate-500">
+                          {' '}· {a.branch} ({a.stage})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex items-start gap-2 rounded-lg bg-white border border-slate-200 p-2.5 text-slate-600 leading-relaxed">
+                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-700" />
+                <div className="space-y-1.5">
+                  <p>
+                    {editingUser
+                      ? 'Cabang, babak, dan bidang yang dinilai hakim diatur di menu Penugasan Hakim, bukan di formulir ini.'
+                      : 'Setelah akun dibuat, tugaskan hakim pada cabang, babak, dan bidang di menu Penugasan Hakim.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openJudgeAssignmentPage}
+                    className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer"
+                  >
+                    <span>Buka Master Data &amp; Rubrik › Penugasan Hakim</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingUser)}
+        onClose={() => !isDeletingUser && setDeletingUser(null)}
+        onConfirm={async () => {
+          if (!deletingUser) return;
+          setIsDeletingUser(true);
+          try {
+            const res = await deleteUser(deletingUser.id);
+            setOperationBanner({
+              type: res.success ? 'success' : 'error',
+              message: res.message
+            });
+            setDeletingUser(null);
+          } finally {
+            setIsDeletingUser(false);
+          }
+        }}
+        title="Hapus Akun Pengguna?"
+        description={
+          deletingUser ? (
+            <>
+              Akun <strong>{deletingUser.name}</strong>{' '}
+              <span className="font-mono text-xs text-slate-500">({deletingUser.username})</span> akan dihapus
+              dari penyelenggara ini. Tindakan ini tidak dapat dibatalkan.
+            </>
+          ) : null
+        }
+        confirmLabel="Ya, Hapus Akun"
+        variant="danger"
+        isLoading={isDeletingUser}
+      />
     </div>
   );
 };

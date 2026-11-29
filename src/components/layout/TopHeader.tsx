@@ -109,8 +109,6 @@ export const TopHeader: React.FC = () => {
       ? 'bg-amber-400'
       : 'bg-amber-500';
 
-  const groupLabel = currentTenant?.groupLabel || 'Grup';
-
   // Breadcrumb mapping disamakan dengan label menu & kelompok tahap lomba di Sidebar
   const viewRouteInfo: Record<ViewType, { section: string; title: string }> = {
     dashboard: { section: 'Ringkasan', title: 'Dashboard' },
@@ -135,9 +133,9 @@ export const TopHeader: React.FC = () => {
     log_aktivitas: { section: 'Audit', title: 'Log Aktivitas' },
     live_scoring: { section: 'Pelaksanaan', title: 'Sesi Live Scoring' },
     superadmin_dashboard: { section: 'Superadmin Platform', title: 'Dashboard Platform' },
-    superadmin_tenants: { section: 'Superadmin Platform', title: 'Penyelenggara MTQ (Manajemen MTQ)' },
+    superadmin_tenants: { section: 'Superadmin Platform', title: 'Penyelenggara MTQ' },
     superadmin_users: { section: 'Superadmin Platform', title: 'Manajemen Akun' },
-    superadmin_health: { section: 'Superadmin Platform', title: 'Kesehatan Sistem (Health Check)' },
+    superadmin_health: { section: 'Superadmin Platform', title: 'Kesehatan Sistem' },
     superadmin_audit: { section: 'Superadmin Platform', title: 'Audit Log Platform' },
     superadmin_settings: { section: 'Superadmin Platform', title: 'SEO dan Meta Situs' },
     superadmin_content: { section: 'Superadmin Platform', title: 'Konten Situs' }
@@ -177,21 +175,21 @@ export const TopHeader: React.FC = () => {
         </div>
 
         {/* Right: Offline Badge + PWA Install + Connected Status + Local Notifications Bell */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {/* Offline Indicator Badge with Pending Sync Count (shown when navigator.onLine === false) */}
           {!isBrowserOnline && (
             <div
               data-testid="header-offline-badge"
               role="status"
               aria-live="polite"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold shadow-sm"
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-md border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold shadow-sm"
               title="Koneksi perangkat terputus. Perubahan disimpan di antrean lokal dan akan disinkronkan saat kembali online."
             >
               <WifiOff className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span>
                 Offline ·{' '}
-                <span className="font-mono tabular-nums">{pendingOrFailedCount}</span>{' '}
-                menunggu sinkron
+                <span className="font-mono tabular-nums">{pendingOrFailedCount}</span>
+                <span className="hidden sm:inline"> menunggu sinkron</span>
               </span>
             </div>
           )}
@@ -199,37 +197,49 @@ export const TopHeader: React.FC = () => {
           {/* In-App Install Prompt Button */}
           <PWAInstallHeaderButton />
 
-          {/* Connection Status Pill — klik untuk melihat perubahan yang belum terkirim */}
-          <button
-            type="button"
-            data-testid="header-connection-status"
-            onClick={() => isLiveSupabaseMode && setIsSyncIssuesOpen(true)}
-            aria-haspopup="dialog"
-            title={`${syncStatus}${lastSyncTime ? ` • Sinkron terakhir: ${lastSyncTime}` : ''}`}
-            className={`inline-flex items-center gap-2 h-9 px-3 rounded-md border text-xs font-medium shadow-sm cursor-pointer transition-colors ${
-              outboxSummary.rejectedCount > 0
-                ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                : 'border-slate-200/80 bg-white/90 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${outboxSummary.rejectedCount > 0 ? 'bg-rose-500' : dotColorClass}`} />
-            <span>
-              {outboxSummary.rejectedCount > 0
-                ? 'Gagal Menyinkronkan'
-                : headerConnectionState === 'Connected'
-                ? 'Tersambung'
-                : headerConnectionState === 'Syncing'
-                ? 'Menyinkronkan'
-                : headerConnectionState === 'Unsynced'
-                ? 'Belum Tersinkron'
-                : headerConnectionState}
-            </span>
-            {pendingOrFailedCount > 0 && (
-              <span className="min-w-5 h-5 px-1.5 rounded-full bg-white/80 border border-current/20 font-mono tabular-nums text-[11px] leading-5 text-center">
-                {pendingOrFailedCount}
+          {/* Connection Status Pill — klik untuk melihat perubahan yang belum terkirim saat mode live */}
+          {isLiveSupabaseMode ? (
+            <button
+              type="button"
+              data-testid="header-connection-status"
+              onClick={() => setIsSyncIssuesOpen(true)}
+              aria-haspopup="dialog"
+              title={`${syncStatus}${lastSyncTime ? ` • Sinkron terakhir: ${lastSyncTime}` : ''}`}
+              className={`inline-flex items-center gap-2 h-9 px-3 rounded-md border text-xs font-medium shadow-sm cursor-pointer transition-colors ${
+                outboxSummary.rejectedCount > 0
+                  ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${outboxSummary.rejectedCount > 0 ? 'bg-rose-500' : dotColorClass}`} />
+              <span>
+                {outboxSummary.rejectedCount > 0
+                  ? 'Gagal Menyinkronkan'
+                  : headerConnectionState === 'Connected'
+                  ? 'Tersambung'
+                  : headerConnectionState === 'Syncing'
+                  ? 'Menyinkronkan'
+                  : headerConnectionState === 'Unsynced'
+                  ? 'Belum Tersinkron'
+                  : headerConnectionState}
               </span>
-            )}
-          </button>
+              {pendingOrFailedCount > 0 && (
+                <span className="min-w-5 h-5 px-1.5 rounded-full bg-white/80 border border-current/20 font-mono tabular-nums text-[11px] leading-5 text-center">
+                  {pendingOrFailedCount}
+                </span>
+              )}
+            </button>
+          ) : (
+            <span
+              data-testid="header-connection-status"
+              role="status"
+              title="Mode Demo lokal (data contoh, tidak tersimpan ke server)"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold shadow-sm"
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <span>Mode Demo</span>
+            </span>
+          )}
           <SyncIssuesModal isOpen={isSyncIssuesOpen} onClose={() => setIsSyncIssuesOpen(false)} />
 
           {/* Notification Bell */}
@@ -252,7 +262,7 @@ export const TopHeader: React.FC = () => {
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-rose-600 text-white rounded-full text-xs font-mono tabular-nums flex items-center justify-center leading-none shadow-sm">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full text-[10px] font-bold font-mono tabular-nums flex items-center justify-center leading-none ring-2 ring-white shadow-sm">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -260,7 +270,7 @@ export const TopHeader: React.FC = () => {
 
             {/* Notification Dropdown Popover */}
             {isNotificationOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-lg shadow-md border border-slate-200 z-50 overflow-hidden transition-all duration-150">
+              <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 bg-white rounded-lg shadow-md border border-slate-200 z-50 overflow-hidden transition-all duration-150">
                 <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                   <div className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-emerald-800" />

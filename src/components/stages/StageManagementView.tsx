@@ -95,7 +95,7 @@ export const StageManagementView: React.FC = () => {
         title="Manajemen Babak Musabaqah"
         description={`${currentTenant.name} · Kelola struktur tahapan babak (Penyisihan, Semifinal, Final) dan kuota kelulusan`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               onClick={() => {
@@ -246,8 +246,18 @@ export const StageManagementView: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         title={editingStage ? 'Edit Konfigurasi Babak' : 'Tambah Babak Baru'}
         maxWidthClass="max-w-md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" form="stage-management-form" variant="primary">
+              Simpan Konfigurasi
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSaveStage} className="space-y-4">
+        <form id="stage-management-form" onSubmit={handleSaveStage} className="space-y-4">
           <Input
             label="Nama Babak"
             type="text"
@@ -309,15 +319,6 @@ export const StageManagementView: React.FC = () => {
             <option value="Menunggu">Menunggu</option>
             <option value="Aktif">Aktif (Sedang Berjalan)</option>
           </Select>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-            <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" variant="primary">
-              Simpan Konfigurasi
-            </Button>
-          </div>
         </form>
       </Modal>
     </div>

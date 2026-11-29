@@ -17,13 +17,18 @@ import {
   Filter,
   ArrowUpDown,
   UserCheck,
-  ChevronDown
+  ChevronDown,
+  Info
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { Kafilah, Participant } from '../../types/mtq';
 import { ageFromBirthDate, formatBirthDate, validateBirthDate } from '../../utils/birthDate';
 import { applyStageLotteryNumbers, stageLotteryHistory } from '../../utils/participantSort';
 import { AppModal } from '../common/AppModal';
+import { ConfirmDialog, PageHeader, Tabs } from '../ui';
+import { ui } from '../ui/formStyles';
+import { StatusPill } from '../ui/StatusPill';
+import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 import {
   downloadParticipantExcelTemplate,
   exportParticipantsExcel,
@@ -57,7 +62,9 @@ export const KafilahPesertaView: React.FC = () => {
     deleteParticipant,
     verifyParticipant,
     importParticipantsBatch,
-    importKafilahsBatch
+    importKafilahsBatch,
+    getParticipantStageQuestions,
+    questions: bankQuestions
   } = useMtq();
 
   const groupLabel = currentTenant?.groupLabel || 'Kafilah / Utusan';
@@ -93,6 +100,7 @@ export const KafilahPesertaView: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [filterVerification, setFilterVerification] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'adminSeq' | 'lottery' | 'name' | 'kafilah'>('adminSeq');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 15;
 
@@ -104,6 +112,8 @@ export const KafilahPesertaView: React.FC = () => {
   const [rejectModalPart, setRejectModalPart] = useState<Participant | null>(null);
   const [rejectNote, setRejectNote] = useState<string>('');
   const [rejectError, setRejectError] = useState<string>('');
+  const [deletingKafilah, setDeletingKafilah] = useState<Kafilah | null>(null);
+  const [deletingParticipant, setDeletingParticipant] = useState<Participant | null>(null);
 
   // Excel Import Modal state
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -580,26 +590,20 @@ export const KafilahPesertaView: React.FC = () => {
     : [];
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5">
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* 1. Top Header: Page Title on Left + Import & Tambah Buttons on Right */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            Grup & Peserta MTQ
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Kelola grup kontingen, verifikasi berkas administrasi, dan seluruh atribut peserta secara terpadu
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
+      <PageHeader
+        title="Grup & Peserta MTQ"
+        description="Kelola grup kontingen, verifikasi berkas administrasi, dan seluruh atribut peserta secara terpadu"
+        actions={
+          <>
           <button
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={isExporting}
             data-testid="export-participants-btn"
             title="Ekspor peserta sesuai filter ke Excel. File ini bisa dilengkapi lalu diimpor kembali untuk memperbarui data."
-            className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 border border-slate-200 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 border border-slate-200 font-semibold text-xs px-3.5 rounded-lg shadow-sm transition-all cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-emerald-700" />
             <span>{isExporting ? 'Mengekspor…' : 'Ekspor Excel'}</span>
@@ -610,7 +614,7 @@ export const KafilahPesertaView: React.FC = () => {
               type="button"
               onClick={() => setIsImportDropdownOpen(!isImportDropdownOpen)}
               data-testid="import-dropdown-btn"
-              className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs px-3.5 rounded-lg shadow-sm transition-all cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 text-emerald-700" />
               <span>Import</span>
@@ -681,7 +685,7 @@ export const KafilahPesertaView: React.FC = () => {
               type="button"
               onClick={() => openAddParticipantModal()}
               data-testid="add-participant-global-btn"
-              className="inline-flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 rounded-lg shadow-sm transition-all cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>Tambah Peserta</span>
@@ -691,19 +695,20 @@ export const KafilahPesertaView: React.FC = () => {
               type="button"
               onClick={() => setIsAddKafilahOpen(true)}
               data-testid="add-kafilah-btn"
-              className="inline-flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 rounded-lg shadow-sm transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Grup</span>
             </button>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-semibold ${
+          className={`p-3.5 rounded-lg border flex items-center justify-between text-xs font-semibold ${
             feedbackMessage.type === 'success'
               ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
               : 'bg-rose-50 text-rose-900 border-rose-200'
@@ -726,116 +731,197 @@ export const KafilahPesertaView: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Middle Container: Dedicated Filter & Search Bar Only */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/80 shadow-sm">
+      {/* 2. Switch Tab above Filter Bar: 1st = Tampilan Per Peserta, 2nd = Tampilan Grup */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200">
+        <Tabs
+          variant="underline"
+          className="border-b-0"
+          ariaLabel="Tab Tampilan"
+          activeTab={viewMode}
+          onChange={(id) => setViewMode(id as 'peserta' | 'grup')}
+          items={[
+            { id: 'peserta', label: 'Tampilan Per Peserta', testId: 'view-mode-peserta-btn' },
+            { id: 'grup', label: 'Tampilan Grup', testId: 'view-mode-grup-btn' }
+          ]}
+        />
+
+        <span className="pb-2.5 text-xs text-slate-500 font-medium">
+          {viewMode === 'peserta'
+            ? `Menampilkan ${filteredParticipants.length} dari ${participants.length} Peserta`
+            : filterGroupBranch === 'ALL'
+              ? `${filteredKafilahs.length} Grup Terdata`
+              : `${filteredKafilahs.length} Grup dengan peserta di cabang ${filterGroupBranch}`}
+        </span>
+      </div>
+
+      {/* 3. Dedicated Filter & Search Bar */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm">
         {viewMode === 'peserta' ? (
-          <div className="space-y-2.5">
-            {/* Baris 1: Search Bar & Filter Grup */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              {/* 1. Search Bar */}
-              <div className="relative flex-[2] min-w-0">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Cari No Urut, ID, nama peserta, nama ayah, instansi..."
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 focus:bg-white text-slate-800 placeholder-slate-400 transition-all"
-                />
+          (() => {
+            const advancedFilterCount =
+              (filterKafilahId !== 'ALL' ? 1 : 0) +
+              (filterVerification !== 'ALL' ? 1 : 0) +
+              (sortBy !== 'adminSeq' ? 1 : 0);
+            const hasAnyFilter =
+              Boolean(searchQuery.trim()) ||
+              filterBranch !== 'ALL' ||
+              filterStage !== 'ALL' ||
+              advancedFilterCount > 0;
+            const isAdvancedExpanded = showAdvancedFilters || advancedFilterCount > 0;
+
+            return (
+              <div className="space-y-3">
+                {/* Baris 1 (Utama): Pencarian, Cabang, Babak, dan Toggle Filter Lanjutan */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative flex-[2] min-w-[220px]">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      placeholder="Cari No Urut, ID, nama peserta, nama ayah, instansi..."
+                      className="w-full h-10 pl-9 pr-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 transition-all"
+                    />
+                  </div>
+
+                  <select
+                    value={filterBranch}
+                    onChange={(e) => {
+                      setFilterBranch(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Filter Cabang"
+                    className="flex-1 sm:flex-none min-w-[160px] h-10 px-3 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+                  >
+                    <option value="ALL">Semua Cabang</option>
+                    {cabangList.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={filterStage}
+                    onChange={(e) => {
+                      setFilterStage(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Filter Babak"
+                    className="flex-1 sm:flex-none min-w-[140px] h-10 px-3 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+                  >
+                    <option value="ALL">Semua Babak</option>
+                    {stages.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedFilters((prev) => !prev)}
+                    aria-expanded={isAdvancedExpanded}
+                    className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                      isAdvancedExpanded || advancedFilterCount > 0
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <Filter className="w-3.5 h-3.5" />
+                    <span>Filter Lanjutan</span>
+                    {advancedFilterCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-800 text-white font-mono text-[11px] leading-none">
+                        {advancedFilterCount}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform ${
+                        isAdvancedExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {hasAnyFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setFilterKafilahId('ALL');
+                        setFilterBranch('ALL');
+                        setFilterStage('ALL');
+                        setFilterVerification('ALL');
+                        setSortBy('adminSeq');
+                        setCurrentPage(1);
+                      }}
+                      className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                {/* Baris 2 (Lanjutan): Grup, Verifikasi Berkas, dan Urutan */}
+                {isAdvancedExpanded && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5 border-t border-slate-100">
+                    <select
+                      value={filterKafilahId}
+                      onChange={(e) => {
+                        setFilterKafilahId(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      aria-label="Filter Grup"
+                      className="w-full h-10 px-3 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+                    >
+                      <option value="ALL">Semua Grup</option>
+                      {kafilahs.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={filterVerification}
+                      onChange={(e) => {
+                        setFilterVerification(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      data-testid="filter-verification-status"
+                      aria-label="Filter Status Verifikasi"
+                      className="w-full h-10 px-3 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+                    >
+                      <option value="ALL">Semua Verifikasi</option>
+                      <option value="Diajukan">Diajukan</option>
+                      <option value="Diverifikasi">Diverifikasi</option>
+                      <option value="Ditolak">Ditolak</option>
+                    </select>
+
+                    <select
+                      value={sortBy}
+                      onChange={(e) =>
+                        setSortBy(e.target.value as 'adminSeq' | 'lottery' | 'name' | 'kafilah')
+                      }
+                      aria-label="Urutkan Peserta"
+                      className="w-full h-10 px-3 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+                    >
+                      <option value="adminSeq">Urut: No Urut</option>
+                      <option value="lottery">Urut: No Undian</option>
+                      <option value="name">Urut: Nama Peserta</option>
+                      <option value="kafilah">Urut: Grup</option>
+                    </select>
+                  </div>
+                )}
               </div>
-
-              {/* 2. Semua Grup */}
-              <select
-                value={filterKafilahId}
-                onChange={(e) => {
-                  setFilterKafilahId(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="flex-1 min-w-[200px] px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-700 cursor-pointer"
-              >
-                <option value="ALL">Semua Grup</option>
-                {kafilahs.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Baris 2: Cabang, Babak, Verifikasi, dan No Urut */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {/* 3. Semua Cabang */}
-              <select
-                value={filterBranch}
-                onChange={(e) => {
-                  setFilterBranch(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-700 cursor-pointer"
-              >
-                <option value="ALL">Semua Cabang</option>
-                {cabangList.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-
-              {/* 4. Semua Babak */}
-              <select
-                value={filterStage}
-                onChange={(e) => {
-                  setFilterStage(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-700 cursor-pointer"
-              >
-                <option value="ALL">Semua Babak</option>
-                {stages.map((s) => (
-                  <option key={s.id} value={s.name}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-
-              {/* 5. Filter Status Verifikasi Berkas */}
-              <select
-                value={filterVerification}
-                onChange={(e) => {
-                  setFilterVerification(e.target.value);
-                  setCurrentPage(1);
-                }}
-                data-testid="filter-verification-status"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-700 cursor-pointer"
-              >
-                <option value="ALL">Semua Verifikasi</option>
-                <option value="Diajukan">Diajukan</option>
-                <option value="Diverifikasi">Diverifikasi</option>
-                <option value="Ditolak">Ditolak</option>
-              </select>
-
-              {/* 6. No Urut (Sorting) */}
-              <select
-                value={sortBy}
-                onChange={(e) =>
-                  setSortBy(e.target.value as 'adminSeq' | 'lottery' | 'name' | 'kafilah')
-                }
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-700 cursor-pointer"
-              >
-                <option value="adminSeq">No Urut</option>
-                <option value="lottery">No Undian</option>
-                <option value="name">Nama Peserta</option>
-                <option value="kafilah">Grup</option>
-              </select>
-            </div>
-          </div>
+            );
+          })()
         ) : (
           /* Tampilan Grup: Search Bar & Filter Cabang */
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div className="relative flex-[2] min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-[2] min-w-[220px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -845,14 +931,14 @@ export const KafilahPesertaView: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="Cari kode grup, nama kabupaten/kota, atau wilayah kontingen..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-700 focus:bg-white text-slate-800 placeholder-slate-400 transition-all"
+                className="w-full h-10 pl-9 pr-4 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 transition-all"
               />
             </div>
             <select
               value={filterGroupBranch}
               onChange={(e) => setFilterGroupBranch(e.target.value)}
               data-testid="filter-group-branch"
-              className="flex-1 min-w-[200px] px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-700 cursor-pointer"
+              className="flex-1 sm:flex-none min-w-[200px] h-10 px-3 text-xs border border-slate-200 hover:border-slate-300 rounded-lg bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
             >
               <option value="ALL">Semua Cabang</option>
               {cabangList.map((c) => (
@@ -861,69 +947,38 @@ export const KafilahPesertaView: React.FC = () => {
                 </option>
               ))}
             </select>
+            {(searchQuery.trim() || filterGroupBranch !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setFilterGroupBranch('ALL');
+                }}
+                className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+              >
+                Reset
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* 3. Switch Tab below Filter Container: 1st = Tampilan Per Peserta, 2nd = Tampilan Grup */}
-      <div className="flex items-center justify-between border-b border-slate-200">
-        <div className="flex items-center gap-6" role="tablist" aria-label="Tab Tampilan">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === 'peserta'}
-            onClick={() => setViewMode('peserta')}
-            data-testid="view-mode-peserta-btn"
-            className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-              viewMode === 'peserta'
-                ? 'border-emerald-800 text-emerald-800'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span>Tampilan Per Peserta</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === 'grup'}
-            onClick={() => setViewMode('grup')}
-            data-testid="view-mode-grup-btn"
-            className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-all cursor-pointer ${
-              viewMode === 'grup'
-                ? 'border-emerald-800 text-emerald-800'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span>Tampilan Grup</span>
-          </button>
-        </div>
-
-        <span className="text-xs text-slate-400 font-normal hidden sm:inline pb-2">
-          {viewMode === 'peserta'
-            ? `Menampilkan ${filteredParticipants.length} dari ${participants.length} Peserta`
-            : filterGroupBranch === 'ALL'
-              ? `${filteredKafilahs.length} Grup Terdata`
-              : `${filteredKafilahs.length} Grup dengan peserta di cabang ${filterGroupBranch}`}
-        </span>
-      </div>
-
       {/* MODE 1: Main Grup Table */}
       {viewMode === 'grup' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-3.5 px-5">Kode Grup</th>
-                  <th className="py-3.5 px-5">Nama Grup</th>
-                  <th className="py-3.5 px-5">Wilayah</th>
-                  <th className="py-3.5 px-5 text-center">
+            <table className="w-full text-left border-collapse min-w-[760px] text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th className="py-3 px-5 whitespace-nowrap">Kode Grup</th>
+                  <th className="py-3 px-5">Nama Grup</th>
+                  <th className="py-3 px-5">Wilayah</th>
+                  <th className="py-3 px-5 text-center whitespace-nowrap">
                     {filterGroupBranch === 'ALL' ? 'Jumlah Peserta' : 'Peserta di Cabang Ini'}
                   </th>
-                  <th className="py-3.5 px-5">Penanggung Jawab</th>
-                  <th className="py-3.5 px-5 text-center">Status</th>
-                  <th className="py-3.5 px-5 text-center">Aksi</th>
+                  <th className="py-3 px-5">Penanggung Jawab</th>
+                  <th className="py-3 px-5 text-center whitespace-nowrap">Status</th>
+                  <th className="py-3 px-5 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -951,45 +1006,33 @@ export const KafilahPesertaView: React.FC = () => {
                       <p className="text-xs text-slate-400 font-mono">{k.contactPhone}</p>
                     </td>
                     <td className="py-3.5 px-5 text-center">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                          k.status === 'Aktif'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-100 text-slate-600 border-slate-200'
-                        }`}
-                      >
+                      <StatusPill tone={k.status === 'Aktif' ? 'green' : 'gray'}>
                         {k.status}
-                      </span>
+                      </StatusPill>
                     </td>
-                    <td className="py-3.5 px-5 text-center">
-                      <div className="flex items-center justify-center gap-2">
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <button
+                          type="button"
                           onClick={() => setSelectedKafilah(k)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold transition-colors cursor-pointer"
                           title="Lihat daftar peserta grup ini"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Lihat Detail</span>
+                          <span>Detail</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleOpenEditKafilah(k)}
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-emerald-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:text-emerald-800 hover:bg-slate-50 transition-colors cursor-pointer"
                           title="Edit data grup"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          onClick={() => {
-                            const res = deleteKafilah(k.id);
-                            if (res.success && selectedKafilah?.id === k.id) {
-                              setSelectedKafilah(null);
-                            }
-                            setFeedbackMessage({
-                              type: res.success ? 'success' : 'error',
-                              text: res.message
-                            });
-                          }}
-                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          type="button"
+                          onClick={() => setDeletingKafilah(k)}
+                          className="p-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                           title="Hapus grup ini"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1006,7 +1049,7 @@ export const KafilahPesertaView: React.FC = () => {
 
       {/* MODE 2: Main Per Peserta Table + Mobile Cards */}
       {viewMode === 'peserta' && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
           {/* Mobile Card Layout (md:hidden) */}
           <div className="md:hidden divide-y divide-slate-100">
             {paginatedParticipants.length === 0 ? (
@@ -1110,17 +1153,17 @@ export const KafilahPesertaView: React.FC = () => {
 
           {/* Desktop Table (hidden md:block) */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-semibold">
-                  <th className="py-3.5 px-4 whitespace-nowrap">No Urut</th>
-                  <th className="py-3.5 px-4">Nama Peserta</th>
-                  <th className="py-3.5 px-4">Nama Ayah</th>
-                  <th className="py-3.5 px-4">Instansi Asal</th>
-                  <th className="py-3.5 px-4">{groupLabel}</th>
-                  <th className="py-3.5 px-4">Cabang</th>
-                  <th className="py-3.5 px-4 text-center">Verifikasi Berkas</th>
-                  <th className="py-3.5 px-4 text-center">Aksi</th>
+            <table className="w-full text-left border-collapse min-w-[860px] text-xs">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th className="py-3 px-4 whitespace-nowrap">No Urut</th>
+                  <th className="py-3 px-4">Nama Peserta</th>
+                  <th className="py-3 px-4">Nama Ayah</th>
+                  <th className="py-3 px-4">Instansi Asal</th>
+                  <th className="py-3 px-4">{groupLabel}</th>
+                  <th className="py-3 px-4">Cabang</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Verifikasi</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1165,34 +1208,34 @@ export const KafilahPesertaView: React.FC = () => {
                         <td className="py-3 px-4 font-semibold text-slate-800">{p.kafilahName}</td>
                         <td className="py-3 px-4 font-medium text-slate-800">{p.branchName}</td>
                         <td className="py-3 px-4 text-center whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold border ${
+                          <StatusPill
+                            tone={
                               verStatus === 'Diverifikasi'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'green'
                                 : verStatus === 'Ditolak'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
+                                ? 'red'
+                                : 'amber'
+                            }
                             title={p.verificationNote || undefined}
                           >
                             {verStatus}
-                          </span>
+                          </StatusPill>
                           {p.verificationNote && (
                             <div className="text-xs text-slate-400 max-w-[140px] truncate mx-auto mt-0.5">
                               {p.verificationNote}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => setDetailParticipant(p)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 font-bold text-xs transition-colors cursor-pointer shadow-sm"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-emerald-50 hover:text-emerald-800 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
                               title="Lihat detail lengkap peserta"
                             >
                               <Eye className="w-3.5 h-3.5 text-emerald-700" />
-                              <span>Lihat Data</span>
+                              <span>Detail</span>
                             </button>
                             {canVerifyParticipants && verStatus !== 'Diverifikasi' && (
                               <button
@@ -1205,7 +1248,7 @@ export const KafilahPesertaView: React.FC = () => {
                                     text: res.message
                                   });
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs transition-colors cursor-pointer"
                                 title="Setujui verifikasi berkas peserta"
                               >
                                 <UserCheck className="w-3.5 h-3.5" />
@@ -1221,7 +1264,7 @@ export const KafilahPesertaView: React.FC = () => {
                                   setRejectNote(p.verificationNote || '');
                                   setRejectError('');
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold text-xs transition-colors cursor-pointer"
+                                className="inline-flex items-center justify-center p-1.5 rounded-md border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold text-xs transition-colors cursor-pointer"
                                 title="Tolak berkas peserta dengan catatan"
                               >
                                 <X className="w-3.5 h-3.5" />
@@ -1271,34 +1314,34 @@ export const KafilahPesertaView: React.FC = () => {
           title={`Grup ${selectedKafilah.name}`}
           subtitle={`${selectedKafilah.region} · PJ: ${selectedKafilah.contactPerson} (${selectedKafilah.contactPhone})`}
           maxWidthClass="max-w-4xl"
-          footer={
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openAddParticipantModal(selectedKafilah)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>Tambah Peserta ke Grup Ini</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenEditKafilah(selectedKafilah)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition-colors cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Grup</span>
-                </button>
-              </div>
+          footerStart={
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSelectedKafilah(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                onClick={() => openAddParticipantModal(selectedKafilah)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
               >
-                Tutup
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Tambah Peserta ke Grup Ini</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenEditKafilah(selectedKafilah)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition-colors cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Grup</span>
               </button>
             </div>
+          }
+          footer={
+            <button
+              type="button"
+              onClick={() => setSelectedKafilah(null)}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+            >
+              Tutup
+            </button>
           }
         >
           <div className="space-y-4">
@@ -1308,6 +1351,7 @@ export const KafilahPesertaView: React.FC = () => {
 
             {kafilahParticipants.length > 0 ? (
               <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
@@ -1362,6 +1406,7 @@ export const KafilahPesertaView: React.FC = () => {
                         <td className="py-2.5 px-3 text-center">
                           <div className="inline-flex items-center gap-1">
                             <button
+                              type="button"
                               onClick={() => setDetailParticipant(p)}
                               className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-emerald-700 hover:bg-slate-100 px-2 py-1 rounded transition-colors cursor-pointer"
                             >
@@ -1369,6 +1414,7 @@ export const KafilahPesertaView: React.FC = () => {
                               <span>Detail</span>
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleOpenEditParticipant(p)}
                               className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-emerald-700 hover:bg-slate-100 px-2 py-1 rounded transition-colors cursor-pointer"
                             >
@@ -1376,13 +1422,8 @@ export const KafilahPesertaView: React.FC = () => {
                               <span>Edit</span>
                             </button>
                             <button
-                              onClick={() => {
-                                const res = deleteParticipant(p.id);
-                                setFeedbackMessage({
-                                  type: res.success ? 'success' : 'error',
-                                  text: res.message
-                                });
-                              }}
+                              type="button"
+                              onClick={() => setDeletingParticipant(p)}
                               className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -1394,6 +1435,7 @@ export const KafilahPesertaView: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             ) : (
               <p className="text-xs text-slate-400 py-6 text-center">
@@ -1404,140 +1446,131 @@ export const KafilahPesertaView: React.FC = () => {
         </AppModal>
       )}
 
-      {/* Modal Detail Lengkap Peserta (15 Atribut) */}
-      {detailParticipant && (
-        <AppModal
-          isOpen={Boolean(detailParticipant)}
-          onClose={() => setDetailParticipant(null)}
-          title={`Detail Peserta: ${detailParticipant.name}`}
-          subtitle={`ID Peserta: ${detailParticipant.participantId} · No Urut Administrasi: ${detailParticipant.adminSequenceNumber || '-'}`}
-          maxWidthClass="max-w-2xl"
-          footer={
-            <div className="flex justify-between items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  const p = detailParticipant;
-                  setDetailParticipant(null);
-                  handleOpenEditParticipant(p);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold rounded-lg"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit Data Peserta</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetailParticipant(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 rounded-lg"
-              >
-                Tutup
-              </button>
+      {/* Modal Detail Peserta: data dikelompokkan (Identitas, Asal, Undian per babak, Maqra) */}
+      {detailParticipant && (() => {
+        const dp = detailParticipant;
+        const lottery = lotteryOf(dp).number;
+        const history = stageLotteryHistory(dp.id, stageParticipations, stages);
+        const maqras = getParticipantStageQuestions(dp.id, dp.stageName);
+        const age = dp.birthDate ? ageFromBirthDate(dp.birthDate) : undefined;
+        const verifTone = dp.verificationStatus === 'Diverifikasi' ? 'green' : dp.verificationStatus === 'Ditolak' ? 'red' : 'amber';
+        const statusTone =
+          dp.status === 'Lolos' || dp.status === 'Final' ? 'green' : dp.status === 'Gugur' ? 'red' : dp.status === 'Berlangsung' ? 'amber' : 'gray';
+        const rows = (items: [string, React.ReactNode, string?][]) => (
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
+            {items.map(([k, v, testId]) => (
+              <div key={k} className="flex items-baseline justify-between gap-3 py-2.5 border-b border-slate-100 text-[13px]">
+                <dt className="text-slate-500 shrink-0">{k}</dt>
+                <dd className="font-semibold text-slate-900 text-right min-w-0 break-words" data-testid={testId}>
+                  {v || <span className="text-slate-300 font-normal">—</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        );
+        return (
+          <AppModal
+            isOpen
+            onClose={() => setDetailParticipant(null)}
+            icon={
+              <div className="w-[52px] h-[52px] rounded-md bg-emerald-800 text-white flex flex-col items-center justify-center leading-none">
+                <span className="text-[8.5px] font-semibold tracking-[0.06em] opacity-75 mb-1">UNDIAN</span>
+                <span className="font-mono font-bold text-[17px]">{lottery || '–'}</span>
+              </div>
+            }
+            title={dp.name}
+            subtitle={
+              <div>
+                <div className="truncate">{[dp.participantId, dp.kafilahName, dp.branchName].filter(Boolean).join(' · ')}</div>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {dp.verificationStatus && <StatusPill tone={verifTone}>{dp.verificationStatus}</StatusPill>}
+                  <StatusPill tone="blue">{dp.stageName}</StatusPill>
+                  <StatusPill tone={statusTone}>{dp.status}</StatusPill>
+                </div>
+              </div>
+            }
+            maxWidthClass="max-w-[720px]"
+            footer={
+              <>
+                <button type="button" onClick={() => setDetailParticipant(null)} className={ui.btnSecondary}>
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailParticipant(null);
+                    handleOpenEditParticipant(dp);
+                  }}
+                  className={ui.btnPrimary}
+                >
+                  <Edit3 className="w-4 h-4" />
+                  Edit data
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-5">
+              <section>
+                <h4 className={`${ui.sectionLabel} mb-1`}>Identitas</h4>
+                {rows([
+                  ['Nama ayah', dp.fatherName],
+                  ['Jenis kelamin', dp.gender],
+                  ['Tanggal lahir', dp.birthDate ? `${formatBirthDate(dp.birthDate)}${age !== undefined ? ` · ${age} tahun` : ''}` : '', 'detail-birth-date'],
+                  ['No. urut administrasi', dp.adminSequenceNumber],
+                  ['ID peserta', <span className="font-mono">{dp.participantId}</span>]
+                ])}
+              </section>
+              <section>
+                <h4 className={`${ui.sectionLabel} mb-1`}>Asal</h4>
+                {rows([
+                  ['Lembaga', dp.originInstitution],
+                  ['Kota / kabupaten', dp.originCity],
+                  ['Provinsi / daerah', dp.originRegion],
+                  [groupLabel, dp.kafilahName]
+                ])}
+              </section>
+              <section>
+                <h4 className={`${ui.sectionLabel} mb-2`}>Nomor undian per babak</h4>
+                <div className="flex flex-wrap gap-2" data-testid="detail-lottery-history">
+                  {(history.length > 0 ? history : [{ stageName: dp.stageName, number: lottery }]).map((h, i) => (
+                    <div key={`${h.stageName}-${i}`} className="rounded-md border border-slate-200 px-3 py-2 min-w-[96px]">
+                      <div className="text-xs text-slate-500">{h.stageName}</div>
+                      {h.number ? (
+                        <div className="font-mono font-bold text-base text-emerald-800 mt-0.5">#{h.number}</div>
+                      ) : (
+                        <div className="text-[13px] font-semibold text-slate-400 mt-0.5">Belum diundi</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <h4 className={`${ui.sectionLabel} mb-2`}>Maqra babak {dp.stageName}</h4>
+                {maqras.length === 0 ? (
+                  <p className="text-[13px] text-slate-400 rounded-lg border border-dashed border-slate-200 px-4 py-3">
+                    {dp.assignedMaqra || 'Belum ditetapkan.'}
+                  </p>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
+                    {maqras.map((raw, i) => {
+                      const q = enrichMaqra(raw, bankQuestions);
+                      return (
+                        <div key={`${q.questionId}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 text-[13px]">
+                          {q.code && <span className={ui.codeChip}>{q.code}</span>}
+                          <b className="font-semibold text-slate-900">{maqraFullLabel(q)}</b>
+                          {maqraPageLabel(q) && <span className="ml-auto text-slate-500 whitespace-nowrap">{maqraPageLabel(q)}</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             </div>
-          }
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">1. No Urut Administrasi</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">
-                {detailParticipant.adminSequenceNumber || '-'}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">2. ID Peserta</span>
-              <span className="font-mono font-bold text-emerald-800 mt-0.5 block">
-                {detailParticipant.participantId}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">3. Nama Peserta</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{detailParticipant.name}</span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">4. Nama Ayah</span>
-              <span className="font-semibold text-slate-800 mt-0.5 block">
-                {detailParticipant.fatherName || '-'}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">Tanggal Lahir / Usia</span>
-              <span className="font-semibold text-slate-800 mt-0.5 block" data-testid="detail-birth-date">
-                {detailParticipant.birthDate
-                  ? `${formatBirthDate(detailParticipant.birthDate)} (${ageFromBirthDate(detailParticipant.birthDate) ?? '-'} tahun)`
-                  : '-'}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">5. Jenis Kelamin</span>
-              <span className="font-semibold text-slate-800 mt-0.5 block">{detailParticipant.gender}</span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">6. Kota Asal</span>
-              <span className="font-semibold text-slate-800 mt-0.5 block">
-                {detailParticipant.originCity || '-'}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">7. Daerah Asal</span>
-              <span className="font-semibold text-slate-800 mt-0.5 block">
-                {detailParticipant.originRegion || '-'}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">8. Asal Pesantren / Sekolah</span>
-              <span className="font-semibold text-slate-800 mt-0.5 block">
-                {detailParticipant.originInstitution || '-'}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">9. Grup / Kafilah</span>
-              <span className="font-semibold text-slate-900 mt-0.5 block">
-                {detailParticipant.kafilahName}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">10. Cabang Lomba</span>
-              <span className="font-semibold text-slate-900 mt-0.5 block">
-                {detailParticipant.branchName}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">12. Babak Aktif</span>
-              <span className="font-mono font-bold text-emerald-800 mt-0.5 block">
-                {detailParticipant.stageName}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">13. Status Peserta</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{detailParticipant.status}</span>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-xs font-bold uppercase text-slate-400 block">14. Nomor Tampil / Undian</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">
-                {lotteryOf(detailParticipant).number || 'Belum diundi'}
-                <span className="ml-1 font-sans font-medium text-slate-500">(babak {detailParticipant.stageName})</span>
-              </span>
-              {stageLotteryHistory(detailParticipant.id, stageParticipations, stages).length > 1 && (
-                <span className="block mt-1 text-xs text-slate-600" data-testid="detail-lottery-history">
-                  {stageLotteryHistory(detailParticipant.id, stageParticipations, stages)
-                    .map((h) => `${h.stageName} ${h.number ? `#${h.number}` : '(belum diundi)'}`)
-                    .join(' · ')}
-                </span>
-              )}
-            </div>
-            <div className="sm:col-span-2 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
-              <span className="text-xs font-bold uppercase text-emerald-800 block">
-                15. Soal / Maqra yang Ditugaskan ({detailParticipant.stageName})
-              </span>
-              <span className="font-semibold text-slate-900 mt-0.5 block">
-                {detailParticipant.assignedMaqra || 'Belum Ditetapkan'}
-              </span>
-            </div>
-          </div>
-        </AppModal>
-      )}
+          </AppModal>
+        );
+      })()}
 
-      {/* Modal Tambah / Edit Peserta (15 Atribut Lengkap) */}
+      {/* Modal Tambah / Edit Peserta: dua bagian (Identitas, Pendaftaran lomba) */}
       {(isAddParticipantOpen || editingParticipant) && (
         <AppModal
           isOpen={Boolean(isAddParticipantOpen || editingParticipant)}
@@ -1545,278 +1578,258 @@ export const KafilahPesertaView: React.FC = () => {
             setIsAddParticipantOpen(false);
             setEditingParticipant(null);
           }}
-          title={editingParticipant ? `Edit Data Peserta: ${editingParticipant.name}` : 'Daftarkan Peserta Baru'}
-          subtitle="Seluruh pilihan Cabang, Babak, dan Grup bersumber langsung dari Master Data Kompetisi"
-          maxWidthClass="max-w-2xl"
+          title={editingParticipant ? 'Edit Data Peserta' : 'Daftarkan Peserta Baru'}
+          subtitle={
+            editingParticipant
+              ? `${editingParticipant.name} · ${editingParticipant.participantId}`
+              : 'Grup, cabang, dan babak diambil dari Master Data.'
+          }
+          maxWidthClass="max-w-[720px]"
+          footerStart={
+            <span>
+              <span className={ui.required}>*</span> wajib diisi
+            </span>
+          }
           footer={
-            <div className="flex justify-end gap-2">
+            <>
               <button
                 type="button"
                 onClick={() => {
                   setIsAddParticipantOpen(false);
                   setEditingParticipant(null);
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                className={ui.btnSecondary}
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                form="participant-full-form"
-                className="px-4 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg shadow-sm cursor-pointer"
-              >
+              <button type="submit" form="participant-full-form" className={ui.btnPrimary}>
+                {editingParticipant ? <CheckCircle2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 {editingParticipant ? 'Simpan Perubahan' : 'Daftarkan Peserta'}
               </button>
-            </div>
+            </>
           }
         >
-          <form id="participant-full-form" onSubmit={handleSubmitParticipantForm} className="space-y-4">
+          <form id="participant-full-form" onSubmit={handleSubmitParticipantForm} className="space-y-5">
             {partFormError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
+              <div className="px-3 py-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-[13px] rounded-lg flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span>{partFormError}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  1. No Urut Administrasi
-                </label>
-                <input
-                  type="text"
-                  value={partAdminSeq}
-                  onChange={(e) => setPartAdminSeq(e.target.value)}
-                  placeholder="Misal: ADM-001"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  2. ID Peserta *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={partIdCode}
-                  onChange={(e) => setPartIdCode(e.target.value)}
-                  placeholder="Misal: TLW-001"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <span className="block text-xs font-semibold text-slate-700 mb-1">14. Nomor Undian</span>
-                <div className="w-full px-3 py-2 text-xs border border-dashed border-slate-200 rounded-lg bg-slate-50 text-slate-600">
-                  {editingParticipant && lotteryOf(editingParticipant).number
-                    ? `#${lotteryOf(editingParticipant).number} (Babak ${editingParticipant.stageName})`
-                    : 'Belum diundi'}
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
-                    Nomor undian melekat pada babak. Atur di Bank Soal &amp; Maqra → Nomor Undian.
+            <section className="space-y-3">
+              <h4 className={ui.sectionTitle}>
+                <span className={ui.sectionNumber}>1</span>
+                Identitas
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block sm:col-span-2">
+                  <span className={ui.label}>
+                    Nama lengkap <span className={ui.required}>*</span>
                   </span>
+                  <input
+                    type="text"
+                    required
+                    value={partName}
+                    onChange={(e) => setPartName(e.target.value)}
+                    placeholder="Sesuai identitas"
+                    aria-label="Nama Lengkap Peserta"
+                    className={ui.input}
+                  />
+                </label>
+                <label className="block">
+                  <span className={ui.label}>Nama ayah</span>
+                  <input
+                    type="text"
+                    value={partFatherName}
+                    onChange={(e) => setPartFatherName(e.target.value)}
+                    placeholder="Mis. H. Abdullah"
+                    aria-label="Nama Ayah"
+                    className={ui.input}
+                  />
+                </label>
+                <div>
+                  <span className={ui.label}>
+                    Jenis kelamin <span className={ui.required}>*</span>
+                  </span>
+                  <div className="flex h-10 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Jenis kelamin">
+                    {(['Putra', 'Putri'] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        role="radio"
+                        aria-checked={partGender === g}
+                        onClick={() => setPartGender(g)}
+                        className={`flex-1 rounded-sm text-[13px] font-semibold transition-colors cursor-pointer ${
+                          partGender === g ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  3. Nama Lengkap Peserta *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={partName}
-                  onChange={(e) => setPartName(e.target.value)}
-                  placeholder="Nama lengkap sesuai identitas"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  5. Jenis Kelamin *
-                </label>
-                <select
-                  value={partGender}
-                  onChange={(e) => setPartGender(e.target.value as 'Putra' | 'Putri')}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none"
-                >
-                  <option value="Putra">Putra</option>
-                  <option value="Putri">Putri</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  4. Nama Ayah Kandung
-                </label>
-                <input
-                  type="text"
-                  value={partFatherName}
-                  onChange={(e) => setPartFatherName(e.target.value)}
-                  placeholder="Misal: H. Abdullah"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tanggal Lahir{' '}
-                  {ageFromBirthDate(partBirthDate) !== undefined && (
-                    <span className="font-normal text-slate-500">(usia {ageFromBirthDate(partBirthDate)} tahun)</span>
-                  )}
-                </label>
-                <input
-                  type="date"
-                  value={partBirthDate}
-                  max={new Date().toISOString().slice(0, 10)}
-                  onChange={(e) => setPartBirthDate(e.target.value)}
-                  aria-label="Tanggal Lahir"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  8. Asal Pesantren / Sekolah / Instansi
-                </label>
-                <input
-                  type="text"
-                  value={partOriginInstitution}
-                  onChange={(e) => setPartOriginInstitution(e.target.value)}
-                  placeholder="Misal: PP Al-Munawwir"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  6. Kota / Kabupaten Asal
-                </label>
-                <input
-                  type="text"
-                  value={partOriginCity}
-                  onChange={(e) => setPartOriginCity(e.target.value)}
-                  placeholder="Misal: Kota Bandung"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  7. Daerah / Provinsi Asal
-                </label>
-                <input
-                  type="text"
-                  value={partOriginRegion}
-                  onChange={(e) => setPartOriginRegion(e.target.value)}
-                  placeholder="Misal: Jawa Barat"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-emerald-700"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  9. Grup / Kafilah *
-                </label>
-                <select
-                  value={partKafilahId}
-                  onChange={(e) => setPartKafilahId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none"
-                >
-                  {activeKafilahs.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.name} ({k.code})
-                    </option>
-                  ))}
-                  {editingParticipant &&
-                    !activeKafilahs.some((k) => k.id === editingParticipant.kafilahId) && (
-                      <option value={editingParticipant.kafilahId}>
-                        {editingParticipant.kafilahName} (Historis)
-                      </option>
+                <label className="block">
+                  <span className={ui.label}>
+                    Tanggal lahir
+                    {ageFromBirthDate(partBirthDate) !== undefined && (
+                      <span className="font-normal text-slate-500"> · usia {ageFromBirthDate(partBirthDate)} tahun</span>
                     )}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  10. Cabang Musabaqah (Master Data) *
+                  </span>
+                  <input
+                    type="date"
+                    value={partBirthDate}
+                    max={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => setPartBirthDate(e.target.value)}
+                    aria-label="Tanggal Lahir"
+                    className={ui.input}
+                  />
+                  <span className={ui.help}>Usia dihitung otomatis dan tampil di layar Live.</span>
                 </label>
-                <select
-                  value={partBranchName}
-                  onChange={(e) => setPartBranchName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none"
-                >
-                  {activeCabangList.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                  {editingParticipant &&
-                    !activeCabangList.some((c) => c.name === editingParticipant.branchName) && (
-                      <option value={editingParticipant.branchName}>
-                        {editingParticipant.branchName} (Historis)
-                      </option>
-                    )}
-                </select>
+                <label className="block">
+                  <span className={ui.label}>Lembaga asal</span>
+                  <input
+                    type="text"
+                    value={partOriginInstitution}
+                    onChange={(e) => setPartOriginInstitution(e.target.value)}
+                    placeholder="Pesantren / sekolah / instansi"
+                    aria-label="Lembaga Asal"
+                    className={ui.input}
+                  />
+                </label>
+                <label className="block">
+                  <span className={ui.label}>Kota / kabupaten asal</span>
+                  <input
+                    type="text"
+                    value={partOriginCity}
+                    onChange={(e) => setPartOriginCity(e.target.value)}
+                    placeholder="Mis. Kota Bandung"
+                    aria-label="Kota Asal"
+                    className={ui.input}
+                  />
+                </label>
+                <label className="block">
+                  <span className={ui.label}>Provinsi / daerah asal</span>
+                  <input
+                    type="text"
+                    value={partOriginRegion}
+                    onChange={(e) => setPartOriginRegion(e.target.value)}
+                    placeholder="Mis. Jawa Barat"
+                    aria-label="Provinsi Asal"
+                    className={ui.input}
+                  />
+                </label>
               </div>
-            </div>
+            </section>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  12. Babak Aktif (Master Data) *
-                </label>
-                <select
-                  value={partStageName}
-                  onChange={(e) => setPartStageName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none"
-                >
-                  {/* Hanya babak milik cabang terpilih (atau babak umum), tanpa nama kembar */}
-                  {stagesForSelectedBranch.length === 0 && (
-                    <option value="">Cabang ini belum punya babak</option>
-                  )}
-                  {stagesForSelectedBranch.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                  {editingParticipant &&
-                    !stagesForSelectedBranch.includes(editingParticipant.stageName) && (
-                      <option value={editingParticipant.stageName}>
-                        {editingParticipant.stageName} (Historis)
-                      </option>
-                    )}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  13. Status Peserta
-                </label>
-                <select
-                  value={partStatus}
-                  onChange={(e) =>
-                    setPartStatus(
-                      e.target.value as 'Menunggu' | 'Berlangsung' | 'Lolos' | 'Gugur' | 'Final'
-                    )
-                  }
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none"
-                >
-                  <option value="Menunggu">Menunggu</option>
-                  <option value="Berlangsung">Berlangsung</option>
-                  <option value="Lolos">Lolos</option>
-                  <option value="Gugur">Gugur</option>
-                  <option value="Final">Final</option>
-                </select>
-              </div>
-            </div>
+            <div className="h-px bg-slate-100" />
 
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600">
-              <span className="font-bold text-slate-800">15. Soal / Maqra Ditugaskan: </span>
-              {editingParticipant
-                ? editingParticipant.assignedMaqra || 'Belum Ditetapkan'
-                : 'Penetapan maqra dilakukan melalui modul Bank Soal (undian acak Fisher-Yates atau penetapan manual per babak).'}
+            <section className="space-y-3">
+              <h4 className={ui.sectionTitle}>
+                <span className={ui.sectionNumber}>2</span>
+                Pendaftaran lomba
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    {groupLabel.split('/')[0].trim() || 'Grup'} <span className={ui.required}>*</span>
+                  </span>
+                  <select value={partKafilahId} onChange={(e) => setPartKafilahId(e.target.value)} aria-label="Grup / Kafilah" className={ui.input}>
+                    {activeKafilahs.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name} ({k.code})
+                      </option>
+                    ))}
+                    {editingParticipant && !activeKafilahs.some((k) => k.id === editingParticipant.kafilahId) && (
+                      <option value={editingParticipant.kafilahId}>{editingParticipant.kafilahName} (Historis)</option>
+                    )}
+                  </select>
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Cabang <span className={ui.required}>*</span>
+                  </span>
+                  <select value={partBranchName} onChange={(e) => setPartBranchName(e.target.value)} aria-label="Cabang" className={ui.input}>
+                    {activeCabangList.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                    {editingParticipant && !activeCabangList.some((c) => c.name === editingParticipant.branchName) && (
+                      <option value={editingParticipant.branchName}>{editingParticipant.branchName} (Historis)</option>
+                    )}
+                  </select>
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Babak <span className={ui.required}>*</span>
+                  </span>
+                  <select value={partStageName} onChange={(e) => setPartStageName(e.target.value)} aria-label="Babak" className={ui.input}>
+                    {/* Hanya babak milik cabang terpilih (atau babak umum), tanpa nama kembar */}
+                    {stagesForSelectedBranch.length === 0 && <option value="">Cabang ini belum punya babak</option>}
+                    {stagesForSelectedBranch.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                    {editingParticipant && !stagesForSelectedBranch.includes(editingParticipant.stageName) && (
+                      <option value={editingParticipant.stageName}>{editingParticipant.stageName} (Historis)</option>
+                    )}
+                  </select>
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    ID peserta <span className={ui.required}>*</span>
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={partIdCode}
+                    onChange={(e) => setPartIdCode(e.target.value)}
+                    placeholder="Mis. TLW-001"
+                    aria-label="ID Peserta"
+                    className={`${ui.input} font-mono`}
+                  />
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>No. urut administrasi</span>
+                  <input
+                    type="text"
+                    value={partAdminSeq}
+                    onChange={(e) => setPartAdminSeq(e.target.value)}
+                    placeholder="Mis. ADM-001"
+                    aria-label="No Urut Administrasi"
+                    className={`${ui.input} font-mono`}
+                  />
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>Status peserta</span>
+                  <select
+                    value={partStatus}
+                    onChange={(e) => setPartStatus(e.target.value as 'Menunggu' | 'Berlangsung' | 'Lolos' | 'Gugur' | 'Final')}
+                    aria-label="Status Peserta"
+                    className={ui.input}
+                  >
+                    <option value="Menunggu">Menunggu</option>
+                    <option value="Berlangsung">Berlangsung</option>
+                    <option value="Lolos">Lolos</option>
+                    <option value="Gugur">Gugur</option>
+                    <option value="Final">Final</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+
+            <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[12.5px] text-slate-600">
+              <Info className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />
+              <span>
+                {editingParticipant && lotteryOf(editingParticipant).number ? (
+                  <>
+                    Nomor undian babak {editingParticipant.stageName}: <b className="font-mono">#{lotteryOf(editingParticipant).number}</b>.{' '}
+                  </>
+                ) : null}
+                Nomor undian dan maqra diberikan per babak di <b>Bank Soal &amp; Maqra</b> (undian atau atur manual).
+              </span>
             </div>
           </form>
         </AppModal>
@@ -1831,43 +1844,41 @@ export const KafilahPesertaView: React.FC = () => {
           title="Import Data Peserta dari Excel (.xlsx)"
           subtitle="Validasi otomatis terhadap Master Data Grup/Kafilah, Cabang, dan Babak sebelum disimpan"
           maxWidthClass="max-w-3xl"
+          footerStart={
+            importValidation && importValidation.errors.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadImportErrorReport(importValidation.errors, 'Error_Import_Peserta_MTQ.xlsx')
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh Laporan Baris Error ({importValidation.errors.length})</span>
+              </button>
+            ) : undefined
+          }
           footer={
-            <div className="flex items-center justify-between">
-              <div>
-                {importValidation && importValidation.errors.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadImportErrorReport(importValidation.errors, 'Error_Import_Peserta_MTQ.xlsx')
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Unduh Laporan Baris Error ({importValidation.errors.length})</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsImportModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={!importValidation || importValidation.validRows.length === 0 || isImporting}
-                  onClick={handleCommitExcelImport}
-                  data-testid="commit-participant-import-btn"
-                  className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg"
-                >
-                  {isImporting
-                    ? 'Mengimpor...'
-                    : `Simpan ${importValidation?.validRows.length || 0} Baris Valid`}
-                </button>
-              </div>
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!importValidation || importValidation.validRows.length === 0 || isImporting}
+                onClick={handleCommitExcelImport}
+                data-testid="commit-participant-import-btn"
+                className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+              >
+                {isImporting
+                  ? 'Mengimpor...'
+                  : `Simpan ${importValidation?.validRows.length || 0} Baris Valid`}
+              </button>
+            </>
           }
         >
           <div className="space-y-4">
@@ -1961,7 +1972,7 @@ export const KafilahPesertaView: React.FC = () => {
                     <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
                       Pratinjau Peserta Valid ({importValidation.validRows.length})
                     </div>
-                    <div className="max-h-48 overflow-y-auto">
+                    <div className="max-h-48 overflow-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                           <tr>
@@ -2018,39 +2029,37 @@ export const KafilahPesertaView: React.FC = () => {
           title="Import Data Grup dari Excel (.xlsx)"
           subtitle="Impor grup lebih dulu, lalu impor peserta. Kode grup yang sudah ada diperbarui, bukan digandakan."
           maxWidthClass="max-w-3xl"
+          footerStart={
+            kafilahImportValidation && kafilahImportValidation.errors.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => downloadImportErrorReport(kafilahImportValidation.errors, 'Error_Import_Grup_MTQ.xlsx')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh Laporan Baris Error ({kafilahImportValidation.errors.length})</span>
+              </button>
+            ) : undefined
+          }
           footer={
-            <div className="flex items-center justify-between">
-              <div>
-                {kafilahImportValidation && kafilahImportValidation.errors.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => downloadImportErrorReport(kafilahImportValidation.errors, 'Error_Import_Grup_MTQ.xlsx')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Unduh Laporan Baris Error ({kafilahImportValidation.errors.length})</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsKafilahImportOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={!kafilahImportValidation || kafilahImportValidation.validRows.length === 0 || isImportingKafilah}
-                  onClick={handleCommitKafilahImport}
-                  data-testid="commit-kafilah-import-btn"
-                  className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg"
-                >
-                  {isImportingKafilah ? 'Mengimpor...' : `Impor ${kafilahImportValidation?.validRows.length || 0} Grup Valid`}
-                </button>
-              </div>
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsKafilahImportOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!kafilahImportValidation || kafilahImportValidation.validRows.length === 0 || isImportingKafilah}
+                onClick={handleCommitKafilahImport}
+                data-testid="commit-kafilah-import-btn"
+                className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+              >
+                {isImportingKafilah ? 'Mengimpor...' : `Impor ${kafilahImportValidation?.validRows.length || 0} Grup Valid`}
+              </button>
+            </>
           }
         >
           <div className="space-y-4">
@@ -2120,7 +2129,7 @@ export const KafilahPesertaView: React.FC = () => {
                     <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
                       Pratinjau Grup Valid ({kafilahImportValidation.validRows.length})
                     </div>
-                    <div className="max-h-48 overflow-y-auto">
+                    <div className="max-h-48 overflow-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                           <tr>
@@ -2389,6 +2398,61 @@ export const KafilahPesertaView: React.FC = () => {
           </div>
         </AppModal>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingKafilah)}
+        onClose={() => setDeletingKafilah(null)}
+        onConfirm={() => {
+          if (!deletingKafilah) return;
+          const res = deleteKafilah(deletingKafilah.id);
+          if (res.success && selectedKafilah?.id === deletingKafilah.id) {
+            setSelectedKafilah(null);
+          }
+          setFeedbackMessage({
+            type: res.success ? 'success' : 'error',
+            text: res.message
+          });
+          setDeletingKafilah(null);
+        }}
+        title={`Hapus ${groupLabel}?`}
+        description={
+          deletingKafilah ? (
+            <>
+              Data grup <strong>{deletingKafilah.name}</strong>{' '}
+              <span className="font-mono text-xs text-slate-500">({deletingKafilah.code})</span> akan dihapus.
+              Tindakan ini tidak dapat dibatalkan.
+            </>
+          ) : null
+        }
+        confirmLabel="Ya, Hapus Grup"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingParticipant)}
+        onClose={() => setDeletingParticipant(null)}
+        onConfirm={() => {
+          if (!deletingParticipant) return;
+          const res = deleteParticipant(deletingParticipant.id);
+          setFeedbackMessage({
+            type: res.success ? 'success' : 'error',
+            text: res.message
+          });
+          setDeletingParticipant(null);
+        }}
+        title="Hapus Data Peserta?"
+        description={
+          deletingParticipant ? (
+            <>
+              Peserta <strong>{deletingParticipant.name}</strong>{' '}
+              <span className="font-mono text-xs text-slate-500">({deletingParticipant.participantId})</span> akan
+              dihapus dari daftar peserta. Tindakan ini tidak dapat dibatalkan.
+            </>
+          ) : null
+        }
+        confirmLabel="Ya, Hapus Peserta"
+        variant="danger"
+      />
     </div>
   );
 };

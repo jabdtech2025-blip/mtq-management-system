@@ -12,7 +12,7 @@ test.describe('E2E: Lembar Penilaian Dewan Hakim, Dual Panel & Anotasi Mushaf', 
     await expect(page.getByText(/Monitoring Penilaian Dewan Hakim/i).first()).toBeVisible();
 
     // Verifikasi statistik penugasan penilaian
-    await expect(page.getByText(/Total Ditugaskan/i).first()).toBeVisible();
+    await expect(page.getByText(/Ditugaskan/i).first()).toBeVisible();
 
     // Verifikasi tombol buka penilaian untuk peserta
     const openScoringBtns = page.getByRole('button', { name: /Mulai Menilai|Lanjut Menilai|Lihat Lembar/i });

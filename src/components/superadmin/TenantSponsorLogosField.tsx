@@ -81,7 +81,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 {safeTenantLogoUrl(logo.url) ? (
                   <img src={logo.url} alt={logo.name || `Logo ${i + 1}`} className="w-full h-full object-contain" />
                 ) : (
-                  <span className="text-[10px] text-rose-600">Tidak valid</span>
+                  <span className="text-[11px] text-rose-600">Tidak valid</span>
                 )}
               </div>
               <input
@@ -92,7 +92,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 onChange={(e) => onChange(value.map((l, j) => (j === i ? { ...l, name: e.target.value } : l)))}
                 placeholder="Nama (opsional)"
                 aria-label={`Nama logo pendukung ${i + 1}`}
-                className="mt-1 w-full px-1.5 py-1 text-[10px] border border-slate-200 rounded"
+                className="mt-1 w-full px-1.5 py-1 text-[11px] border border-slate-200 rounded"
               />
               <div className="mt-1 flex items-center justify-between">
                 <button type="button" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label="Geser ke kiri" className="p-0.5 text-slate-500 hover:text-slate-800 disabled:opacity-30 cursor-pointer">

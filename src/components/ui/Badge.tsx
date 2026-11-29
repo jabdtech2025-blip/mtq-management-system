@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'primary';
+export type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'primary' | 'purple';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
@@ -14,7 +14,8 @@ const badgeVariantClasses: Record<BadgeVariant, string> = {
   danger: 'bg-rose-50 text-rose-800 border-rose-200',
   info: 'bg-sky-50 text-sky-800 border-sky-200',
   neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-  primary: 'bg-emerald-800 text-white border-emerald-800'
+  primary: 'bg-emerald-800 text-white border-emerald-800',
+  purple: 'bg-purple-50 text-purple-800 border-purple-200'
 };
 
 const dotVariantClasses: Record<BadgeVariant, string> = {
@@ -23,7 +24,8 @@ const dotVariantClasses: Record<BadgeVariant, string> = {
   danger: 'bg-rose-600',
   info: 'bg-sky-600',
   neutral: 'bg-slate-500',
-  primary: 'bg-emerald-200'
+  primary: 'bg-emerald-200',
+  purple: 'bg-purple-600'
 };
 
 /**
@@ -80,7 +82,7 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm border text-xs font-bold leading-snug shrink-0 ${badgeVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-bold leading-snug shrink-0 ${badgeVariantClasses[variant]} ${className}`}
       {...rest}
     >
       {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotVariantClasses[variant]}`} />}

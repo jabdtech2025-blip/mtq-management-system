@@ -26,7 +26,7 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
 
     // Verifikasi petunjuk pendaftaran langsung tanpa logout sesi aktif
     await expect(
-      page.getByText(/Jika diisi, sistem akan langsung mendaftarkan akun di auth\.users dan public\.profiles/i)
+      page.getByText(/Jika diisi, sistem akan langsung membuat akun login dengan kata sandi ini/i)
     ).toBeVisible();
 
     // Tutup modal
@@ -49,9 +49,9 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await expect(page.getByText(/Manajemen Akun Global/i)).toBeVisible();
     await expect(page.getByText(/Superadmin Platform/i).first()).toBeVisible();
 
-    // Verifikasi dropdown filter tenant mencakup "Belum Ditugaskan (Tabel Profiles)"
+    // Verifikasi dropdown filter tenant mencakup "Belum Ditugaskan ke Penyelenggara"
     const tenantFilter = page.locator('select').nth(1);
-    await expect(tenantFilter).toContainText(/Belum Ditugaskan \(Tabel Profiles\)/i);
+    await expect(tenantFilter).toContainText(/Belum Ditugaskan ke Penyelenggara/i);
 
     // Buka modal Tambah Akun Baru
     await page.getByRole('button', { name: /Tambah Akun Baru/i }).click();

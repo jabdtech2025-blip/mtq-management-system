@@ -153,8 +153,9 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
           <button
             key={s.id}
             type="button"
+            aria-pressed={selected?.id === s.id}
             onClick={() => chooseSession(s.stageId)}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${
               selected?.id === s.id
                 ? 'bg-emerald-200 border-emerald-200 text-emerald-950'
                 : 'border-emerald-200/40 text-emerald-50 hover:bg-white/10'

@@ -95,26 +95,26 @@ export const CopyErrorCategoriesModal: React.FC<{
       subtitle="Kategori dicocokkan ke bidang dengan nama yang sama di rubrik tujuan. Salinan mendapat kode baru karena kode kategori harus unik."
       icon={<Copy className="w-5 h-5" />}
       maxWidthClass="max-w-3xl"
+      footerStart={
+        <span>
+          {target ? `${chosen.length} dari ${copyable.length} kategori dipilih` : 'Pilih rubrik tujuan'}
+        </span>
+      }
       footer={
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-500">
-            {target ? `${chosen.length} dari ${copyable.length} kategori dipilih` : 'Pilih rubrik tujuan'}
-          </span>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
-              Batal
-            </button>
-            <button
-              type="button"
-              disabled={busy || chosen.length === 0}
-              onClick={runCopy}
-              data-testid="copy-categories-submit"
-              className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
-            >
-              Salin {chosen.length} Kategori
-            </button>
-          </div>
-        </div>
+        <>
+          <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={busy || chosen.length === 0}
+            onClick={runCopy}
+            data-testid="copy-categories-submit"
+            className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+          >
+            Salin {chosen.length} Kategori
+          </button>
+        </>
       }
     >
       <div className="space-y-4 text-xs">
@@ -171,7 +171,7 @@ export const CopyErrorCategoriesModal: React.FC<{
           <p className="text-slate-500">Rubrik sumber belum punya kategori kesalahan yang terhubung ke bidangnya.</p>
         ) : (
           <div className="border border-slate-200 rounded-xl overflow-hidden">
-            <div className="max-h-80 overflow-y-auto">
+            <div className="max-h-80 overflow-auto">
               <table className="w-full text-left">
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
                   <tr>

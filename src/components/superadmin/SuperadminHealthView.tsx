@@ -18,7 +18,7 @@ import {
   PlatformHealthCheckItem,
   PlatformHealthCheckKey
 } from '../../types/mtq';
-import { Button, Badge, Checkbox } from '../ui';
+import { Button, Badge, Checkbox, PageHeader } from '../ui';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { INITIAL_ERROR_CATEGORIES } from '../../data/mockData';
@@ -32,33 +32,33 @@ interface ManualHealthCheckDefinition {
 const MANUAL_HEALTH_CHECKS: ManualHealthCheckDefinition[] = [
   {
     id: 'db_point_in_time_recovery',
-    label: 'Point-in-Time Recovery (PITR) & Cadangan Otomatis Supabase Aktif',
+    label: 'PITR & Cadangan Otomatis Supabase Aktif',
     description:
-      'Pastikan database backup otomatis atau PITR telah diaktifkan pada dashboard Supabase (Database → Backups) untuk mencegah kehilangan data nilai saat insiden operasional.'
+      'Aktifkan backup otomatis atau PITR di Database → Backups untuk menjaga keamanan data nilai.'
   },
   {
     id: 'auth_email_rate_limit',
-    label: 'Rate Limiting dan Proteksi Brute-Force Auth Supabase',
+    label: 'Rate Limiting Auth Supabase Proporsional',
     description:
-      'Periksa apakah rate limit autentikasi (Authentication → Rate Limits) diatur secara proporsional agar dewan hakim tidak terblokir saat login massal di venue.'
+      'Sesuaikan Authentication → Rate Limits agar dewan hakim tidak terblokir saat login massal.'
   },
   {
     id: 'self_signup_disabled',
-    label: 'Pendaftaran Mandiri Supabase Auth Dinonaktifkan',
+    label: 'Pendaftaran Mandiri Supabase Dinonaktifkan',
     description:
-      'Pastikan "Allow new users to sign up" dimatikan (Authentication → Sign In / Providers). Akun hanya dibuat lewat undangan administrator.'
+      'Matikan "Allow new users to sign up" di Authentication → Providers agar akun hanya lewat undangan admin.'
   },
   {
     id: 'realtime_publication',
     label: 'Realtime Supabase Aktif untuk Rekap Nilai',
     description:
-      'Pastikan migrasi 20261119 sudah dijalankan sehingga tabel judge_assessments, stage_participations, dan stages terdaftar di publikasi supabase_realtime (Database → Publications). Tanpa ini, rekap tidak ter-update otomatis.'
+      'Pastikan publikasi Realtime aktif pada tabel penilaian, partisipasi, dan babak lomba.'
   },
   {
     id: 'auth_redirect_urls',
-    label: 'Site URL / Redirect URLs Supabase Auth sudah memuat /app',
+    label: 'Site URL / Redirect URLs Auth Memuat /app',
     description:
-      'Pastikan Site URL dan Redirect URLs di Authentication → URL Configuration telah mencantumkan rute /app untuk pemulihan kata sandi dan undangan.'
+      'Cantumkan rute /app pada Authentication → URL Configuration untuk undangan dan reset sandi.'
   }
 ];
 
@@ -156,12 +156,12 @@ export const SuperadminHealthView: React.FC = () => {
     return [
       {
         key: 'schema_version',
-        label: 'Integritas Riwayat Migrasi Skema Database (app_schema_versions)',
+        label: 'Integritas Riwayat Migrasi Skema Database',
         status: 'ok',
         count: schemaDetail.length,
         detail: schemaDetail,
         how_to_fix:
-          'Seluruh migrasi skema terpantau berurutan dan terdaftar resmi pada app_schema_versions.'
+          'Seluruh migrasi skema terpantau berurutan dan terdaftar resmi pada catatan riwayat skema database.'
       },
       {
         key: 'unmapped_error_categories',
@@ -176,7 +176,7 @@ export const SuperadminHealthView: React.FC = () => {
           tenant_name: tenantMap.get(c.tenantId) || 'Template Nasional'
         })),
         how_to_fix:
-          'Buka Master Data & Rubrik, edit kategori kesalahan, lalu hubungkan ke RubricField atau RubricCriterion yang sesuai.'
+          'Buka Master Data & Rubrik, edit kategori kesalahan, lalu hubungkan ke bidang atau kriteria rubrik yang sesuai.'
       },
       {
         key: 'borrowed_maqra_sheets',
@@ -234,7 +234,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'site_settings_missing',
-        label: 'Konfigurasi SEO & Metadata Situs (site_settings) Lengkap',
+        label: 'Konfigurasi SEO & Metadata Situs Lengkap',
         status: siteSettingsMissing.length > 0 ? 'warning' : 'ok',
         count: siteSettingsMissing.length,
         detail: siteSettingsMissing,
@@ -357,39 +357,31 @@ export const SuperadminHealthView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header Halaman Khusus Health Check */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold text-purple-800 uppercase tracking-widest bg-purple-50 px-2.5 py-1 rounded-sm border border-purple-200">
-            Diagnostik Integritas Platform
-          </span>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-            Kesehatan Sistem (Health Check)
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Pemeriksaan otomatis 9 indikator database, integritas skema, dan checklist keamanan infrastruktur.
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          loading={isCheckingHealth}
-          onClick={() => void runHealthCheck()}
-          data-testid="health-recheck-btn"
-        >
-          <RefreshCw className="w-4 h-4" />
-          <span>Periksa Ulang Sekarang</span>
-        </Button>
-      </div>
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Kesehatan Sistem"
+        badge={<Badge variant="purple">Diagnostik Integritas Platform</Badge>}
+        description="Diagnostik otomatis integritas database dan checklist keamanan infrastruktur."
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            loading={isCheckingHealth}
+            onClick={() => void runHealthCheck()}
+            data-testid="health-recheck-btn"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Periksa Ulang Sekarang</span>
+          </Button>
+        }
+      />
 
       {/* Kartu Ringkasan Status */}
       <section
         aria-label="Health Dashboard Platform"
         data-testid="platform-health-dashboard"
-        className="bg-white rounded-lg border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5"
+        className="bg-white rounded-lg border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -420,13 +412,13 @@ export const SuperadminHealthView: React.FC = () => {
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
-                Kritis (Critical)
+                Kritis
               </p>
               <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
                 {criticalCount}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Masalah skema / integritas nilai
+                Gangguan skema / nilai
               </p>
             </div>
             <XCircle
@@ -446,13 +438,13 @@ export const SuperadminHealthView: React.FC = () => {
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                Peringatan (Warning)
+                Peringatan
               </p>
               <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
                 {warningCount}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Perlu tindak lanjut sebelum lomba
+                Perlu ditindaklanjuti
               </p>
             </div>
             <AlertTriangle
@@ -468,13 +460,13 @@ export const SuperadminHealthView: React.FC = () => {
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                Sehat / Normal (OK)
+                Normal
               </p>
               <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
                 {okCount}
               </p>
               <p className="text-xs text-emerald-700 mt-0.5">
-                Pemeriksaan lolos tanpa temuan
+                Lolos tanpa temuan
               </p>
             </div>
             <CheckCircle2 className="w-8 h-8 shrink-0 text-emerald-600" />
@@ -485,10 +477,10 @@ export const SuperadminHealthView: React.FC = () => {
         <div className="space-y-2 pt-2">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Daftar Pemeriksaan Otomatis Database ({healthItems.length} Indikator)
+              Pemeriksaan Otomatis Database ({healthItems.length} Indikator)
             </h2>
             <span className="text-xs text-slate-400">
-              Klik baris untuk melihat detail & langkah perbaikan
+              Klik baris untuk detail & perbaikan
             </span>
           </div>
 
@@ -532,9 +524,6 @@ export const SuperadminHealthView: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-slate-900 truncate">
                           {item.label}
-                        </p>
-                        <p className="text-xs font-mono text-slate-400">
-                          {item.key}
                         </p>
                       </div>
                     </div>
