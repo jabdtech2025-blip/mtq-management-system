@@ -2,8 +2,10 @@
  * Sumber gambar halaman Mushaf Madinah (604 halaman).
  *
  * Urutan sumber:
- * 1. LOKAL  : /mushaf/page001.webp … page604.webp (di folder public/mushaf/ proyek) — HANYA bila tersedia.
- * 2. Pihak ketiga: android.quran.com, lalu everyayah.com (cadangan).
+ * 1. R2     : https://mushaf.mtqsystem.web.id/page001.webp … page604.webp (bucket Cloudflare R2 publik).
+ *             Alamat dasar bisa diganti lewat VITE_MUSHAF_BASE_URL; isi kosong ("") untuk menonaktifkan.
+ * 2. LOKAL  : /mushaf/page001.webp … page604.webp (di folder public/mushaf/ proyek) — HANYA bila tersedia.
+ * 3. Pihak ketiga: android.quran.com, lalu everyayah.com (cadangan).
  *
  * Ketersediaan gambar lokal diperiksa SEKALI per sesi dengan meminta halaman 1.
  * Bila folder public/mushaf/ tidak ada, server mengembalikan index.html (rewrite SPA) atau 404,
@@ -12,12 +14,28 @@
 
 export const MUSHAF_TOTAL_PAGES = 604;
 export const LOCAL_MUSHAF_BASE = '/mushaf';
+export const DEFAULT_R2_MUSHAF_BASE = 'https://mushaf.mtqsystem.web.id';
+
+const env = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {}) as Record<string, string | undefined>;
+
+/** Normalisasi alamat dasar R2: buang garis miring di akhir; kosong = nonaktif. */
+export const normalizeMushafBase = (value: string | undefined): string | null => {
+  if (value === undefined) return DEFAULT_R2_MUSHAF_BASE;
+  const trimmed = value.trim().replace(/\/+$/, '');
+  if (!trimmed) return null;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+};
+
+export const R2_MUSHAF_BASE: string | null = normalizeMushafBase(env.VITE_MUSHAF_BASE_URL);
 
 const SESSION_KEY = 'mtq_mushaf_local_available_v1';
 
 export const padMushafPage = (page: number): string => String(page).padStart(3, '0');
 
 export const localMushafUrl = (page: number): string => `${LOCAL_MUSHAF_BASE}/page${padMushafPage(page)}.webp`;
+
+export const r2MushafUrl = (page: number, base: string | null = R2_MUSHAF_BASE): string | null =>
+  base ? `${base}/page${padMushafPage(page)}.webp` : null;
 
 export const remoteMushafUrls = (page: number): string[] => {
   const pad = padMushafPage(page);
@@ -28,8 +46,17 @@ export const remoteMushafUrls = (page: number): string[] => {
 };
 
 /** Daftar sumber berurutan untuk satu halaman. */
-export const getMushafPageSources = (page: number, hasLocal: boolean): string[] =>
-  hasLocal ? [localMushafUrl(page), ...remoteMushafUrls(page)] : remoteMushafUrls(page);
+export const getMushafPageSources = (
+  page: number,
+  hasLocal: boolean,
+  base: string | null = R2_MUSHAF_BASE
+): string[] => {
+  const sources: string[] = [];
+  const r2 = r2MushafUrl(page, base);
+  if (r2) sources.push(r2);
+  if (hasLocal) sources.push(localMushafUrl(page));
+  return [...sources, ...remoteMushafUrls(page)];
+};
 
 let cachedResult: boolean | null = null;
 let pending: Promise<boolean> | null = null;

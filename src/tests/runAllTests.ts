@@ -2,6 +2,7 @@ import { runDomainTests } from './domainRules.test';
 import { runSupabaseTests } from './supabaseRules.test';
 import { runMultiBranchTests } from './multiBranch.test';
 import { runImportParserTests } from './importParser.test';
+import { runMushafSourceTests } from './mushafSource.test';
 
 async function main() {
   console.log('===========================================================');
@@ -14,11 +15,12 @@ async function main() {
   const supabaseRes = await runSupabaseTests();
   const multiBranchRes = runMultiBranchTests();
   const importRes = await runImportParserTests();
+  const mushafRes = runMushafSourceTests();
   const duration = Date.now() - startTime;
 
-  const allResults = [...domainRes.results, ...supabaseRes.results, ...multiBranchRes.results, ...importRes.results];
-  const totalPassed = domainRes.passed + supabaseRes.passed + multiBranchRes.passed + importRes.passed;
-  const totalFailed = domainRes.failed + supabaseRes.failed + multiBranchRes.failed + importRes.failed;
+  const allResults = [...domainRes.results, ...supabaseRes.results, ...multiBranchRes.results, ...importRes.results, ...mushafRes.results];
+  const totalPassed = domainRes.passed + supabaseRes.passed + multiBranchRes.passed + importRes.passed + mushafRes.passed;
+  const totalFailed = domainRes.failed + supabaseRes.failed + multiBranchRes.failed + importRes.failed + mushafRes.failed;
 
   allResults.forEach((res) => {
     if (res.success) {

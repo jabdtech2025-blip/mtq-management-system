@@ -126,6 +126,24 @@ export default defineConfig(() => {
                 }
               }
             },
+            // Halaman mushaf dari bucket Cloudflare R2 (sumber utama). Gambar tidak pernah berubah,
+            // jadi cukup CacheFirst. Bucket mengirim header CORS, tetapi <img> tetap bisa
+            // menghasilkan respons opaque (status 0), jadi keduanya diterima.
+            {
+              // Cocok untuk alamat R2 apa pun (VITE_MUSHAF_BASE_URL bisa diganti): file pageNNN.webp lintas-domain.
+              urlPattern: ({ url, sameOrigin }) => !sameOrigin && /\/page\d{3}\.webp$/i.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'mushaf-r2',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 60
+                },
+                cacheableResponse: {
+                  statuses: [0, 200]
+                }
+              }
+            },
             // Halaman mushaf dari pihak ketiga (cadangan). Disimpan agar tetap tampil saat Wi-Fi putus.
             // Respons lintas-domain bersifat "opaque" (status 0) dan memakan kuota lebih besar, jadi dibatasi.
             {

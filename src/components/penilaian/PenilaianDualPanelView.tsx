@@ -213,7 +213,7 @@ export const PenilaianDualPanelView: React.FC = () => {
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [isClearPageModalOpen, setIsClearPageModalOpen] = useState(false);
 
-  // Sumber gambar mushaf: file lokal public/mushaf/*.webp BILA tersedia, selain itu pihak ketiga
+  // Sumber gambar mushaf: R2 (mushaf.mtqsystem.web.id), lalu file lokal public/mushaf/*.webp bila ada, lalu pihak ketiga
   const [hasLocalMushaf, setHasLocalMushaf] = useState<boolean | null>(() => getKnownLocalMushafAvailability());
   useEffect(() => {
     if (hasLocalMushaf !== null) return;

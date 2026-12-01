@@ -3,7 +3,7 @@ import { detectLocalMushaf, getKnownLocalMushafAvailability, getMushafPageSource
 import { LiveDisplay, formatLiveMaqra, liveMushafPages } from '../services/liveScoring';
 import { DEFAULT_LIVE_SETTINGS, LiveSettings } from './liveSettings';
 
-/** Satu halaman mushaf dengan sumber cadangan (lokal → pihak ketiga). */
+/** Satu halaman mushaf dengan sumber cadangan (R2 → lokal → pihak ketiga). */
 const MushafPageImage: React.FC<{ page: number; hasLocal: boolean }> = ({ page, hasLocal }) => {
   const sources = getMushafPageSources(page, hasLocal);
   const [index, setIndex] = useState(0);

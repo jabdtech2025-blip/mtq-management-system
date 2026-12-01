@@ -102,11 +102,16 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await toggleTenantBtn.click();
     await expect(page.getByText(/berhasil diubah menjadi Nonaktif/i)).toBeVisible();
 
-    // Aktifkan kembali
-    const activateTenantBtn = page.getByTitle(/Aktifkan Penyelenggara MTQ/i).first();
+    // Aktifkan kembali. Filter bawaan hanya menampilkan penyelenggara Aktif,
+    // jadi pindah dulu ke filter Nonaktif / Arsip. Judul dicocokkan persis
+    // agar tidak tertukar dengan tombol "Nonaktifkan Penyelenggara MTQ".
+    const tenantStatusFilter = page.getByLabel('Filter Status Penyelenggara');
+    await tenantStatusFilter.selectOption('Nonaktif');
+    const activateTenantBtn = page.getByTitle('Aktifkan Penyelenggara MTQ', { exact: true }).first();
     await expect(activateTenantBtn).toBeVisible();
     await activateTenantBtn.click();
     await expect(page.getByText(/berhasil diubah menjadi Aktif/i)).toBeVisible();
+    await tenantStatusFilter.selectOption('Aktif');
 
     // Verifikasi tombol Hapus Penyelenggara MTQ membuka modal konfirmasi
     const deleteTenantBtn = page.getByTitle(/Hapus Penyelenggara MTQ/i).first();
@@ -121,13 +126,14 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await expect(page.getByRole('heading',{name:/^Akun$/})).toBeVisible();
 
     // Verifikasi tombol Nonaktifkan Akun tersedia dan berfungsi
-    const toggleUserBtn = page.getByTitle(/Nonaktifkan Akun/i).first();
+    const toggleUserBtn = page.getByTitle('Nonaktifkan Akun', { exact: true }).first();
     await expect(toggleUserBtn).toBeVisible();
     await toggleUserBtn.click();
     await expect(page.getByText(/berhasil dinonaktifkan/i)).toBeVisible();
 
     // Aktifkan kembali akun
-    const activateUserBtn = page.getByTitle(/Aktifkan Akun/i).first();
+    // Judul dicocokkan persis agar tidak tertukar dengan "Nonaktifkan Akun".
+    const activateUserBtn = page.getByTitle('Aktifkan Akun', { exact: true }).first();
     await expect(activateUserBtn).toBeVisible();
     await activateUserBtn.click();
     await expect(page.getByText(/berhasil diaktifkan/i)).toBeVisible();
