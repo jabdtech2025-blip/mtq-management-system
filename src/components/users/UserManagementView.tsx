@@ -17,6 +17,7 @@ import { useMtq } from '../../context/MtqContext';
 import { User, UserRole } from '../../types/mtq';
 import { buildJudgeAssignmentLabels } from '../../utils/judgeAssignmentLabels';
 import { Badge, ConfirmDialog, Modal, PageHeader } from '../ui';
+import { ui } from '../ui/formStyles';
 
 const MAX_ASSIGNMENT_ROWS = 3;
 
@@ -223,24 +224,23 @@ export const UserManagementView: React.FC = () => {
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
-        title="Manajemen Pengguna & Dewan Hakim"
-        badge={<Badge variant="success">{tenantUsers.length} Akun Terdaftar</Badge>}
-        description={`${currentTenant.name} · Kelola dewan hakim, admin cabang, dan penugasan mimbar perlombaan`}
+        title="Pengguna & Hakim"
+        description={`${tenantUsers.length} akun · ${currentTenant.name}`}
         actions={
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="inline-flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer"
+            className={ui.btnPrimary}
           >
             <UserPlus className="w-4 h-4" />
-            <span>Tambah Pengguna / Hakim</span>
+            <span>Tambah Pengguna</span>
           </button>
         }
       />
 
       {operationBanner && (
         <div
-          className={`rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs border ${
+          className={`rounded-lg px-4 py-3 flex items-center justify-between gap-3 text-[13px] border ${
             operationBanner.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : operationBanner.type === 'warning'
@@ -260,22 +260,22 @@ export const UserManagementView: React.FC = () => {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama pengguna, username, email, atau bidang..."
-            className="w-full h-10 pl-9 pr-4 text-xs border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 bg-white transition-all"
+            placeholder="Cari nama, username, email, atau bidang"
+            className={`${ui.input} pl-9 pr-4`}
           />
         </div>
 
         <select
           value={selectedRoleFilter}
           onChange={(e) => setSelectedRoleFilter(e.target.value)}
-          className="flex-1 sm:max-w-xs min-w-[180px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 sm:max-w-xs min-w-[180px] cursor-pointer`}
         >
           <option value="Semua Peran">Semua Peran</option>
           <option value="Admin">Admin MTQ</option>
@@ -297,17 +297,17 @@ export const UserManagementView: React.FC = () => {
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px] text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+          <table className="w-full text-left border-collapse min-w-[780px] text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
-                <th className="px-5 py-3">Nama Pengguna</th>
-                <th className="px-4 py-3">Username / Email</th>
-                <th className="px-4 py-3 whitespace-nowrap">Peran</th>
-                <th className="px-4 py-3">Penugasan Bidang & Cabang</th>
-                <th className="px-4 py-3 whitespace-nowrap">Status & Provisioning</th>
-                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
+                <th className="px-5 py-2.5">Nama</th>
+                <th className="px-4 py-2.5">Username</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Peran</th>
+                <th className="px-4 py-2.5">Penugasan</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
+                <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -323,21 +323,21 @@ export const UserManagementView: React.FC = () => {
                     u.provisioningStatus || (u.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif');
                   return (
                     <tr key={`${u.id}-${idx}`} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5">
-                        <p className="font-bold text-slate-900">{u.name}</p>
+                      <td className="px-5 py-3">
+                        <p className="font-semibold text-slate-900">{u.name}</p>
                         {u.mimbarLocation && (
                           <p className="text-xs text-slate-400 mt-0.5">{u.mimbarLocation}</p>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-slate-600">
+                      <td className="px-4 py-3 text-slate-700">
                         <p>{u.username}</p>
-                        <p className="text-xs text-slate-400">{u.email || '-'}</p>
+                        {u.email && <p className="text-xs text-slate-500">{u.email}</p>}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         <Badge
                           variant={
                             u.role === 'superadmin'
-                              ? 'purple'
+                              ? 'neutral'
                               : u.role === 'admin'
                               ? 'success'
                               : 'info'
@@ -350,16 +350,14 @@ export const UserManagementView: React.FC = () => {
                             : u.judgeCategory || 'Dewan Hakim'}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         {u.role === 'judge' ? (
                           (() => {
                             const labels = assignmentsByJudge.get(u.id) || [];
                             if (labels.length === 0) {
                               return (
                                 <div>
-                                  <Badge variant="warning" icon={<AlertCircle />}>
-                                    Belum ditugaskan
-                                  </Badge>
+                                  <Badge variant="warning">Belum ditugaskan</Badge>
                                   {u.judgeField && (
                                     <p className="text-xs text-slate-400 mt-1">Bidang akun: {u.judgeField}</p>
                                   )}
@@ -372,7 +370,7 @@ export const UserManagementView: React.FC = () => {
                               <div className="space-y-1.5">
                                 {shown.map((a) => (
                                   <div key={a.key}>
-                                    <p className="font-semibold text-slate-800">{a.field}</p>
+                                    <p className="font-medium text-slate-800">{a.field}</p>
                                     <p className="text-xs text-slate-500">
                                       {a.branch} ({a.stage})
                                     </p>
@@ -390,10 +388,10 @@ export const UserManagementView: React.FC = () => {
                             );
                           })()
                         ) : (
-                          <span className="text-slate-400">-</span>
+                          <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         <div className="space-y-1">
                           <Badge
                             variant={
@@ -416,14 +414,14 @@ export const UserManagementView: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-5 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {provStatus === 'Gagal / Perlu Tindakan Admin' && (
                             <button
                               type="button"
                               onClick={() => handleRetryProvisioning(u.id)}
                               className="px-2 py-1 text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 rounded-md cursor-pointer transition-colors"
-                              title="Coba Ulang Provisioning"
+                              title="Coba buat ulang akun login"
                             >
                               Coba Ulang
                             </button>
@@ -432,7 +430,7 @@ export const UserManagementView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleSendPasswordReset(u.email)}
-                              className="px-2 py-1 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-md cursor-pointer transition-colors"
+                              className={ui.btnSmall}
                               title="Kirim Email Reset Kata Sandi"
                             >
                               Reset Sandi
@@ -441,10 +439,9 @@ export const UserManagementView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(u)}
-                            className="p-1.5 text-slate-500 hover:text-emerald-800 hover:bg-emerald-50 rounded-md cursor-pointer transition-colors"
-                            title="Edit Profil"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
+                            className={ui.iconBtn}
+                            title="Edit Profil" aria-label="Edit Profil">
+                            <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
@@ -459,7 +456,7 @@ export const UserManagementView: React.FC = () => {
                               u.id === currentUser.id ||
                               Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
                             }
-                            className="p-1.5 text-slate-500 hover:text-amber-800 hover:bg-amber-50 rounded-md cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            className={ui.iconBtn}
                             title={
                               u.id === currentUser.id ||
                               Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
@@ -467,9 +464,15 @@ export const UserManagementView: React.FC = () => {
                                 : u.status !== 'Nonaktif'
                                 ? 'Nonaktifkan Akun'
                                 : 'Aktifkan Akun'
-                            }
-                          >
-                            <Power className="w-3.5 h-3.5" />
+                            } aria-label={
+                              u.id === currentUser.id ||
+                              Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
+                                ? 'Tidak dapat menonaktifkan akun yang sedang Anda gunakan sendiri'
+                                : u.status !== 'Nonaktif'
+                                ? 'Nonaktifkan Akun'
+                                : 'Aktifkan Akun'
+                            }>
+                            <Power className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
@@ -478,15 +481,19 @@ export const UserManagementView: React.FC = () => {
                               u.id === currentUser.id ||
                               Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
                             }
-                            className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            className={ui.iconBtnDanger}
                             title={
                               u.id === currentUser.id ||
                               Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
                                 ? 'Tidak dapat menghapus akun yang sedang Anda gunakan sendiri'
                                 : 'Hapus Akun'
-                            }
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            } aria-label={
+                              u.id === currentUser.id ||
+                              Boolean(authenticatedProfile && u.id === authenticatedProfile.authUserId)
+                                ? 'Tidak dapat menghapus akun yang sedang Anda gunakan sendiri'
+                                : 'Hapus Akun'
+                            }>
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -510,39 +517,39 @@ export const UserManagementView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
             <button
               type="submit"
               form="user-management-form"
-              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+              className={ui.btnPrimary}
             >
               {editingUser ? 'Simpan Perubahan' : 'Tambah Pengguna'}
             </button>
           </>
         }
       >
-        <form id="user-management-form" onSubmit={handleSaveUser} className="space-y-4 text-xs">
+        <form id="user-management-form" onSubmit={handleSaveUser} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Nama Lengkap & Gelar</label>
+              <label className={ui.label}>Nama Lengkap & Gelar</label>
               <input
                 type="text"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 required
                 placeholder="KH. Ahmad Dahlan, M.Ag"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.input}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Peran Akun</label>
+              <label className={ui.label}>Peran Akun</label>
               <select
                 value={formRole}
                 onChange={(e) => setFormRole(e.target.value as UserRole)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                className={ui.input}
               >
                 <option value="judge">Dewan Hakim</option>
                 <option value="admin">Admin MTQ</option>
@@ -552,18 +559,18 @@ export const UserManagementView: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Username</label>
+              <label className={ui.label}>Username</label>
               <input
                 type="text"
                 value={formUsername}
                 onChange={(e) => setFormUsername(e.target.value)}
                 required
                 placeholder="hakim_dahlan"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">
+              <label className={ui.label}>
                 Email {!editingUser && formPassword ? '(Wajib)' : '(Opsional)'}
               </label>
               <input
@@ -572,14 +579,14 @@ export const UserManagementView: React.FC = () => {
                 onChange={(e) => setFormEmail(e.target.value)}
                 required={!editingUser && Boolean(formPassword)}
                 placeholder="hakim@mtq.id"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
           </div>
 
           {!editingUser && (
             <div>
-              <label className="font-bold text-slate-600 block mb-1">
+              <label className={ui.label}>
                 Kata Sandi Awal (Minimal 8 Karakter)
               </label>
               <input
@@ -588,7 +595,7 @@ export const UserManagementView: React.FC = () => {
                 value={formPassword}
                 onChange={(e) => setFormPassword(e.target.value)}
                 placeholder="Isi kata sandi untuk langsung membuat akun login"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.input}
               />
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 Jika diisi, sistem akan langsung membuat akun login dengan kata sandi ini tanpa mengeluarkan sesi aktif Anda.
@@ -602,11 +609,11 @@ export const UserManagementView: React.FC = () => {
                 Bidang & Penugasan Hakim
               </p>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Bidang Penilaian Utama</label>
+                <label className={ui.label}>Bidang Penilaian Utama</label>
                 <select
                   value={formField}
                   onChange={(e) => setFormField(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-800"
+                  className={ui.input}
                 >
                   {activeRubricFields.map((fieldName) => (
                     <option key={fieldName} value={fieldName}>
@@ -680,7 +687,7 @@ export const UserManagementView: React.FC = () => {
           deletingUser ? (
             <>
               Akun <strong>{deletingUser.name}</strong>{' '}
-              <span className="font-mono text-xs text-slate-500">({deletingUser.username})</span> akan dihapus
+              <span className="text-xs text-slate-500">({deletingUser.username})</span> akan dihapus
               dari penyelenggara ini. Tindakan ini tidak dapat dibatalkan.
             </>
           ) : null

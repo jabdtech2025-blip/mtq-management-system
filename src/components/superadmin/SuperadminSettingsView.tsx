@@ -90,18 +90,18 @@ export const SuperadminSettingsView: React.FC = () => {
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         badge={
-          <Badge variant="purple" icon={<Settings />}>
+          <Badge variant="success" icon={<Settings />}>
             Pengaturan Platform Global
           </Badge>
         }
         title="SEO dan Meta Situs"
-        description="Atur nama situs, judul tab, warna tema, dan favicon aplikasi. Pratinjau tautan landing page (WhatsApp, Facebook, X, Google) bersifat statis dan ditampilkan di sebelah kanan."
+        description="Nama situs, judul tab, warna tema, dan favicon."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button type="button" variant="secondary" size="md" accent="purple" onClick={handleResetDefaults} leftIcon={<RotateCcw className="w-4 h-4" />} data-testid="seo-reset-defaults-btn">
+            <Button type="button" variant="secondary" size="md" onClick={handleResetDefaults} leftIcon={<RotateCcw className="w-4 h-4" />} data-testid="seo-reset-defaults-btn">
               Kembalikan Bawaan
             </Button>
-            <Button type="submit" form="seo-settings-form" variant="primary" size="md" accent="purple" loading={isSaving} leftIcon={<Save className="w-4 h-4" />} data-testid="seo-save-btn">
+            <Button type="submit" form="seo-settings-form" variant="primary" size="md" loading={isSaving} leftIcon={<Save className="w-4 h-4" />} data-testid="seo-save-btn">
               Simpan Pengaturan
             </Button>
           </div>
@@ -208,7 +208,7 @@ export const SuperadminSettingsView: React.FC = () => {
         <div className="lg:col-span-5 space-y-4">
           <Card noPadding className="p-5 space-y-4" data-testid="seo-landing-preview">
             <div className="flex items-start gap-2.5">
-              <Share2 className="w-5 h-5 text-purple-700 shrink-0 mt-0.5" />
+              <Share2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-base font-bold text-slate-900">Pratinjau Tautan Landing Page</h2>
                 <p className="text-xs text-slate-500 mt-0.5">Tampilan saat tautan {LANDING_SEO.domain} dibagikan di WhatsApp, Facebook, atau X.</p>
@@ -230,17 +230,11 @@ export const SuperadminSettingsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed flex gap-2">
-              <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="m-0 font-semibold">Bagian ini statis dan tidak bisa diubah dari dashboard.</p>
-                <p className="m-0">
-                  WhatsApp, Facebook, X, dan mesin pencari hanya membaca HTML awal (tidak menjalankan aplikasi). Untuk mengubahnya, ubah{' '}
-                  <code className="font-mono">index.html</code>, <code className="font-mono">src/content/seo.ts</code>, dan gambar{' '}
-                  <code className="font-mono">public/og-image.jpg</code> (1200×630, &lt; 300 KB), lalu deploy ulang.
-                </p>
-                <p className="m-0">Tautan yang sudah pernah dibagikan bisa tetap menampilkan pratinjau lama untuk sementara waktu karena disimpan oleh aplikasi tersebut.</p>
-              </div>
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed flex gap-2">
+              <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+              <p className="m-0" title="index.html, src/content/seo.ts, public/og-image.jpg">
+                Pratinjau tautan tidak bisa diubah dari sini; perubahan perlu dilakukan di kode lalu dideploy ulang.
+              </p>
             </div>
 
             <div className="text-xs text-slate-600 space-y-1.5">
@@ -250,14 +244,14 @@ export const SuperadminSettingsView: React.FC = () => {
               <ul className="m-0 pl-4 list-disc space-y-1">
                 <li>
                   Facebook:{' '}
-                  <a className="text-purple-800 underline" href="https://developers.facebook.com/tools/debug/" target="_blank" rel="noopener noreferrer">
+                  <a className="text-emerald-800 underline" href="https://developers.facebook.com/tools/debug/" target="_blank" rel="noopener noreferrer">
                     Sharing Debugger
                   </a>{' '}
                   (juga memperbarui pratinjau yang tersimpan).
                 </li>
                 <li>
                   Google:{' '}
-                  <a className="text-purple-800 underline" href="https://search.google.com/test/rich-results" target="_blank" rel="noopener noreferrer">
+                  <a className="text-emerald-800 underline" href="https://search.google.com/test/rich-results" target="_blank" rel="noopener noreferrer">
                     Rich Results Test
                   </a>
                   .

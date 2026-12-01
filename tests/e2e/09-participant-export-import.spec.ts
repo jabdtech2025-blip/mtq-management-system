@@ -7,7 +7,7 @@ test.describe('E2E: Ekspor Excel Peserta lalu Impor Kembali untuk Memperbarui', 
   test.beforeEach(async ({ page }) => {
     await enterDemoSimulation(page);
     await page.getByRole('button', { name: /Grup & Peserta/i }).first().click();
-    await expect(page.getByText('Grup & Peserta MTQ').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Grup & Peserta' })).toBeVisible();
   });
 
   test('01. Ekspor, isi tanggal lahir, impor ulang: peserta diperbarui tanpa duplikat', async ({ page }, testInfo) => {

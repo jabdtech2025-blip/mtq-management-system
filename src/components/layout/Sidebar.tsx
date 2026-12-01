@@ -7,7 +7,6 @@ import {
   Gavel,
   FileSpreadsheet,
   X,
-  Layers,
   Award,
   ShieldAlert,
   Building,
@@ -130,11 +129,6 @@ export const Sidebar: React.FC = () => {
       groupLabel: 'Pelaksanaan',
       items: [
         {
-          id: 'stage_management',
-          label: 'Manajemen Babak',
-          icon: <Layers className="w-4 h-4 shrink-0" />
-        },
-        {
           id: 'penilaian_hakim',
           label: 'Monitoring Penilaian',
           icon: <Gavel className="w-4 h-4 shrink-0" />
@@ -248,7 +242,7 @@ export const Sidebar: React.FC = () => {
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
             <div
               className={`w-9 h-9 rounded-md ${
-                isSuperadmin ? 'bg-purple-800' : 'bg-emerald-800'
+                isSuperadmin ? 'bg-emerald-800' : 'bg-emerald-800'
               } flex items-center justify-center text-white shadow-sm shrink-0`}
               title="Manajemen MTQ · Musabaqah Digital"
             >
@@ -272,7 +266,7 @@ export const Sidebar: React.FC = () => {
             title={collapsed ? 'Tampilkan Sidebar' : 'Sembunyikan Sidebar'}
             className={`hidden lg:inline-flex w-8 h-8 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors cursor-pointer shrink-0 ${
               isSuperadmin
-                ? 'hover:text-purple-800 hover:bg-purple-50 hover:border-purple-200/70'
+                ? 'hover:text-emerald-800 hover:bg-emerald-50 hover:border-emerald-200/70'
                 : 'hover:text-emerald-800 hover:bg-emerald-50 hover:border-emerald-200/70'
             }`}
           >
@@ -311,9 +305,9 @@ export const Sidebar: React.FC = () => {
               {group.items.map((item, idx) => {
                 const isActive = currentView === item.id;
                 const activeClasses = isSuperadmin
-                  ? 'bg-purple-50 text-purple-800 font-bold border border-purple-200/80'
+                  ? 'bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/80'
                   : 'bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/70';
-                const activeIconClass = isSuperadmin ? 'text-purple-700' : 'text-emerald-700';
+                const activeIconClass = isSuperadmin ? 'text-emerald-700' : 'text-emerald-700';
 
                 return (
                   <button
@@ -353,7 +347,7 @@ export const Sidebar: React.FC = () => {
             collapsed ? 'justify-center p-1.5' : 'text-left p-2.5 justify-between'
           } ${
             isSuperadmin
-              ? 'hover:border-purple-500 hover:bg-purple-50/40'
+              ? 'hover:border-emerald-500 hover:bg-emerald-50/40'
               : 'hover:border-emerald-500 hover:bg-emerald-50/40'
           }`}
         >
@@ -361,7 +355,7 @@ export const Sidebar: React.FC = () => {
             <div
               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 border ${
                 isSuperadmin
-                  ? 'bg-purple-100 text-purple-900 border-purple-200'
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-200'
                   : 'bg-emerald-100 text-emerald-900 border-emerald-200'
               }`}
             >
@@ -374,7 +368,7 @@ export const Sidebar: React.FC = () => {
                 </p>
                 <p
                   className={`text-xs font-semibold truncate capitalize ${
-                    isSuperadmin ? 'text-purple-800' : 'text-emerald-800'
+                    isSuperadmin ? 'text-emerald-800' : 'text-emerald-800'
                   }`}
                 >
                   {roleLabel}

@@ -44,6 +44,7 @@ import {
   getMushafPageSources,
   prefetchMushafPages
 } from '../../services/mushafSource';
+import { ui } from '../ui/formStyles';
 
 /** Label maqra lengkap: "QS. At-Taghabun (64): 1–9 · Hal. 556" */
 const formatMaqraLabel = (q: AssignedMaqraItem): string => {
@@ -596,7 +597,7 @@ export const PenilaianDualPanelView: React.FC = () => {
         <p className="font-semibold">Belum ada peserta yang terdaftar.</p>
         <button
           onClick={() => setCurrentView('kafilah')}
-          className="mt-4 px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs"
+          className={`${ui.btnPrimary} mt-4`}
         >
           Ke Manajemen Grup & Peserta
         </button>
@@ -659,7 +660,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="text-xs font-semibold text-slate-700 font-mono tabular-nums px-2 select-none whitespace-nowrap">
+                <span className="text-xs font-semibold text-slate-700 tabular-nums px-2 select-none whitespace-nowrap">
                   Hal. <strong className="text-slate-900 font-bold">{currentPage}</strong> / 604
                 </span>
                 <button
@@ -688,7 +689,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setZoomLevel(100)}
-                  className="px-1.5 h-8 text-xs font-bold text-slate-700 font-mono tabular-nums rounded-sm hover:bg-slate-100 transition-colors cursor-pointer min-w-[46px] text-center"
+                  className="px-1.5 h-8 text-[13px] font-semibold text-slate-700 tabular-nums rounded-sm hover:bg-slate-100 transition-colors cursor-pointer min-w-[46px] text-center"
                   title="Klik untuk reset ukuran ke 100%"
                   aria-label={`Ukuran zoom ${zoomLevel} persen, klik untuk reset ke 100 persen`}
                 >
@@ -863,7 +864,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCurrentView('bank_soal')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-md shadow-sm cursor-pointer"
+                    className={ui.btnPrimary}
                   >
                     <span>Buka Bank Soal & Maqra</span>
                   </button>
@@ -897,7 +898,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                       setImageLoaded(false);
                       setImageSourceIndex(0);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-md shadow-sm cursor-pointer"
+                    className={ui.btnPrimary}
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Coba Lagi</span>
@@ -955,7 +956,7 @@ export const PenilaianDualPanelView: React.FC = () => {
             <span className="truncate">
               Standar Mushaf Madinah 15 Baris · {activeQuestionObj?.title || currentParticipant.assignedMaqra}
             </span>
-            <span className="shrink-0 font-mono tabular-nums">{pageAnnotationCount} goresan anotasi</span>
+            <span className="shrink-0 tabular-nums">{pageAnnotationCount} goresan anotasi</span>
           </div>
         </div>
 
@@ -1052,7 +1053,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                             }`}
                           >
                             <span className="flex items-start gap-1.5 min-w-0">
-                              <span className="font-mono tabular-nums shrink-0">{idx + 1}.</span>
+                              <span className="tabular-nums shrink-0">{idx + 1}.</span>
                               <span className="truncate">{formatMaqraLabel(q)}</span>
                             </span>
                             {isActive && (
@@ -1075,12 +1076,12 @@ export const PenilaianDualPanelView: React.FC = () => {
                 Nilai Akhir Hakim
               </p>
               <div className="flex items-baseline gap-1.5 mt-1">
-                <span className="text-3xl font-extrabold font-mono tracking-tight tabular-nums text-slate-900 min-w-[110px]">
+                <span className="text-3xl font-extrabold tracking-tight tabular-nums text-slate-900 min-w-[110px]">
                   {currentScore.toFixed(2)}
                 </span>
-                <span className="text-sm text-slate-500 font-mono tabular-nums font-semibold">/ 100</span>
+                <span className="text-sm text-slate-500 tabular-nums font-semibold">/ 100</span>
               </div>
-              <p className="text-xs text-slate-600 font-mono mt-1 tabular-nums">
+              <p className="text-xs text-slate-600 mt-1 tabular-nums">
                 Total Pengurangan: <span className="font-bold text-rose-700">-{totalDeductions.toFixed(2)} poin</span>
               </p>
               {currentAssessment?.fieldScores && Object.keys(currentAssessment.fieldScores).length > 0 && (
@@ -1088,7 +1089,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                   {Object.entries(currentAssessment.fieldScores).map(([field, score]) => (
                     <div key={field} className="flex justify-between items-center text-xs bg-white px-2.5 py-1 rounded-sm border border-slate-200">
                       <span className="text-slate-600 font-medium truncate">{field}</span>
-                      <span className="font-mono tabular-nums font-bold text-slate-900">{score.toFixed(1)}</span>
+                      <span className="tabular-nums font-bold text-slate-900">{score.toFixed(1)}</span>
                     </div>
                   ))}
                 </div>
@@ -1149,7 +1150,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                             <span className="text-sm font-bold text-slate-900 break-words leading-snug">
                               {cat.name}
                             </span>
-                            <span className="text-xs font-mono font-medium text-slate-500 tabular-nums">
+                            <span className="text-xs font-medium text-slate-500 tabular-nums">
                               (-{cat.defaultDeduction.toFixed(2)}/kesalahan)
                             </span>
                           </div>
@@ -1161,10 +1162,10 @@ export const PenilaianDualPanelView: React.FC = () => {
                         <div className="flex items-center gap-2.5 shrink-0">
                           {/* Fixed-width numeric box so changing 0 -> 10 never shifts buttons */}
                           <div className="text-right w-14 shrink-0">
-                            <span className="font-mono font-extrabold text-base text-slate-900 block tabular-nums">
+                            <span className="font-extrabold text-base text-slate-900 block tabular-nums">
                               {count}
                             </span>
-                            <span className="text-xs font-mono font-semibold text-rose-700 block tabular-nums">
+                            <span className="text-xs font-semibold text-rose-700 block tabular-nums">
                               -{pts}
                             </span>
                           </div>
@@ -1238,7 +1239,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                 <p className="text-xs font-bold text-emerald-900">
                   Penilaian Berhasil Dikunci
                 </p>
-                <p className="text-xs text-emerald-700 mt-0.5 font-mono tabular-nums">
+                <p className="text-xs text-emerald-700 mt-0.5 tabular-nums">
                   Difinalisasi pada: {currentAssessment?.finalizedAt || lastSyncTime}
                 </p>
               </div>
@@ -1308,7 +1309,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                 setIsConfirmModalOpen(false);
               }}
               disabled={isFinalizing}
-              className="h-10 px-4 border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 rounded-md text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
@@ -1317,7 +1318,7 @@ export const PenilaianDualPanelView: React.FC = () => {
               onClick={handleConfirmFinalize}
               disabled={isFinalizing || (isZeroErrorSheet && !isFlawlessConfirmed)}
               data-testid="confirm-finalize-submit-btn"
-              className="h-10 px-4 bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-md text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+              className={ui.btnPrimary}
             >
               {isFinalizing ? (
                 <>
@@ -1341,15 +1342,15 @@ export const PenilaianDualPanelView: React.FC = () => {
           <div className="bg-slate-50 border border-slate-200 rounded-md p-3 space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-500">Nilai Akhir:</span>
-              <span className="font-mono tabular-nums font-bold text-slate-900">{currentScore.toFixed(2)}</span>
+              <span className="tabular-nums font-bold text-slate-900">{currentScore.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Total Pengurangan:</span>
-              <span className="font-mono tabular-nums text-rose-600">-{totalDeductions.toFixed(2)}</span>
+              <span className="tabular-nums text-rose-600">-{totalDeductions.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Goresan Anotasi Mushaf:</span>
-              <span className="font-mono tabular-nums text-slate-800">{strokes.length} goresan</span>
+              <span className="tabular-nums text-slate-800">{strokes.length} goresan</span>
             </div>
           </div>
 

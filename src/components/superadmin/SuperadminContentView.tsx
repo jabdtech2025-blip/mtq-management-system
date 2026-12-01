@@ -32,6 +32,7 @@ import {
 import { SitePage, SitePageCategory, findDefaultPage, mergeWithDefaultPages, pageHref } from '../../content/defaultPages';
 import { MarkdownView } from '../../lib/markdown';
 import { PageHeader, Card, Button, Input, Select, Textarea, Badge, Tabs, ConfirmDialog } from '../ui';
+import { ui } from '../ui/formStyles';
 
 /* ================================================================== */
 /*  Label & bantuan untuk setiap field konten landing page             */
@@ -242,7 +243,7 @@ const FieldNode: React.FC<{
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  className="rounded p-1 text-slate-500 hover:bg-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  className={ui.iconBtn}
                   disabled={idx === 0}
                   aria-label="Pindah ke atas"
                   onClick={() => {
@@ -255,7 +256,7 @@ const FieldNode: React.FC<{
                 </button>
                 <button
                   type="button"
-                  className="rounded p-1 text-slate-500 hover:bg-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                  className={ui.iconBtn}
                   disabled={idx === node.length - 1}
                   aria-label="Pindah ke bawah"
                   onClick={() => {
@@ -268,7 +269,7 @@ const FieldNode: React.FC<{
                 </button>
                 <button
                   type="button"
-                  className="rounded p-1 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className={ui.iconBtnDanger}
                   aria-label="Hapus item"
                   onClick={() => onChange(path, node.filter((_, i) => i !== idx))}
                 >
@@ -378,7 +379,7 @@ const LandingEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
           <Button type="button" size="sm" variant="secondary" leftIcon={<RotateCcw className="h-4 w-4" />} disabled={!canSave || saving} onClick={() => setConfirmReset(true)}>
             Kembalikan semua ke bawaan
           </Button>
-          <Button type="button" size="sm" variant="primary" accent="purple" leftIcon={<Save className="h-4 w-4" />} loading={saving} disabled={!canSave || !loaded} onClick={handleSave} data-testid="cms-landing-save">
+          <Button type="button" size="sm" variant="primary" leftIcon={<Save className="h-4 w-4" />} loading={saving} disabled={!canSave || !loaded} onClick={handleSave} data-testid="cms-landing-save">
             Simpan konten
           </Button>
         </div>
@@ -398,7 +399,7 @@ const LandingEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
                 onClick={() => setOpenSection(open ? '' : key)}
               >
                 <span className="font-bold text-slate-900">{label(key)}</span>
-                <span className="text-xs font-semibold text-purple-800">{open ? 'Tutup' : 'Ubah'}</span>
+                <span className="text-xs font-semibold text-emerald-800">{open ? 'Tutup' : 'Ubah'}</span>
               </button>
               {open && (
                 <div className="border-t border-slate-100 p-5">
@@ -561,7 +562,7 @@ const PagesEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
       <Card noPadding className="p-4 lg:col-span-4 self-start">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="m-0 text-base font-bold text-slate-900">Halaman</h2>
-          <Button type="button" size="sm" variant="primary" accent="purple" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => startEdit(emptyPage())}>
+          <Button type="button" size="sm" variant="primary" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => startEdit(emptyPage())}>
             Tambah
           </Button>
         </div>
@@ -574,11 +575,11 @@ const PagesEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
                 <button
                   type="button"
                   onClick={() => startEdit(p)}
-                  className={`flex w-full items-start justify-between gap-2 rounded-md border px-3 py-2.5 text-left cursor-pointer ${active ? 'border-purple-600 bg-purple-50/70' : 'border-slate-200 hover:bg-slate-50'}`}
+                  className={`flex w-full items-start justify-between gap-2 rounded-md border px-3 py-2.5 text-left cursor-pointer ${active ? 'border-emerald-600 bg-emerald-50/70' : 'border-slate-200 hover:bg-slate-50'}`}
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold text-slate-900">{p.title}</span>
-                    <span className="block truncate font-mono text-xs text-slate-500">{pageHref(p.slug)}</span>
+                    <span className="block truncate text-xs text-slate-500">{pageHref(p.slug)}</span>
                   </span>
                   {statusBadge(p)}
                 </button>
@@ -616,7 +617,7 @@ const PagesEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
                     Hapus
                   </Button>
                 )}
-                <Button type="button" size="sm" variant="primary" accent="purple" leftIcon={<Save className="h-3.5 w-3.5" />} loading={saving} disabled={!canSave} onClick={() => void handleSave()} data-testid="cms-page-save">
+                <Button type="button" size="sm" variant="primary" leftIcon={<Save className="h-3.5 w-3.5" />} loading={saving} disabled={!canSave} onClick={() => void handleSave()} data-testid="cms-page-save">
                   Simpan
                 </Button>
               </div>
@@ -676,7 +677,7 @@ const PagesEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
               <Textarea
                 value={editing.bodyMd}
                 rows={18}
-                className="font-mono text-sm"
+                className="text-sm"
                 onChange={(e) => update('bodyMd', e.target.value)}
                 helperText="Format: ## Judul bagian, ### Subjudul, - poin, 1. langkah, **tebal**, *miring*, > catatan, [teks tautan](https://…)."
               />
@@ -697,7 +698,7 @@ const PagesEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
                         </span>
                         <button
                           type="button"
-                          className="font-semibold text-purple-800 hover:underline cursor-pointer"
+                          className="font-semibold text-emerald-800 hover:underline cursor-pointer"
                           onClick={() => {
                             setEditing((prev) => (prev ? { ...prev, title: String(v.title), bodyMd: String(v.body_md) } : prev));
                             setMessage({ type: 'info', text: 'Isi versi lama dimuat ke editor. Klik Simpan untuk memakainya.' });
@@ -759,12 +760,12 @@ export const SuperadminContentView: React.FC = () => {
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
       <PageHeader
         badge={
-          <Badge variant="purple" icon={<FileText />}>
+          <Badge variant="success" icon={<FileText />}>
             Pengaturan Platform Global
           </Badge>
         }
         title="Konten Situs"
-        description="Ubah teks dan gambar landing page, kelola halaman Panduan, Kebijakan Privasi, dan Ketentuan Penggunaan, serta atur tampilan layar Live."
+        description="Teks landing page, halaman informasi, dan layar Live."
       />
 
       {!canSave && (
@@ -772,7 +773,7 @@ export const SuperadminContentView: React.FC = () => {
       )}
 
       <Tabs
-        accent="purple"
+
         items={[
           { id: 'landing', label: 'Landing Page', icon: <LayoutTemplate className="h-4 w-4" /> },
           { id: 'pages', label: 'Halaman', icon: <FileText className="h-4 w-4" /> },

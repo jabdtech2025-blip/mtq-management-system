@@ -408,7 +408,7 @@ export const PenilaianHakimListView: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-2.5">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 flex flex-wrap items-center gap-2.5">
         <Input
           type="text"
           value={searchQuery}
@@ -514,7 +514,7 @@ export const PenilaianHakimListView: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px] min-w-[860px]">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] text-slate-500 font-bold uppercase tracking-[0.05em]">
+              <thead className="bg-slate-50 text-[11px] text-slate-500 font-bold uppercase tracking-[0.05em]">
                 <tr>
                   <th className="py-2.5 px-4 w-[84px] border-b border-slate-200">No.</th>
                   <th className="py-2.5 px-4 border-b border-slate-200">Peserta</th>
@@ -532,7 +532,7 @@ export const PenilaianHakimListView: React.FC = () => {
                   return (
                     <tr key={`${p.id}-${pIdx}`} className="hover:bg-slate-50/70 transition-colors align-top">
                       <td className="py-3 px-4">
-                        <span className="font-mono font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
+                        <span className="font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
                       </td>
                       <td className="py-3 px-4">
                         <p className="font-semibold text-slate-900">{p.name}</p>

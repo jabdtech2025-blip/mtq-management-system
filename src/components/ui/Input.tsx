@@ -13,8 +13,8 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
 }
 
 const inputSizeClasses: Record<ControlSize, string> = {
-  sm: 'h-8 px-3 text-xs rounded-sm',
-  md: 'h-10 px-3.5 text-sm rounded-md',
+  sm: 'h-8 px-3 text-[13px] rounded-sm',
+  md: 'h-10 px-3 text-sm rounded-md',
   lg: 'h-12 px-4 text-base rounded-md'
 };
 
@@ -42,7 +42,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-xs font-bold text-slate-700 mb-1.5"
+            className="block text-[13px] font-semibold text-slate-700 mb-1.5"
           >
             {label}
           </label>

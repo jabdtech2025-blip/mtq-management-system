@@ -19,6 +19,7 @@ import {
   FileText,
   Copy,
   Archive,
+  Power,
   Sparkles,
   Edit3
 } from 'lucide-react';
@@ -39,8 +40,13 @@ import {
   RubricField,
   CompetitionRuleConfig
 } from '../../types/mtq';
+import { ui } from '../ui/formStyles';
+import { StatusPill } from '../ui/StatusPill';
+import { getStageCompletion } from '../../services/completion';
 
 type MasterTab = 'kategori' | 'rubrik' | 'aturan_cabang' | 'babak' | 'cabang' | 'hakim';
+
+const { iconBtn, iconBtnDanger } = ui;
 
 export const MasterDataView: React.FC = () => {
   const {
@@ -71,7 +77,13 @@ export const MasterDataView: React.FC = () => {
     deleteRubricField,
     addCompetitionRule,
     updateCompetitionRule,
-    deleteCompetitionRule
+    deleteCompetitionRule,
+    currentTenant,
+    participants,
+    stageParticipations,
+    assessments,
+    getParticipantStageQuestions,
+    getFieldCoverageForStage
   } = useMtq();
 
   // Halaman lain (mis. Manajemen Babak) bisa membuka tab tertentu lewat sessionStorage
@@ -221,27 +233,27 @@ export const MasterDataView: React.FC = () => {
   const tabs: { id: MasterTab; label: string; icon: React.ReactNode; count?: number }[] = [
     {
       id: 'kategori',
-      label: `Kategori & Bobot (${errorCategories.length})`,
+      label: `Kategori (${errorCategories.length})`,
       icon: <SlidersHorizontal className="w-3.5 h-3.5" />
     },
     {
       id: 'rubrik',
-      label: `Rubrik & Bidang (${rubricVersions.length})`,
+      label: `Rubrik (${rubricVersions.length})`,
       icon: <Layers className="w-3.5 h-3.5" />
     },
     {
       id: 'aturan_cabang',
-      label: `Aturan Cabang & Tie-Break (${competitionRules.length})`,
+      label: `Aturan Cabang (${competitionRules.length})`,
       icon: <Trophy className="w-3.5 h-3.5" />
     },
     {
       id: 'babak',
-      label: `Babak Musabaqah (${stages.length})`,
+      label: `Babak (${stages.length})`,
       icon: <BookOpen className="w-3.5 h-3.5" />
     },
     {
       id: 'cabang',
-      label: `Cabang / Golongan (${cabangList.length})`,
+      label: `Cabang (${cabangList.length})`,
       icon: <Trophy className="w-3.5 h-3.5" />
     },
     {
@@ -635,7 +647,7 @@ export const MasterDataView: React.FC = () => {
     if (!judgeObj) {
       setFeedbackMessage({
         type: 'error',
-        text: 'Belum ada akun Dewan Hakim yang terdaftar pada tenant ini. Tambahkan akun Hakim terlebih dahulu di menu Manajemen Pengguna.'
+        text: 'Belum ada akun Dewan Hakim yang terdaftar. Tambahkan dulu di menu Pengguna & Hakim.'
       });
       return;
     }
@@ -691,14 +703,14 @@ export const MasterDataView: React.FC = () => {
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
-        title="Master Data & Konfigurasi Kompetisi"
-        description="Pengelolaan rubrik dinamis, pemetaan kategori kesalahan, aturan tie-break, babak, dan penugasan dewan hakim."
+        title="Master Data & Rubrik"
+        description="Kategori, rubrik, babak, dan penugasan hakim."
       />
 
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
-          className={`p-3.5 rounded-lg border flex items-center justify-between text-xs font-semibold ${
+          className={`px-4 py-3 rounded-lg border flex items-center justify-between text-[13px] font-medium ${
             feedbackMessage.type === 'success'
               ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
               : 'bg-rose-50 text-rose-900 border-rose-200'
@@ -723,35 +735,27 @@ export const MasterDataView: React.FC = () => {
       )}
 
       {/* Navigasi tab */}
-      <div className="overflow-x-auto [scrollbar-width:thin]">
-        <Tabs
-          variant="underline"
-          className="w-max min-w-full"
-          ariaLabel="Bagian Master Data"
-          activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as MasterTab)}
-          items={tabs}
-        />
-      </div>
+      <Tabs
+        ariaLabel="Bagian Master Data"
+        activeTab={activeTab}
+        onChange={(id) => setActiveTab(id as MasterTab)}
+        items={tabs}
+      />
 
       {/* Tab 1: Kategori Kesalahan & Pemetaan Bidang Rubrik */}
       {activeTab === 'kategori' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
+        <div className={`${ui.card} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Daftar Kategori Kesalahan & Pemetaan Relasional ke Bidang Rubrik
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Setiap kategori wajib terhubung ke bidang rubrik yang valid untuk memastikan potongan nilai terisolasi dan tidak salah potong.
-              </p>
+              <h3 className="text-base font-bold text-slate-900">Kategori kesalahan</h3>
+              <p className="text-[13px] text-slate-500 mt-0.5">Setiap kategori memotong nilai satu bidang rubrik.</p>
             </div>
             <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setIsCopyCategoriesOpen(true)}
               data-testid="open-copy-categories"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className={ui.btnSmall}
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Salin dari Rubrik Lain</span>
@@ -766,7 +770,7 @@ export const MasterDataView: React.FC = () => {
                 setCatDeduction(0.5);
                 setIsAddCategoryOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 cursor-pointer shadow-sm"
+              className={ui.btnSmallPrimary}
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Kategori</span>
@@ -775,26 +779,22 @@ export const MasterDataView: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+          <table className="w-full text-left border-collapse text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
-                <th className="px-5 py-3 w-16 whitespace-nowrap">Kode</th>
-                <th className="px-5 py-3">Nama Kategori & Cakupan Kesalahan</th>
-                <th className="px-4 py-3 whitespace-nowrap">Bidang Rubrik Terkait</th>
-                <th className="px-4 py-3 text-right whitespace-nowrap">Bobot Pengurangan</th>
-                <th className="px-4 py-3 text-center whitespace-nowrap">Status</th>
-                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
+                <th className="px-5 py-2.5 w-20 whitespace-nowrap">Kode</th>
+                <th className="px-4 py-2.5">Kategori</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Bidang</th>
+                <th className="px-4 py-2.5 text-right whitespace-nowrap">Potongan</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
+                <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {errorCategories.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
-                    <SlidersHorizontal className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-bold text-slate-700 text-sm">Belum Ada Kategori Kesalahan</p>
-                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                      Database belum memiliki kategori dan bobot kesalahan. Klik "Tambah Kategori" di atas untuk menambahkan item baru ke database.
-                    </p>
+                    Belum ada kategori kesalahan.
                   </td>
                 </tr>
               ) : (
@@ -812,37 +812,26 @@ export const MasterDataView: React.FC = () => {
                     });
                   return (
                     <tr key={`${cat.id}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-mono font-bold text-slate-900">{cat.code}</td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-bold text-slate-900">{cat.name}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">{cat.scope}</p>
+                    <td className="px-5 py-3"><span className={ui.codeChip}>{cat.code}</span></td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900">{cat.name}</p>
+                      {cat.scope && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{cat.scope}</p>}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       {mappedField ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          {mappedField.name}
-                        </span>
+                        <span className={ui.grayChip}>{mappedField.name}</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Belum Dipetakan</span>
-                        </span>
+                        <StatusPill tone="red">Belum dipetakan</StatusPill>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono font-extrabold text-rose-600">
-                      -{cat.defaultDeduction.toFixed(2)} poin
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold text-rose-600 whitespace-nowrap">
+                      −{cat.defaultDeduction.toFixed(2)}
                     </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <span
-                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                          cat.status === 'Aktif' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {cat.status}
-                      </span>
+                    <td className="px-4 py-3">
+                      <StatusPill tone={cat.status === 'Aktif' ? 'green' : 'gray'}>{cat.status}</StatusPill>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => {
                             setEditingCategory(cat);
@@ -853,10 +842,11 @@ export const MasterDataView: React.FC = () => {
                             setCatDeduction(cat.defaultDeduction);
                             setIsAddCategoryOpen(true);
                           }}
-                          className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                          className={iconBtn}
+                          title="Ubah kategori"
+                          aria-label={`Ubah kategori ${cat.name}`}
                         >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>Edit</span>
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => {
@@ -866,11 +856,11 @@ export const MasterDataView: React.FC = () => {
                               text: res.message
                             });
                           }}
-                          className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                          title="Hapus Kategori Kesalahan"
+                          className={iconBtnDanger}
+                          title="Hapus kategori"
+                          aria-label={`Hapus kategori ${cat.name}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Hapus</span>
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
@@ -884,17 +874,13 @@ export const MasterDataView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 2: Rubrik & Bidang Penilaian Dinamis (P0) */}
+      {/* Tab 2: Rubrik & bidang penilaian */}
       {activeTab === 'rubrik' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-800">
-                Konfigurasi Versi Rubrik Penilaian (Rubric Lifecycle)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Siklus versi rubrik: Draft ➔ Validasi ➔ Aktif ➔ Diarsipkan. Rubrik yang aktif menentukan batas nilai bidang dan scoring engine secara dinamis.
-              </p>
+              <h3 className="text-base font-bold text-slate-900">Rubrik penilaian</h3>
+              <p className="text-[13px] text-slate-500 mt-0.5">Rubrik aktif menentukan bidang dan nilai maksimal tiap cabang.</p>
             </div>
             <button
               onClick={() => {
@@ -908,216 +894,186 @@ export const MasterDataView: React.FC = () => {
                 setNewRubricDescription('');
                 setIsAddRubricOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 cursor-pointer shadow-sm"
+              className={ui.btnPrimary}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Buat Versi Rubrik Baru</span>
+              <Plus className="w-4 h-4" />
+              Buat Rubrik
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-5">
-            {rubricVersions.length === 0 ? (
-              <div className="p-12 bg-white rounded-lg border border-slate-200 text-center text-slate-400">
-                <Layers className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                <p className="font-bold text-slate-700 text-sm">Belum Ada Versi Rubrik</p>
-                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                  Database belum memiliki versi rubrik penilaian. Klik "Buat Versi Rubrik Baru" untuk menautkan rubrik ke cabang dan golongan musabaqah.
-                </p>
-              </div>
-            ) : (
-              rubricVersions.map((rubric, idx) => {
-                const activeFieldsList = rubric.fields.filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip');
-                const totalFieldsMax = activeFieldsList.reduce((acc, f) => acc + f.maxScore, 0);
-                const isActive = rubric.status === 'Aktif';
-
-                return (
-                  <div
-                    key={`${rubric.id}-${idx}`}
-                    className={`bg-white rounded-lg border transition-all ${
-                      isActive ? 'border-emerald-300 ring-1 ring-emerald-300 shadow-sm' : 'border-slate-200'
-                    } p-5 space-y-4`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-extrabold text-sm text-slate-900">{rubric.name}</h3>
-                          <span
-                            className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${
-                              rubric.status === 'Aktif'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : rubric.status === 'Draft'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {rubric.status || 'Aktif'}
-                          </span>
-                          <span className="text-xs font-mono text-slate-500 font-bold">
-                            v{rubric.version}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Cabang: <strong className="text-slate-700">{rubric.branchName}</strong>
-                          {' '}· Sumber:{' '}
-                          <span className="font-mono text-slate-600">{rubric.officialSource || 'Standar LPTQ'}</span>
-                        </p>
+          {rubricVersions.length === 0 ? (
+            <p className={`${ui.card} px-5 py-10 text-center text-[13px] text-slate-500`}>Belum ada rubrik.</p>
+          ) : (
+            rubricVersions.map((rubric, idx) => {
+              const activeFieldsList = rubric.fields.filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip');
+              const totalFieldsMax = activeFieldsList.reduce((acc, f) => acc + f.maxScore, 0);
+              const isActive = rubric.status === 'Aktif';
+              const sortedFields = rubric.fields.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+              return (
+                <div key={`${rubric.id}-${idx}`} className={`${ui.card} overflow-hidden`}>
+                  <div className="px-5 py-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-base font-bold text-slate-900">{rubric.name}</h4>
+                        <StatusPill tone={isActive ? 'green' : rubric.status === 'Draft' ? 'amber' : 'gray'}>
+                          {rubric.status || 'Aktif'}
+                        </StatusPill>
+                        <span className="text-xs text-slate-400">v{rubric.version}</span>
                       </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-[13px] text-slate-500 mt-1">
+                        {rubric.branchName}
+                        {rubric.officialSource ? ` · ${rubric.officialSource}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        onClick={() => {
+                          setEditingRubric(rubric);
+                          setEditingField(null);
+                          setFieldName('');
+                          setFieldCode('');
+                          setFieldMaxScore(25);
+                          setFieldMinScore(0);
+                          setFieldWeight(1);
+                          setFieldOrder(rubric.fields.length + 1);
+                          setFieldDescription('');
+                          setIsEditFieldOpen(true);
+                        }}
+                        className={ui.btnSmall}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Tambah Bidang
+                      </button>
+                      {!isActive && (
                         <button
                           onClick={() => {
-                            setEditingRubric(rubric);
-                            setEditingField(null);
-                            setFieldName('');
-                            setFieldCode('');
-                            setFieldMaxScore(25);
-                            setFieldMinScore(0);
-                            setFieldWeight(1);
-                            setFieldOrder(rubric.fields.length + 1);
-                            setFieldDescription('');
-                            setIsEditFieldOpen(true);
+                            const res = activateRubricVersion(rubric.id);
+                            setFeedbackMessage({ type: res.success ? 'success' : 'error', text: res.message });
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-700 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                          className={ui.btnSmallPrimary}
                         >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Tambah Bidang</span>
+                          Aktifkan
                         </button>
-                        {!isActive && (
-                          <button
-                            onClick={() => {
-                              const res = activateRubricVersion(rubric.id);
-                              setFeedbackMessage({
-                                type: res.success ? 'success' : 'error',
-                                text: res.message
-                              });
-                            }}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer shadow-sm"
-                          >
-                            Aktifkan Versi Ini
-                          </button>
-                        )}
-                        {rubric.status !== 'Arsip' && (
-                          <button
-                            onClick={() => archiveRubricVersion(rubric.id)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                            title="Arsipkan Rubrik"
-                          >
-                            <Archive className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setRubricToDelete(rubric)}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer inline-flex items-center gap-1"
-                          title="Hapus Versi Rubrik"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Hapus</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Fields list in this Rubric */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                        <span>Komposisi Bidang Penilaian Dinamis ({activeFieldsList.length} Aktif / {rubric.fields.length} Total):</span>
-                        <span className="font-mono text-emerald-800">
-                          Total Skor Maks Aktif: {totalFieldsMax} / {rubric.startingScore}
-                        </span>
-                      </div>
-
-                      {rubric.fields.length === 0 ? (
-                        <div className="p-6 bg-slate-50 rounded-lg border border-dashed border-slate-300 text-center text-xs text-slate-500">
-                          <p className="font-bold text-slate-700">Belum Ada Bidang Penilaian</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Rubrik ini belum memiliki bidang. Klik "+ Tambah Bidang" di atas untuk menambahkan bidang penilaian (misal Tajwid, Fashahah, Lagu, dll).
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-3">
-                          {rubric.fields
-                            .slice()
-                            .sort((a, b) => (a.order || 0) - (b.order || 0))
-                            .map((fld, idx) => {
-                              const isInactive = fld.status === 'Nonaktif' || fld.status === 'Arsip';
-                              return (
-                                <div
-                                  key={`${fld.id}-${idx}`}
-                                  className={`flex-1 min-w-[220px] max-w-full p-3.5 rounded-lg border flex flex-col justify-between ${
-                                    isInactive
-                                      ? 'bg-slate-100/70 border-slate-200 opacity-60'
-                                      : 'bg-slate-50 border-slate-200'
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between mb-1">
-                                    <span className="font-mono font-bold text-xs text-slate-500">
-                                      #{fld.order} · {fld.code} {fld.weight && fld.weight !== 1 ? `(${fld.weight}x)` : ''}
-                                    </span>
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        onClick={() => {
-                                          setEditingRubric(rubric);
-                                          setEditingField(fld);
-                                          setFieldName(fld.name);
-                                          setFieldCode(fld.code);
-                                          setFieldMaxScore(fld.maxScore);
-                                          setFieldMinScore(fld.minScore || 0);
-                                          setFieldWeight(fld.weight ?? 1);
-                                          setFieldOrder(fld.order || 1);
-                                          setFieldDescription(fld.description || '');
-                                          setIsEditFieldOpen(true);
-                                        }}
-                                        className="text-xs font-bold text-emerald-800 hover:text-emerald-900 cursor-pointer"
-                                      >
-                                        Edit
-                                      </button>
-                                      <button
-                                        onClick={() => handleToggleOrRemoveField(rubric, fld, 'toggle')}
-                                        className="text-xs font-semibold text-slate-500 hover:text-amber-700 cursor-pointer"
-                                        title={isInactive ? 'Aktifkan kembali bidang ini' : 'Nonaktifkan bidang ini'}
-                                      >
-                                        {isInactive ? 'Aktifkan' : 'Nonaktif'}
-                                      </button>
-                                      <button
-                                        onClick={() => setFieldToDelete({ rubric, field: fld })}
-                                        className="p-0.5 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
-                                        title="Hapus Bidang Ini"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <div className="font-extrabold text-sm text-slate-800">{fld.name}</div>
-                                  <div className="mt-2 pt-2 border-t border-slate-200 text-xs flex items-center justify-between font-mono">
-                                    <span className="text-slate-500">Rentang (Bobot {fld.weight ?? 1}x):</span>
-                                    <span className="font-extrabold text-slate-900">
-                                      {fld.minScore ?? 0} – {fld.maxScore} pts
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                        </div>
                       )}
+                      {rubric.status !== 'Arsip' && (
+                        <button
+                          onClick={() => archiveRubricVersion(rubric.id)}
+                          className={iconBtn}
+                          title="Arsipkan rubrik"
+                          aria-label={`Arsipkan rubrik ${rubric.name}`}
+                        >
+                          <Archive className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setRubricToDelete(rubric)}
+                        className={iconBtnDanger}
+                        title="Hapus rubrik"
+                        aria-label={`Hapus rubrik ${rubric.name}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                );
-              })
-            )}
-          </div>
+
+                  {sortedFields.length === 0 ? (
+                    <p className="px-5 py-6 text-[13px] text-slate-500">Belum ada bidang penilaian.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-[13px] min-w-[560px]">
+                        <thead>
+                          <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500 bg-slate-50 border-b border-slate-100">
+                            <th className="px-5 py-2.5 w-12">No.</th>
+                            <th className="px-4 py-2.5 w-24">Kode</th>
+                            <th className="px-4 py-2.5">Bidang</th>
+                            <th className="px-4 py-2.5 text-right whitespace-nowrap">Nilai maks.</th>
+                            <th className="px-4 py-2.5 text-right">Bobot</th>
+                            <th className="px-4 py-2.5">Status</th>
+                            <th className="px-5 py-2.5 w-32"><span className="sr-only">Aksi</span></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {sortedFields.map((fld, fIdx) => {
+                            const isInactive = fld.status === 'Nonaktif' || fld.status === 'Arsip';
+                            return (
+                              <tr key={`${fld.id}-${fIdx}`} className={isInactive ? 'text-slate-400' : ''}>
+                                <td className="px-5 py-2.5 tabular-nums">{fld.order}</td>
+                                <td className="px-4 py-2.5"><span className={ui.codeChip}>{fld.code}</span></td>
+                                <td className="px-4 py-2.5 font-semibold">{fld.name}</td>
+                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                  {fld.minScore ? `${fld.minScore}–` : ''}
+                                  {fld.maxScore}
+                                </td>
+                                <td className="px-4 py-2.5 text-right tabular-nums">{fld.weight ?? 1}×</td>
+                                <td className="px-4 py-2.5">
+                                  <StatusPill tone={isInactive ? 'gray' : 'green'}>{isInactive ? 'Nonaktif' : 'Aktif'}</StatusPill>
+                                </td>
+                                <td className="px-5 py-2.5">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <button
+                                      onClick={() => {
+                                        setEditingRubric(rubric);
+                                        setEditingField(fld);
+                                        setFieldName(fld.name);
+                                        setFieldCode(fld.code);
+                                        setFieldMaxScore(fld.maxScore);
+                                        setFieldMinScore(fld.minScore || 0);
+                                        setFieldWeight(fld.weight ?? 1);
+                                        setFieldOrder(fld.order || 1);
+                                        setFieldDescription(fld.description || '');
+                                        setIsEditFieldOpen(true);
+                                      }}
+                                      className={iconBtn}
+                                      title="Ubah bidang"
+                                      aria-label={`Ubah bidang ${fld.name}`}
+                                    >
+                                      <Pencil className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleToggleOrRemoveField(rubric, fld, 'toggle')}
+                                      className={iconBtn}
+                                      title={isInactive ? 'Aktifkan bidang' : 'Nonaktifkan bidang'}
+                                      aria-label={isInactive ? `Aktifkan bidang ${fld.name}` : `Nonaktifkan bidang ${fld.name}`}
+                                    >
+                                      <Power className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      onClick={() => setFieldToDelete({ rubric, field: fld })}
+                                      className={iconBtnDanger}
+                                      title="Hapus bidang"
+                                      aria-label={`Hapus bidang ${fld.name}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 flex justify-between">
+                    <span>{activeFieldsList.length} bidang aktif</span>
+                    <span className={`tabular-nums font-semibold ${totalFieldsMax === rubric.startingScore ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      Total maks. {totalFieldsMax} dari {rubric.startingScore}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 
       {/* Tab 3: Aturan Cabang & Tie-Break Dinamis (P0) */}
       {activeTab === 'aturan_cabang' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
+        <div className={`${ui.card} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Konfigurasi Aturan Kompetisi, Prioritas Tie-Break & Kuota per Cabang
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Administrator dapat mengatur urutan pemutus nilai seri (tie-break) menggunakan bidang rubrik aktif dari database.
-              </p>
+              <h3 className="text-base font-bold text-slate-900">Aturan cabang</h3>
+              <p className="text-[13px] text-slate-500 mt-0.5">Urutan penentu peringkat bila nilai sama.</p>
             </div>
             <button
               onClick={() => {
@@ -1135,7 +1091,7 @@ export const MasterDataView: React.FC = () => {
                 setRuleIsVerified(true);
                 setIsEditRuleOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 cursor-pointer shadow-sm"
+              className={ui.btnSmallPrimary}
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Aturan Cabang</span>
@@ -1143,25 +1099,21 @@ export const MasterDataView: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+          <table className="w-full text-left border-collapse text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
-                <th className="px-5 py-3">Cabang Lomba</th>
-                <th className="px-5 py-3">Urutan Prioritas Tie-Break Resmi</th>
-                <th className="px-4 py-3 text-center whitespace-nowrap">Kuota Babak</th>
-                <th className="px-4 py-3">Sumber Regulasi</th>
-                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
+                <th className="px-5 py-2.5">Cabang</th>
+                <th className="px-4 py-2.5">Urutan penentu bila seri</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Kuota lolos</th>
+                <th className="px-4 py-2.5">Sumber</th>
+                <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {competitionRules.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
-                    <Trophy className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-bold text-slate-700 text-sm">Belum Ada Aturan Cabang & Tie-Break</p>
-                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                      Database belum memiliki konfigurasi aturan cabang dan prioritas tie-break. Klik "Tambah Aturan Cabang" di atas untuk menambahkan aturan baru.
-                    </p>
+                    Belum ada aturan cabang.
                   </td>
                 </tr>
               ) : (
@@ -1182,48 +1134,23 @@ export const MasterDataView: React.FC = () => {
 
                   return (
                     <tr key={`${rule.id}-${idx}`} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5">
-                        <p className="font-bold text-slate-900">{rule.branchName}</p>
-                        <p className="text-xs font-mono text-slate-500">
-                          Rubrik ID: {rule.rubricVersionId}
+                      <td className="px-5 py-3 font-semibold text-slate-900">{rule.branchName}</td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {rule.tieBreakOrder.map((crit) => (crit === 'total' ? 'Nilai total' : crit)).join(' → ')}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                        {Object.entries(resolvedQuotas)
+                          .map(([stg, q]) => `${stg} ${q}`)
+                          .join(' · ')}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="text-slate-700">{rule.officialSource || 'Standar'}</p>
+                        <p className={`text-xs mt-0.5 ${rule.isVerifiedOfficial ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          {rule.isVerifiedOfficial ? 'Terverifikasi resmi' : 'Dibuat penyelenggara'}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1 flex-wrap">
-                          {rule.tieBreakOrder.map((crit, cIdx) => (
-                            <React.Fragment key={`${crit}-${cIdx}`}>
-                              <span className="px-2 py-0.5 bg-slate-100 rounded text-xs font-semibold text-slate-700">
-                                {cIdx + 1}. {crit}
-                              </span>
-                              {cIdx < rule.tieBreakOrder.length - 1 && (
-                                <span className="text-slate-400">➔</span>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-center font-mono">
-                        {Object.entries(resolvedQuotas).map(([stg, q], sIdx) => (
-                          <span key={`${stg}-${sIdx}`} className="inline-block mx-1 px-1.5 py-0.5 bg-emerald-50 text-emerald-800 rounded font-bold text-xs">
-                            {stg}: {q}
-                          </span>
-                        ))}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="text-slate-700 text-xs">{rule.officialSource || 'Standar'}</p>
-                        {rule.isVerifiedOfficial ? (
-                          <span className="inline-flex items-center text-xs text-emerald-700 font-bold gap-0.5 mt-0.5">
-                            <Check className="w-3 h-3" /> Terverifikasi Resmi
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center text-xs text-amber-700 font-bold gap-1 mt-0.5">
-                            <AlertTriangle className="w-3 h-3 shrink-0" />
-                            <span>Konfigurasi Penyelenggara</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => {
                               setEditingRule(rule);
@@ -1236,10 +1163,11 @@ export const MasterDataView: React.FC = () => {
                               setRuleIsVerified(Boolean(rule.isVerifiedOfficial));
                               setIsEditRuleOpen(true);
                             }}
-                            className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            className={iconBtn}
+                            title="Ubah aturan"
+                            aria-label={`Ubah aturan ${rule.branchName}`}
                           >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Edit</span>
+                            <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => {
@@ -1249,11 +1177,11 @@ export const MasterDataView: React.FC = () => {
                                 text: res.message
                               });
                             }}
-                            className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                            title="Hapus Aturan Cabang"
+                            className={iconBtnDanger}
+                            title="Hapus aturan"
+                            aria-label={`Hapus aturan ${rule.branchName}`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Hapus</span>
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -1269,142 +1197,151 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 4: Babak Musabaqah — tempat utama mengatur babak, dikelompokkan per cabang */}
       {activeTab === 'babak' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className={`${ui.card} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Babak Musabaqah per Cabang
-              </h3>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Setiap cabang punya babaknya sendiri. Nama babak boleh sama antar cabang (mis. Penyisihan dan Final).
-                Babak selesai hanya lewat pengesahan di Hasil & Kelulusan.
-              </p>
+              <h3 className="text-base font-bold text-slate-900">Babak per cabang</h3>
+              <p className="text-[13px] text-slate-500 mt-0.5">Babak selesai lewat pengesahan di Hasil &amp; Kelulusan.</p>
             </div>
-            <button
-              type="button"
-              data-testid="add-stage-btn"
-              onClick={() => openAddStageModal()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 cursor-pointer shadow-sm shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Babak</span>
+            <button type="button" data-testid="add-stage-btn" onClick={() => openAddStageModal()} className={ui.btnPrimary}>
+              <Plus className="w-4 h-4" />
+              Tambah Babak
             </button>
           </div>
 
           {stagesByBranch.length === 0 ? (
-            <div className="px-5 py-10 text-center">
-              <p className="font-semibold text-slate-700 text-xs">Belum ada babak</p>
-              <p className="text-xs text-slate-500 mt-1">
-                Klik &quot;Tambah Babak&quot; untuk membuat babak Penyisihan dan Final bagi setiap cabang.
-              </p>
-            </div>
+            <p className="px-5 py-10 text-center text-[13px] text-slate-500">
+              Belum ada babak. Tambahkan babak Penyisihan dan Final untuk setiap cabang.
+            </p>
           ) : (
             <div className="divide-y divide-slate-100">
               {stagesByBranch.map((group) => (
                 <div key={group.branchName}>
-                  <div className="px-5 py-2.5 bg-slate-50 flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">{group.branchName}</span>
+                  <div className="px-5 py-2.5 bg-slate-50 flex items-center justify-between gap-3">
+                    <span className="text-[13px] font-bold text-slate-800">{group.branchName}</span>
                     <button
                       type="button"
                       onClick={() => openAddStageModal(group.branchName)}
-                      className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 cursor-pointer"
+                      className="text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
                     >
-                      + Babak untuk cabang ini
+                      + Tambah babak
                     </button>
                   </div>
                   <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="sticky top-0 z-10 bg-white text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
-                      <tr>
-                        <th className="px-5 py-2.5 w-16 text-center whitespace-nowrap">Urutan</th>
-                        <th className="px-4 py-2.5">Nama Babak</th>
-                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Kuota Lolos</th>
-                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Juara Final</th>
-                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Status</th>
-                        <th className="px-5 py-2.5 text-right whitespace-nowrap">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {group.items.map((stg) => {
-                        const locked = stg.isFinalized || stg.status === 'Selesai';
-                        return (
-                          <tr key={stg.id} className="hover:bg-slate-50/70">
-                            <td className="px-5 py-3 text-center font-mono font-bold text-slate-700">{stg.order}</td>
-                            <td className="px-4 py-3 font-bold text-slate-900">
-                              {stg.name}
-                              {(() => {
-                                const combined = normalizeCombinedScoring(stg.combinedScoring);
-                                if (!combined) return null;
-                                const parts = [
-                                  ...combined.sources.map((src) => ({
-                                    stageName: stages.find((x) => x.id === src.stageId)?.name || 'Babak dihapus',
-                                    weight: src.weight
-                                  })),
-                                  { stageName: stg.name, weight: combined.selfWeight }
-                                ];
-                                return (
-                                  <div className="text-[11px] font-semibold text-emerald-800" data-testid="stage-combined-badge">
-                                    Nilai gabungan: {formatCombinedFormula(parts)}
+                    <table className="w-full text-left border-collapse text-[13px] min-w-[720px]">
+                      <thead>
+                        <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500 border-b border-slate-100">
+                          <th className="px-5 py-2.5 w-16 whitespace-nowrap">Urutan</th>
+                          <th className="px-4 py-2.5">Babak</th>
+                          <th className="px-4 py-2.5 whitespace-nowrap w-[200px]">Penilaian lengkap</th>
+                          <th className="px-4 py-2.5 text-right whitespace-nowrap">Kuota lolos</th>
+                          <th className="px-4 py-2.5 text-right whitespace-nowrap">Juara</th>
+                          <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
+                          <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {group.items.map((stg) => {
+                          const locked = stg.isFinalized || stg.status === 'Selesai';
+                          const completion = getStageCompletion({
+                            tenantId: currentTenant.id,
+                            stageId: stg.id,
+                            stageName: stg.name,
+                            branchId: stg.branchId,
+                            branchName: stg.branchName && stg.branchName !== 'Semua Cabang' ? stg.branchName : undefined,
+                            participations: stageParticipations,
+                            participants,
+                            assessments,
+                            judgeAssignments,
+                            stageQuestionsGetter: getParticipantStageQuestions,
+                            resolveFieldCoverage: getFieldCoverageForStage
+                          });
+                          const total = completion.totalParticipantsCount;
+                          const done = completion.completedParticipantsCount;
+                          const combined = normalizeCombinedScoring(stg.combinedScoring);
+                          return (
+                            <tr key={stg.id} className="hover:bg-slate-50/70">
+                              <td className="px-5 py-3 tabular-nums font-semibold text-slate-600">{stg.order}</td>
+                              <td className="px-4 py-3">
+                                <p className="font-semibold text-slate-900">{stg.name}</p>
+                                {combined && (
+                                  <p className="text-xs text-emerald-700 mt-0.5" data-testid="stage-combined-badge">
+                                    Nilai gabungan:{' '}
+                                    {formatCombinedFormula([
+                                      ...combined.sources.map((src) => ({
+                                        stageName: stages.find((x) => x.id === src.stageId)?.name || 'Babak dihapus',
+                                        weight: src.weight
+                                      })),
+                                      { stageName: stg.name, weight: combined.selfWeight }
+                                    ])}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-4 py-3">
+                                {total === 0 ? (
+                                  <span className="text-slate-400">Belum ada peserta</span>
+                                ) : (
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                      <div
+                                        className={`h-full rounded-full ${done === total ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                                        style={{ width: `${Math.round((done / total) * 100)}%` }}
+                                      />
+                                    </div>
+                                    <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                                      {done}/{total} peserta
+                                    </span>
                                   </div>
-                                );
-                              })()}
-                            </td>
-                            <td className="px-4 py-3 text-center font-mono">{stg.qualificationQuota}</td>
-                            <td className="px-4 py-3 text-center font-mono">{stg.championCount ?? 3}</td>
-                            <td className="px-4 py-3 text-center">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                                  locked
-                                    ? 'bg-slate-200 text-slate-700'
-                                    : stg.status === 'Aktif'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {locked ? 'Disahkan' : stg.status}
-                              </span>
-                            </td>
-                            <td className="px-5 py-3 text-right">
-                              <div className="inline-flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={locked}
-                                  onClick={() => openEditStageModal(stg)}
-                                  title={locked ? 'Babak yang sudah disahkan tidak dapat diubah' : 'Ubah babak'}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-semibold text-xs cursor-pointer"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                  <span>Ubah</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={locked}
-                                  onClick={() => {
-                                    const res = deleteStage(stg.id);
-                                    setFeedbackMessage({ type: res.success ? 'success' : 'error', text: res.message });
-                                  }}
-                                  title={locked ? 'Babak yang sudah disahkan tidak dapat dihapus' : 'Hapus babak ini'}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 font-semibold text-xs cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Hapus</span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-right tabular-nums">{stg.qualificationQuota}</td>
+                              <td className="px-4 py-3 text-right tabular-nums">{stg.championCount ?? 3}</td>
+                              <td className="px-4 py-3">
+                                <StatusPill tone={locked ? 'gray' : stg.status === 'Aktif' ? 'green' : 'amber'}>
+                                  {locked ? 'Disahkan' : stg.status === 'Aktif' ? 'Berjalan' : stg.status}
+                                </StatusPill>
+                              </td>
+                              <td className="px-5 py-3">
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={locked}
+                                    onClick={() => openEditStageModal(stg)}
+                                    title={locked ? 'Babak yang sudah disahkan tidak dapat diubah' : 'Ubah babak'}
+                                    aria-label={`Ubah babak ${stg.name}`}
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                  >
+                                    <Edit3 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={locked}
+                                    onClick={() => {
+                                      const res = deleteStage(stg.id);
+                                      setFeedbackMessage({ type: res.success ? 'success' : 'error', text: res.message });
+                                    }}
+                                    title={locked ? 'Babak yang sudah disahkan tidak dapat dihapus' : 'Hapus babak'}
+                                    aria-label={`Hapus babak ${stg.name}`}
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               ))}
             </div>
           )}
           {cabangWithoutStages.length > 0 && (
-            <div className="px-5 py-3 border-t border-amber-200 bg-amber-50 text-xs text-amber-900">
-              Cabang belum punya babak: <strong>{cabangWithoutStages.join(', ')}</strong>. Peserta, soal, dan hakim
-              cabang ini belum bisa didaftarkan sampai babaknya dibuat.
+            <div className="px-5 py-3 border-t border-amber-200 bg-amber-50 text-[13px] text-amber-900">
+              Belum punya babak: <strong>{cabangWithoutStages.join(', ')}</strong>. Peserta, maqra, dan hakim cabang ini
+              baru bisa didaftarkan setelah babaknya dibuat.
             </div>
           )}
         </div>
@@ -1412,38 +1349,30 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 6: Cabang / Golongan */}
       {activeTab === 'cabang' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Cabang dan Golongan Musabaqah
-            </h3>
-            <button
-              onClick={() => setIsAddGenericOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-800 text-white hover:bg-emerald-900 cursor-pointer shadow-sm"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Cabang</span>
+        <div className={`${ui.card} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <h3 className="text-base font-bold text-slate-900">Cabang &amp; golongan</h3>
+            <button onClick={() => setIsAddGenericOpen(true)} className={ui.btnPrimary}>
+              <Plus className="w-4 h-4" />
+              Tambah Cabang
             </button>
           </div>
 
           <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+          <table className="w-full text-left border-collapse text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
-                <th className="px-5 py-3 w-28 whitespace-nowrap">Kode</th>
-                <th className="px-5 py-3">Nama Cabang / Golongan</th>
-                <th className="px-4 py-3 text-center w-32 whitespace-nowrap">Status</th>
-                <th className="px-5 py-3 text-right w-28 whitespace-nowrap">Aksi</th>
+                <th className="px-5 py-2.5 w-28 whitespace-nowrap">Kode</th>
+                <th className="px-4 py-2.5">Cabang / golongan</th>
+                <th className="px-4 py-2.5 w-32 whitespace-nowrap">Status</th>
+                <th className="px-5 py-2.5 w-20"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {cabangList.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-5 py-12 text-center text-slate-400">
-                    <p className="font-semibold text-slate-700 text-xs">Belum Ada Cabang / Golongan</p>
-                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                      Database belum memiliki cabang atau golongan lomba. Klik &quot;Tambah Cabang&quot; di atas untuk menambahkan cabang baru ke database.
-                    </p>
+                    Belum ada cabang.
                   </td>
                 </tr>
               ) : (
@@ -1453,39 +1382,30 @@ export const MasterDataView: React.FC = () => {
                     className="hover:bg-slate-50/70 transition-colors"
                   >
                     <td className="px-5 py-3">
-                      <span className="font-mono text-xs font-medium px-2 py-0.5 bg-slate-100 rounded text-slate-700">
-                        {item.code}
-                      </span>
+                      <span className={ui.codeChip}>{item.code}</span>
                     </td>
-                    <td className="px-5 py-3 font-medium text-slate-800">
-                      {item.name}
-                    </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
+                    <td className="px-4 py-3">
                       <button
-                        onClick={() =>
-                          updateCabang(item.id, {
-                            status: item.status === 'Aktif' ? 'Nonaktif' : 'Aktif'
-                          })
-                        }
-                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full cursor-pointer transition-colors ${
-                          item.status === 'Aktif'
-                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                            : 'text-slate-500 bg-slate-100 hover:bg-slate-200'
-                        }`}
+                        type="button"
+                        onClick={() => updateCabang(item.id, { status: item.status === 'Aktif' ? 'Nonaktif' : 'Aktif' })}
+                        className="cursor-pointer"
                         title="Klik untuk ubah status"
                       >
-                        {item.status}
+                        <StatusPill tone={item.status === 'Aktif' ? 'green' : 'gray'}>{item.status}</StatusPill>
                       </button>
                     </td>
-                    <td className="px-5 py-3 text-right">
-                      <button
-                        onClick={() => handleDeleteMasterItem('cabang', item)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs cursor-pointer transition-colors"
-                        title="Hapus Cabang"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Hapus</span>
-                      </button>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end">
+                        <button
+                          onClick={() => handleDeleteMasterItem('cabang', item)}
+                          className={iconBtnDanger}
+                          title="Hapus cabang"
+                          aria-label={`Hapus cabang ${item.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -1498,11 +1418,9 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 7: Penugasan Hakim */}
       {activeTab === 'hakim' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Penugasan Dewan Hakim per Babak, Cabang & Bidang
-            </h3>
+        <div className={`${ui.card} overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <h3 className="text-base font-bold text-slate-900">Penugasan hakim</h3>
             <button
               onClick={() => {
                 const firstJudge = users.find((u) => u.role === 'judge');
@@ -1516,49 +1434,49 @@ export const MasterDataView: React.FC = () => {
                 setAssignAllFields(false);
                 setIsAssignJudgeOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 cursor-pointer shadow-sm"
+              className={ui.btnPrimary}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Penugasan Hakim</span>
+              <Plus className="w-4 h-4" />
+              <span>Tambah Penugasan</span>
             </button>
           </div>
 
           <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+          <table className="w-full text-left border-collapse text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
-                <th className="px-5 py-3">Nama Dewan Hakim</th>
-                <th className="px-4 py-3 whitespace-nowrap">Babak</th>
-                <th className="px-4 py-3">Cabang</th>
-                <th className="px-4 py-3">Bidang Penilaian</th>
-                <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
+                <th className="px-5 py-2.5">Hakim</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Babak</th>
+                <th className="px-4 py-2.5">Cabang</th>
+                <th className="px-4 py-2.5">Bidang</th>
+                <th className="px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {judgeAssignments.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
-                    <p className="font-bold text-slate-700 text-sm">Belum Ada Penugasan Dewan Hakim</p>
-                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                      Database belum memiliki daftar penugasan dewan hakim. Klik "Tambah Penugasan Hakim" untuk menugaskan hakim pada babak, cabang, dan bidang penilaian.
-                    </p>
+                    Belum ada penugasan hakim.
                   </td>
                 </tr>
               ) : (
                 judgeAssignments.map((ja, idx) => (
                   <tr key={`${ja.id}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{ja.judgeName}</td>
-                    <td className="px-4 py-3.5 font-semibold text-slate-800">{ja.stageName}</td>
-                    <td className="px-4 py-3.5 text-slate-600">{ja.branchName}</td>
-                    <td className="px-4 py-3.5 font-medium text-emerald-800">{ja.judgeField}</td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        onClick={() => removeJudgeAssignment(ja.id)}
-                        className="p-1 text-slate-400 hover:text-rose-700 rounded cursor-pointer"
-                        title="Hapus Penugasan"
-                      >
-                        <Trash2 className="w-4 h-4 inline" />
-                      </button>
+                    <td className="px-5 py-3 font-semibold text-slate-900">{ja.judgeName}</td>
+                    <td className="px-4 py-3 text-slate-700">{ja.stageName}</td>
+                    <td className="px-4 py-3 text-slate-700">{ja.branchName}</td>
+                    <td className="px-4 py-3"><span className={ui.grayChip}>{ja.judgeField}</span></td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end">
+                        <button
+                          onClick={() => removeJudgeAssignment(ja.id)}
+                          className={iconBtnDanger}
+                          title="Hapus penugasan"
+                          aria-label={`Hapus penugasan ${ja.judgeName}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -1586,35 +1504,35 @@ export const MasterDataView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsAddCategoryOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
             <button
               type="submit"
               form="master-category-form"
-              className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+              className={ui.btnPrimary}
             >
               Simpan Kategori
             </button>
           </>
         }
       >
-        <form id="master-category-form" onSubmit={handleSaveCategory} className="space-y-4 text-xs">
+        <form id="master-category-form" onSubmit={handleSaveCategory} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Kode Kategori</label>
+              <label className={ui.label}>Kode Kategori</label>
               <input
                 type="text"
                 value={catCode}
                 onChange={(e) => setCatCode(e.target.value)}
                 required
                 placeholder="e.g. MKH"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+                className={`${ui.input} font-mono uppercase`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">
+              <label className={ui.label}>
                 Bobot Pengurangan (Poin)
               </label>
               <input
@@ -1625,36 +1543,36 @@ export const MasterDataView: React.FC = () => {
                 value={catDeduction}
                 onChange={(e) => setCatDeduction(Number(e.target.value))}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Nama Kategori</label>
+            <label className={ui.label}>Nama Kategori</label>
             <input
               type="text"
               value={catName}
               onChange={(e) => setCatName(e.target.value)}
               required
               placeholder="e.g. Makharijul Huruf"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.input}
             />
           </div>
 
           {/* P0 Relational Mapping: FieldId */}
           <div>
-            <label className="font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
-              <span>Bidang Rubrik Terkait (P0 Relational ID)</span>
+            <label className={`${ui.label} flex items-center gap-1.5`}>
+              <span>Bidang rubrik</span>
               <span className="text-rose-500 font-bold">*</span>
             </label>
             <select
               value={catFieldId}
               onChange={(e) => setCatFieldId(e.target.value)}
               required
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
+              className={ui.input}
             >
-              <option value="">-- Pilih Bidang Rubrik Target --</option>
+              <option value="">Pilih bidang</option>
               {availableRubricFields.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name} ({f.code}) — {f.rubricName}
@@ -1662,17 +1580,17 @@ export const MasterDataView: React.FC = () => {
               ))}
             </select>
             <p className="text-xs text-slate-500 mt-1">
-              Pengurangan kesalahan kategori ini akan dipotongkan secara eksplisit ke bidang rubrik yang dipilih.
+              Potongan kategori ini mengurangi nilai bidang yang dipilih.
             </p>
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Cakupan Penilaian</label>
+            <label className={ui.label}>Cakupan Penilaian</label>
             <textarea
               value={catScope}
               onChange={(e) => setCatScope(e.target.value)}
               rows={2}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.textarea}
               placeholder="Rincian kesalahan tajwid, waqf, dll..."
             />
           </div>
@@ -1683,67 +1601,67 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isAddRubricOpen}
         onClose={() => setIsAddRubricOpen(false)}
-        title="Buat Versi Rubrik Baru (Draft Lifecycle)"
+        title="Buat Rubrik Baru"
         maxWidthClass="max-w-lg"
         footer={
           <>
             <button
               type="button"
               onClick={() => setIsAddRubricOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
             <button
               type="submit"
               form="master-rubric-form"
-              className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+              className={ui.btnPrimary}
             >
               Simpan Draft Rubrik
             </button>
           </>
         }
       >
-        <form id="master-rubric-form" onSubmit={handleSaveRubricVersion} className="space-y-4 text-xs">
+        <form id="master-rubric-form" onSubmit={handleSaveRubricVersion} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Kode Rubrik</label>
+              <label className={ui.label}>Kode Rubrik</label>
               <input
                 type="text"
                 value={newRubricCode}
                 onChange={(e) => setNewRubricCode(e.target.value)}
                 required
                 placeholder="e.g. RUBRIC-TLW-2026"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+                className={`${ui.input} font-mono uppercase`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Nomor Versi</label>
+              <label className={ui.label}>Nomor Versi</label>
               <input
                 type="text"
                 value={newRubricVersion}
                 onChange={(e) => setNewRubricVersion(e.target.value)}
                 required
                 placeholder="e.g. 1.0"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Nama Rubrik</label>
+            <label className={ui.label}>Nama Rubrik</label>
             <input
               type="text"
               value={newRubricName}
               onChange={(e) => setNewRubricName(e.target.value)}
               required
               placeholder="e.g. Rubrik Resmi Seni Baca Al-Qur'an"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.input}
             />
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Cabang / Golongan Lomba</label>
+            <label className={ui.label}>Cabang / Golongan Lomba</label>
             {cabangList.length > 0 ? (
               <select
                 value={newRubricBranch}
@@ -1754,7 +1672,7 @@ export const MasterDataView: React.FC = () => {
                   setNewRubricBranchId(match?.id || '');
                 }}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                className={ui.input}
               >
                 <option value="">-- Pilih Cabang Lomba --</option>
                 {cabangList.map((c) => (
@@ -1770,30 +1688,30 @@ export const MasterDataView: React.FC = () => {
                 onChange={(e) => setNewRubricBranch(e.target.value)}
                 required
                 placeholder="Ketik cabang (atau tambah di tab Cabang)"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.input}
               />
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Skor Awal Default</label>
+              <label className={ui.label}>Skor Awal Default</label>
               <input
                 type="number"
                 value={newRubricStartingScore}
                 onChange={(e) => setNewRubricStartingScore(Number(e.target.value))}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Rujukan Dokumen Resmi</label>
+              <label className={ui.label}>Rujukan Dokumen Resmi</label>
               <input
                 type="text"
                 value={newRubricOfficialSource}
                 onChange={(e) => setNewRubricOfficialSource(e.target.value)}
                 placeholder="e.g. Buku Pedoman LPTQ"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.input}
               />
             </div>
           </div>
@@ -1812,45 +1730,45 @@ export const MasterDataView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsEditFieldOpen(false)}
-                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+                className={ui.btnSecondary}
               >
                 Batal
               </button>
               <button
                 type="submit"
                 form="master-field-form"
-                className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+                className={ui.btnPrimary}
               >
                 Simpan Perubahan
               </button>
             </>
           }
         >
-          <form id="master-field-form" onSubmit={handleSaveFieldEdit} className="space-y-4 text-xs">
+          <form id="master-field-form" onSubmit={handleSaveFieldEdit} className="space-y-4">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Nama Bidang</label>
+              <label className={ui.label}>Nama Bidang</label>
               <input
                 type="text"
                 value={fieldName}
                 onChange={(e) => setFieldName(e.target.value)}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.input}
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Kode Bidang</label>
+                <label className={ui.label}>Kode Bidang</label>
                 <input
                   type="text"
                   value={fieldCode}
                   onChange={(e) => setFieldCode(e.target.value)}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+                  className={`${ui.input} font-mono uppercase`}
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Bobot (Pengali)</label>
+                <label className={ui.label}>Bobot (Pengali)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -1859,11 +1777,11 @@ export const MasterDataView: React.FC = () => {
                   value={fieldWeight}
                   onChange={(e) => setFieldWeight(Number(e.target.value))}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className={`${ui.input} font-mono`}
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Urutan Tampil</label>
+                <label className={ui.label}>Urutan Tampil</label>
                 <input
                   type="number"
                   min="1"
@@ -1871,14 +1789,14 @@ export const MasterDataView: React.FC = () => {
                   value={fieldOrder}
                   onChange={(e) => setFieldOrder(Number(e.target.value))}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className={`${ui.input} font-mono`}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Nilai Minimal</label>
+                <label className={ui.label}>Nilai Minimal</label>
                 <input
                   type="number"
                   step="0.5"
@@ -1887,11 +1805,11 @@ export const MasterDataView: React.FC = () => {
                   value={fieldMinScore}
                   onChange={(e) => setFieldMinScore(Number(e.target.value))}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  className={`${ui.input} font-mono`}
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Nilai Maksimal</label>
+                <label className={ui.label}>Nilai Maksimal</label>
                 <input
                   type="number"
                   step="0.5"
@@ -1900,18 +1818,18 @@ export const MasterDataView: React.FC = () => {
                   value={fieldMaxScore}
                   onChange={(e) => setFieldMaxScore(Number(e.target.value))}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-emerald-800"
+                  className={`${ui.input} font-mono font-bold text-emerald-800`}
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Deskripsi & Kriteria</label>
+              <label className={ui.label}>Deskripsi & Kriteria</label>
               <textarea
                 value={fieldDescription}
                 onChange={(e) => setFieldDescription(e.target.value)}
                 rows={2}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.textarea}
               />
             </div>
           </form>
@@ -1929,29 +1847,29 @@ export const MasterDataView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsEditRuleOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
             <button
               type="submit"
               form="master-rule-form"
-              className="px-4 py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer hover:bg-emerald-900"
+              className={ui.btnPrimary}
             >
               Simpan Aturan
             </button>
           </>
         }
       >
-        <form id="master-rule-form" onSubmit={handleSaveRuleConfig} className="space-y-4 text-xs">
+        <form id="master-rule-form" onSubmit={handleSaveRuleConfig} className="space-y-4">
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Nama Cabang</label>
+            <label className={ui.label}>Nama Cabang</label>
             {cabangList.length > 0 ? (
               <select
                 value={ruleBranchName}
                 onChange={(e) => setRuleBranchName(e.target.value)}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                className={ui.input}
               >
                 <option value="">-- Pilih Cabang Lomba --</option>
                 {cabangList.map((c) => (
@@ -1967,13 +1885,13 @@ export const MasterDataView: React.FC = () => {
                 onChange={(e) => setRuleBranchName(e.target.value)}
                 required
                 placeholder="e.g. Tilawah Dewasa Putra"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                className={ui.input}
               />
             )}
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Keterkaitan Versi Rubrik</label>
+            <label className={ui.label}>Keterkaitan Versi Rubrik</label>
             <select
               value={ruleRubricId}
               onChange={(e) => {
@@ -1985,9 +1903,9 @@ export const MasterDataView: React.FC = () => {
                 }
               }}
               required
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              className={ui.input}
             >
-              <option value="">-- Pilih Versi Rubrik Database --</option>
+              <option value="">-- Pilih Versi Rubrik --</option>
               {rubricVersions.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} ({r.code}) · Status: {r.status}
@@ -2035,7 +1953,7 @@ export const MasterDataView: React.FC = () => {
 
                 return ruleTieBreakList.map((selectedCrit, idx) => (
                   <div key={`tb-${idx}`} className="flex items-center gap-2">
-                    <span className="w-6 text-center font-mono font-bold text-slate-500 text-xs">
+                    <span className="w-6 text-center font-bold text-slate-500 text-xs">
                       #{idx + 1}
                     </span>
                     <select
@@ -2046,7 +1964,7 @@ export const MasterDataView: React.FC = () => {
                           prev.map((item, i) => (i === idx ? val : item))
                         );
                       }}
-                      className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800"
+                      className={`${ui.control} flex-1`}
                     >
                       {fieldOptions.map((opt) => (
                         <option
@@ -2064,10 +1982,9 @@ export const MasterDataView: React.FC = () => {
                         onClick={() =>
                           setRuleTieBreakList((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
-                        title="Hapus kriteria ini"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        className={ui.iconBtnDanger}
+                        title="Hapus kriteria ini" aria-label="Hapus kriteria ini">
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -2081,37 +1998,37 @@ export const MasterDataView: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Kuota Lolos Babak Penyisihan</label>
+              <label className={ui.label}>Kuota Lolos Babak Penyisihan</label>
               <input
                 type="number"
                 min={1}
                 value={ruleQuotaPenyisihan}
                 onChange={(e) => setRuleQuotaPenyisihan(Number(e.target.value))}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Kuota Juara Babak Final</label>
+              <label className={ui.label}>Kuota Juara Babak Final</label>
               <input
                 type="number"
                 min={1}
                 value={ruleQuotaFinal}
                 onChange={(e) => setRuleQuotaFinal(Number(e.target.value))}
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Sumber Regulasi Resmi</label>
+            <label className={ui.label}>Sumber Regulasi Resmi</label>
             <input
               type="text"
               value={ruleOfficialSource}
               onChange={(e) => setRuleOfficialSource(e.target.value)}
               placeholder="e.g. Buku Pedoman Musabaqah LPTQ"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.input}
             />
           </div>
 
@@ -2141,7 +2058,7 @@ export const MasterDataView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsAddStageOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
@@ -2149,16 +2066,16 @@ export const MasterDataView: React.FC = () => {
               type="submit"
               form="master-stage-form"
               data-testid="save-stage-btn"
-              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+              className={ui.btnPrimary}
             >
               Simpan Babak
             </button>
           </>
         }
       >
-        <form id="master-stage-form" onSubmit={handleSaveStage} className="space-y-4 text-xs" data-testid="stage-form">
+        <form id="master-stage-form" onSubmit={handleSaveStage} className="space-y-4" data-testid="stage-form">
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Cabang Lomba</label>
+            <label className={ui.label}>Cabang Lomba</label>
             <select
               value={stageBranch}
               onChange={(e) => {
@@ -2166,7 +2083,7 @@ export const MasterDataView: React.FC = () => {
                 if (!editingStageId) setStageOrder(nextStageOrderForBranch(e.target.value));
               }}
               data-testid="stage-branch-select"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              className={ui.input}
             >
               {cabangList.map((c) => (
                 <option key={c.id} value={c.name}>
@@ -2178,8 +2095,9 @@ export const MasterDataView: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Nama Babak</label>
+            <label className={ui.label} htmlFor="stage-name-input">Nama Babak</label>
             <input
+              id="stage-name-input"
               type="text"
               list="stage-name-suggestions"
               value={stageName}
@@ -2188,7 +2106,7 @@ export const MasterDataView: React.FC = () => {
               maxLength={60}
               placeholder="Penyisihan / Semifinal / Final"
               data-testid="stage-name-input"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.input}
             />
             <datalist id="stage-name-suggestions">
               <option value="Penyisihan" />
@@ -2198,43 +2116,43 @@ export const MasterDataView: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Urutan</label>
+              <label className={ui.label}>Urutan</label>
               <input
                 type="number"
                 min={1}
                 value={stageOrder}
                 onChange={(e) => setStageOrder(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Kuota Lolos</label>
+              <label className={ui.label}>Kuota Lolos</label>
               <input
                 type="number"
                 min={1}
                 value={stageQuota}
                 onChange={(e) => setStageQuota(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Juara Final</label>
+              <label className={ui.label}>Juara Final</label>
               <input
                 type="number"
                 min={1}
                 max={10}
                 value={stageChampionCount}
                 onChange={(e) => setStageChampionCount(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                className={`${ui.input} font-mono`}
               />
             </div>
           </div>
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Status</label>
+            <label className={ui.label}>Status</label>
             <select
               value={stageStatus}
               onChange={(e) => setStageStatus(e.target.value === 'Aktif' ? 'Aktif' : 'Menunggu')}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              className={ui.input}
             >
               <option value="Menunggu">Menunggu (belum dimulai)</option>
               <option value="Aktif">Aktif (sedang berjalan)</option>
@@ -2282,7 +2200,7 @@ export const MasterDataView: React.FC = () => {
                           [st.id]: { checked: entry.checked, weight: e.target.value }
                         }))
                       }
-                      className="w-16 px-2 py-1 border border-slate-300 rounded-lg font-mono text-center disabled:bg-slate-100"
+                      className={`${ui.control} w-16 tabular-nums text-center disabled:bg-slate-100`}
                     />
                   </div>
                 );
@@ -2300,7 +2218,7 @@ export const MasterDataView: React.FC = () => {
                   disabled={checkedCombinedSources.length === 0}
                   data-testid="combined-weight-self"
                   onChange={(e) => setStageSelfWeight(e.target.value)}
-                  className="w-16 px-2 py-1 border border-slate-300 rounded-lg font-mono text-center disabled:bg-slate-100"
+                  className={`${ui.control} w-16 tabular-nums text-center disabled:bg-slate-100`}
                 />
               </div>
               {combinedFormulaPreview ? (
@@ -2337,41 +2255,41 @@ export const MasterDataView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsAddGenericOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
             <button
               type="submit"
               form="master-generic-form"
-              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+              className={ui.btnPrimary}
             >
               Simpan
             </button>
           </>
         }
       >
-        <form id="master-generic-form" onSubmit={handleSaveGeneric} className="space-y-4 text-xs">
+        <form id="master-generic-form" onSubmit={handleSaveGeneric} className="space-y-4">
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Kode</label>
+            <label className={ui.label}>Kode</label>
             <input
               type="text"
               value={genericCode}
               onChange={(e) => setGenericCode(e.target.value)}
               required
               placeholder="e.g. TLW-PI"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+              className={`${ui.input} font-mono uppercase`}
             />
           </div>
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Nama</label>
+            <label className={ui.label}>Nama</label>
             <input
               type="text"
               value={genericName}
               onChange={(e) => setGenericName(e.target.value)}
               required
               placeholder="e.g. Tilawah Dewasa Putri"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.input}
             />
           </div>
         </form>
@@ -2388,27 +2306,27 @@ export const MasterDataView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsAssignJudgeOpen(false)}
-              className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              className={ui.btnSecondary}
             >
               Batal
             </button>
             <button
               type="submit"
               form="master-assign-judge-form"
-              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+              className={ui.btnPrimary}
             >
               Simpan Penugasan
             </button>
           </>
         }
       >
-        <form id="master-assign-judge-form" onSubmit={handleSaveJudgeAssignment} className="space-y-4 text-xs">
+        <form id="master-assign-judge-form" onSubmit={handleSaveJudgeAssignment} className="space-y-4">
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Pilih Dewan Hakim</label>
+            <label className={ui.label}>Pilih Dewan Hakim</label>
             <select
               value={selectedJudgeId}
               onChange={(e) => setSelectedJudgeId(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              className={ui.input}
             >
               {users
                 .filter((u) => u.role === 'judge')
@@ -2421,11 +2339,11 @@ export const MasterDataView: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Babak</label>
+              <label className={ui.label}>Babak</label>
               <select
                 value={assignStageName}
                 onChange={(e) => setAssignStageName(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                className={ui.input}
               >
                 {stageOptionsForAssignment.length === 0 && <option value="">Cabang ini belum punya babak</option>}
                 {stageOptionsForAssignment.map((name) => (
@@ -2436,7 +2354,7 @@ export const MasterDataView: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="font-bold text-slate-600 block mb-1">Cabang Lomba</label>
+              <label className={ui.label}>Cabang Lomba</label>
               <select
                 value={assignBranchName}
                 onChange={(e) => {
@@ -2448,7 +2366,7 @@ export const MasterDataView: React.FC = () => {
                     setAssignStageName(branchStages[0]?.name || '');
                   }
                 }}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                className={ui.input}
               >
                 <option value="Semua Cabang">Semua Cabang</option>
                 {cabangList.map((c) => (
@@ -2461,7 +2379,7 @@ export const MasterDataView: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-bold text-slate-600 block mb-1">Bidang Penilaian</label>
+            <label className={ui.label}>Bidang Penilaian</label>
             <p className="text-[11px] text-slate-500 mb-2">
               {assignmentRubric
                 ? `Bidang dari rubrik "${assignmentRubric.name}". Centang satu atau beberapa bidang yang dipegang hakim ini.`
@@ -2527,7 +2445,7 @@ export const MasterDataView: React.FC = () => {
           isOpen={Boolean(deleteWarningItem)}
           onClose={() => setDeleteWarningItem(null)}
           title="Data Tidak Dapat Dihapus Permanen"
-          subtitle={<span className="font-mono text-xs">Cabang: {deleteWarningItem.name}</span>}
+          subtitle={<span className="text-xs">Cabang: {deleteWarningItem.name}</span>}
           icon={
             <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
               <AlertCircle className="w-5 h-5 text-amber-700" />
@@ -2539,7 +2457,7 @@ export const MasterDataView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDeleteWarningItem(null)}
-                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className={ui.btnSecondary}
               >
                 Batal
               </button>
@@ -2570,7 +2488,7 @@ export const MasterDataView: React.FC = () => {
           isOpen={Boolean(rubricToDelete)}
           onClose={() => setRubricToDelete(null)}
           title="Konfirmasi Hapus Versi Rubrik"
-          subtitle={<span className="font-mono text-xs">{rubricToDelete.name} (v{rubricToDelete.version})</span>}
+          subtitle={<span className="text-xs">{rubricToDelete.name} (v{rubricToDelete.version})</span>}
           icon={
             <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
               <AlertCircle className="w-5 h-5 text-rose-700" />
@@ -2582,7 +2500,7 @@ export const MasterDataView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRubricToDelete(null)}
-                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className={ui.btnSecondary}
               >
                 Batal
               </button>
@@ -2596,7 +2514,7 @@ export const MasterDataView: React.FC = () => {
                     text: res.message
                   });
                 }}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
+                className={ui.btnDanger}
               >
                 Ya, Hapus Permanen
               </button>
@@ -2631,7 +2549,7 @@ export const MasterDataView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFieldToDelete(null)}
-                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className={ui.btnSecondary}
               >
                 Batal
               </button>
@@ -2641,7 +2559,7 @@ export const MasterDataView: React.FC = () => {
                   handleToggleOrRemoveField(fieldToDelete.rubric, fieldToDelete.field, 'remove');
                   setFieldToDelete(null);
                 }}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold shadow-sm cursor-pointer"
+                className={ui.btnDanger}
               >
                 Ya, Hapus Bidang
               </button>

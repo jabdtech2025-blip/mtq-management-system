@@ -188,7 +188,7 @@ export const TopHeader: React.FC = () => {
               <WifiOff className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span>
                 Offline ·{' '}
-                <span className="font-mono tabular-nums">{pendingOrFailedCount}</span>
+                <span className="tabular-nums">{pendingOrFailedCount}</span>
                 <span className="hidden sm:inline"> menunggu sinkron</span>
               </span>
             </div>
@@ -224,7 +224,7 @@ export const TopHeader: React.FC = () => {
                   : headerConnectionState}
               </span>
               {pendingOrFailedCount > 0 && (
-                <span className="min-w-5 h-5 px-1.5 rounded-full bg-white/80 border border-current/20 font-mono tabular-nums text-[11px] leading-5 text-center">
+                <span className="min-w-5 h-5 px-1.5 rounded-full bg-white/80 border border-current/20 tabular-nums text-[11px] leading-5 text-center">
                   {pendingOrFailedCount}
                 </span>
               )}
@@ -262,7 +262,7 @@ export const TopHeader: React.FC = () => {
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full text-[10px] font-bold font-mono tabular-nums flex items-center justify-center leading-none ring-2 ring-white shadow-sm">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center leading-none ring-2 ring-white shadow-sm">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
@@ -277,7 +277,7 @@ export const TopHeader: React.FC = () => {
                     <h3 className="text-xs font-bold text-slate-900">
                       Notifikasi Sistem
                     </h3>
-                    <span className="px-1.5 py-0.5 rounded-sm text-xs font-mono tabular-nums bg-slate-200 text-slate-700">
+                    <span className="px-1.5 py-0.5 rounded-sm text-xs tabular-nums bg-slate-200 text-slate-700">
                       {notifications.length}
                     </span>
                   </div>
@@ -327,7 +327,7 @@ export const TopHeader: React.FC = () => {
                               <p className="font-semibold text-slate-800 text-xs truncate">
                                 {item.title}
                               </p>
-                              <span className="text-xs text-slate-400 font-mono tabular-nums shrink-0">
+                              <span className="text-xs text-slate-400 tabular-nums shrink-0">
                                 {formatTimestampDisplay(item.timestamp)}
                               </span>
                             </div>

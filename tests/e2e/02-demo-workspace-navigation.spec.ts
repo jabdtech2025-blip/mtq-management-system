@@ -25,15 +25,15 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
 
     // 2. Navigasi ke Grup & Peserta
     await page.getByRole('button', { name: /Grup & Peserta/i }).first().click();
-    await expect(page.getByText(/& Peserta MTQ/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Grup & Peserta' })).toBeVisible();
 
     // 3. Navigasi ke Bank Soal & Maqra
     await page.getByRole('button', { name: /Bank Soal & Maqra/i }).first().click();
-    await expect(page.getByText(/Bank Soal & Maqra Tilawah/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bank Soal & Maqra' })).toBeVisible();
 
     // 4. Navigasi ke Master Data & Rubrik
     await page.getByRole('button', { name: /Master Data & Rubrik/i }).first().click();
-    await expect(page.getByText(/Master Data & Konfigurasi Kompetisi/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Master Data & Rubrik' })).toBeVisible();
 
     // 5. Navigasi ke Monitoring Penilaian
     await page.getByRole('button', { name: /Monitoring Penilaian/i }).first().click();
@@ -43,13 +43,12 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await page.getByRole('button', { name: /Rekap Nilai Real-Time/i }).first().click();
     await expect(page.getByText(/Rekap Nilai Real-Time/i).first()).toBeVisible();
 
-    // 7. Navigasi ke Manajemen Babak
-    await page.getByRole('button', { name: /Manajemen Babak/i }).first().click();
-    await expect(page.getByText(/Manajemen Babak Musabaqah/i).first()).toBeVisible();
+    // 7. Manajemen Babak kini ada di Master Data → tab Babak (menu lama dihapus)
+    await expect(page.getByRole('button', { name: /Manajemen Babak/i })).toHaveCount(0);
 
     // 8. Navigasi ke Hasil & Kelulusan
     await page.getByRole('button', { name: /Hasil & Kelulusan/i }).first().click();
-    await expect(page.getByText(/Hasil Babak & Kelulusan/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hasil & Kelulusan' })).toBeVisible();
   });
 
   test('03. Akses Workspace Superadmin Platform dan Kembali ke Tenant', async ({ page }) => {
@@ -62,14 +61,14 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await superadminPersonaBtn.click();
 
     // Verifikasi masuk ke dashboard Superadmin
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Dashboard Superadmin/i })).toBeVisible();
 
     // Navigasi ke Penyelenggara MTQ
     await page.getByRole('button', { name: /Penyelenggara MTQ/i }).first().click();
-    await expect(page.getByText(/Manajemen Penyelenggara MTQ/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Penyelenggara$/ })).toBeVisible();
 
     // Kembali masuk ke workspace tenant Jawa Barat
-    const enterTenantBtn = page.getByRole('button', { name: /Buka Workspace/i }).first();
+    const enterTenantBtn = page.getByRole('button', { name: /Workspace/i }).first();
     await enterTenantBtn.click();
 
     // Verifikasi kembali ke workspace operasional tenant
@@ -117,7 +116,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     // Beralih ke akun Superadmin
     await page.getByRole('button', { name: /Ganti/i }).first().click();
     await page.getByText(/Nasaruddin/i).first().click();
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Dashboard Superadmin/i })).toBeVisible();
 
     // Klik menu "SEO dan Meta Situs" di sidebar Superadmin
     await page.getByRole('button', { name: 'SEO dan Meta Situs', exact: true }).first().click();
@@ -138,7 +137,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await expect(page.getByTestId('seo-title-counter')).toContainText('38 / 70 karakter');
 
     // Pratinjau tautan landing page bersifat statis (index.html) dan hanya-baca
-    await expect(page.getByTestId('seo-landing-preview')).toContainText(/tidak bisa diubah dari dashboard/i);
+    await expect(page.getByTestId('seo-landing-preview')).toContainText(/tidak bisa diubah/i);
 
     // Simpan
     await page.getByTestId('seo-save-btn').click();
@@ -146,14 +145,14 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
 
     // Periksa tercatat di Audit Log Platform
     await page.getByRole('button', { name: /Audit Log Platform/i }).first().click();
-    await expect(page.getByText('SITE_SETTINGS_UPDATED').first()).toBeVisible();
+    await expect(page.getByText('Pengaturan situs diubah').first()).toBeVisible();
   });
 
   test('06. Superadmin: Halaman Khusus Kesehatan Sistem (Health Check), Ringkasan Status, Accordion 9 Pemeriksaan, Checklist Manual, dan Periksa Ulang', async ({ page }) => {
     // Beralih ke akun Superadmin
     await page.getByRole('button', { name: /Ganti/i }).first().click();
     await page.getByText(/Nasaruddin/i).first().click();
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Dashboard Superadmin/i })).toBeVisible();
 
     // Verifikasi bahwa health dashboard tidak ditaruh di dashboard, tetapi memiliki tombol tautan ke halaman khusus
     await expect(page.getByRole('button', { name: /Buka Kesehatan Sistem/i })).toBeVisible();
@@ -191,7 +190,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     // Beralih ke akun Superadmin
     await page.getByRole('button', { name: /Ganti/i }).first().click();
     await page.getByText(/Nasaruddin/i).first().click();
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Dashboard Superadmin/i })).toBeVisible();
 
     // Verifikasi secara default menu operasional tenant TIDAK muncul di sidebar
     const sidebarNav = page.getByRole('navigation', { name: 'Menu Utama' });
@@ -212,8 +211,8 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
 
     // Buka daftar Penyelenggara MTQ lalu masuk workspace salah satu penyelenggara dalam mode supervisi
     await sidebarNav.getByRole('button', { name: /Penyelenggara MTQ/i }).click();
-    await page.getByRole('button', { name: /Buka Workspace/i }).first().click();
-    await expect(page.getByText(/Konfirmasi Masuk Mode Supervisi Workspace/i)).toBeVisible();
+    await page.getByRole('button', { name: /Workspace/i }).first().click();
+    await expect(page.getByRole('heading', { name: /Masuk mode supervisi/i })).toBeVisible();
 
     // Alasan supervisi wajib diisi sebelum tombol masuk aktif
     const masukBtn = page.getByRole('button', { name: /Masuk Mode Supervisi/i });

@@ -513,7 +513,7 @@ export const RekapNilaiView: React.FC = () => {
           />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-2.5">
+      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -521,14 +521,14 @@ export const RekapNilaiView: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nomor undian, nama peserta, atau grup..."
-            className="w-full h-10 pl-9 pr-4 text-xs border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 bg-white transition-all"
+            className={`${ui.input} pl-9 pr-4`}
           />
         </div>
 
         <select
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
-          className="flex-1 min-w-[140px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 min-w-[140px] cursor-pointer`}
         >
           {stageOptions.map((stg) => (
             <option key={stg} value={stg}>
@@ -541,7 +541,7 @@ export const RekapNilaiView: React.FC = () => {
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
           aria-label="Saring cabang lomba"
-          className="flex-1 min-w-[150px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 min-w-[150px] cursor-pointer`}
         >
           {branchOptions.map((br) => (
             <option key={br} value={br}>
@@ -553,7 +553,7 @@ export const RekapNilaiView: React.FC = () => {
         <select
           value={selectedKafilah}
           onChange={(e) => setSelectedKafilah(e.target.value)}
-          className="flex-1 min-w-[160px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 min-w-[160px] cursor-pointer`}
         >
           {kafilahOptions.map((kaf) => (
             <option key={kaf} value={kaf}>
@@ -565,7 +565,7 @@ export const RekapNilaiView: React.FC = () => {
         <select
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value)}
-          className="flex-1 min-w-[150px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 min-w-[150px] cursor-pointer`}
         >
           <option value="Semua Status">Semua Status</option>
           <option value="Belum Dimulai">Belum Dimulai</option>
@@ -625,7 +625,7 @@ export const RekapNilaiView: React.FC = () => {
         {(() => {
           const tableMinWidth = 56 + 210 + 172 + activeJudges.length * 172 + 96 + 140 + 44;
           return (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-lg border border-slate-200">
           <table
             className="w-full table-fixed text-left border-separate border-spacing-0 text-[13px]"
             style={{ minWidth: `${tableMinWidth}px` }}
@@ -762,7 +762,7 @@ export const RekapNilaiView: React.FC = () => {
                           rowSpan={rowSpan}
                           className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-3 w-[56px] min-w-[56px] max-w-[56px] align-top border-b border-slate-100"
                         >
-                          <span className="font-mono font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
+                          <span className="font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
                         </td>
                         <td
                           rowSpan={rowSpan}
@@ -825,7 +825,7 @@ export const RekapNilaiView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openDetail(questionId)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-800 hover:bg-slate-100 transition-colors cursor-pointer inline-flex"
+                        className={ui.iconBtn}
                         title={title}
                         aria-label={title}
                       >
@@ -937,7 +937,7 @@ export const RekapNilaiView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openDetail(stageQuestions[0]?.questionId || '')}
-                            className="p-1.5 rounded-sm text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer inline-flex"
+                            className={ui.iconBtn}
                             title="Buka rincian lengkap"
                             aria-label="Buka rincian lengkap"
                           >

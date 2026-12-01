@@ -9,6 +9,7 @@ import {
   SponsorLogo,
   validateTenantLogoLink
 } from '../../utils/tenantLogo';
+import { ui } from '../ui/formStyles';
 
 interface Props {
   value: SponsorLogo[];
@@ -69,7 +70,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
 
   return (
     <div data-testid="tenant-sponsor-logos">
-      <label className="font-bold text-slate-600 block mb-1">
+      <label className={ui.label}>
         Logo Pendukung (bawah layar Live) <span className="font-normal text-slate-400">· maks. {SPONSOR_LOGO_MAX}</span>
       </label>
 
@@ -92,7 +93,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 onChange={(e) => onChange(value.map((l, j) => (j === i ? { ...l, name: e.target.value } : l)))}
                 placeholder="Nama (opsional)"
                 aria-label={`Nama logo pendukung ${i + 1}`}
-                className="mt-1 w-full px-1.5 py-1 text-[11px] border border-slate-200 rounded"
+                className={`${ui.input} mt-1`}
               />
               <div className="mt-1 flex items-center justify-between">
                 <button type="button" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label="Geser ke kiri" className="p-0.5 text-slate-500 hover:text-slate-800 disabled:opacity-30 cursor-pointer">
@@ -137,7 +138,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                     setError(null);
                   }}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                    mode === key ? 'bg-white shadow-sm text-purple-800' : 'text-slate-500 hover:text-slate-700'
+                    mode === key ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-700'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -153,7 +154,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
               onChange={(e) => setName(e.target.value)}
               placeholder="Nama logo (opsional), mis. Ma'had Al Faruq"
               aria-label="Nama logo pendukung baru"
-              className="flex-1 min-w-[160px] px-2.5 py-1.5 border border-slate-300 rounded-lg"
+              className={`${ui.control} flex-1 min-w-[160px]`}
             />
           </div>
           {mode === 'upload' ? (
@@ -171,7 +172,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 type="button"
                 disabled={disabled || busy}
                 onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-1 px-3 py-1.5 border border-slate-300 rounded-lg font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                className={ui.btnSmall}
               >
                 <Plus className="w-3.5 h-3.5" />
                 {busy ? 'Memproses…' : 'Pilih Gambar & Tambahkan'}
@@ -187,14 +188,14 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 onChange={(e) => setLink(e.target.value)}
                 placeholder="https://contoh.com/logo.png"
                 aria-label="Tautan logo pendukung"
-                className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg"
+                className={`${ui.control} flex-1`}
               />
               <button
                 type="button"
                 disabled={disabled}
                 onClick={addLink}
                 data-testid="sponsor-logo-add-link"
-                className="inline-flex items-center gap-1 px-3 py-1.5 border border-slate-300 rounded-lg font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className={ui.btnSmall}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Tambahkan

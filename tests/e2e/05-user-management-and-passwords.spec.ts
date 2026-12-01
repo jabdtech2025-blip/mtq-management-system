@@ -9,10 +9,10 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
   test('01. Modal Tambah Pengguna Admin MTQ Menyediakan Input Kata Sandi Awal', async ({ page }) => {
     // Masuk ke menu Pengguna & Hakim
     await page.getByRole('button', { name: /Pengguna & Hakim/i }).click();
-    await expect(page.getByText(/Manajemen Pengguna & Dewan Hakim/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pengguna & Hakim' })).toBeVisible();
 
     // Klik tombol Tambah Pengguna / Hakim
-    await page.getByRole('button', { name: /Tambah Pengguna \/ Hakim/i }).click();
+    await page.getByRole('button', { name: /Tambah Pengguna/i }).click();
 
     // Verifikasi modal terbuka
     await expect(page.getByText(/Tambah Pengguna Baru/i)).toBeVisible();
@@ -42,11 +42,11 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     // Pilih persona Superadmin
     const superadminPersonaBtn = page.getByText(/Prof\. Dr\. H\. Nasaruddin/i).first();
     await superadminPersonaBtn.click();
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i)).toBeVisible();
+    await expect(page.getByRole('heading',{name:/Dashboard Superadmin/i})).toBeVisible();
 
     // Masuk ke Manajemen Akun
     await page.getByRole('navigation', { name: 'Menu Utama' }).getByRole('button', { name: /Manajemen Akun/i }).click();
-    await expect(page.getByText(/Manajemen Akun Global/i)).toBeVisible();
+    await expect(page.getByRole('heading',{name:/^Akun$/})).toBeVisible();
     await expect(page.getByText(/Superadmin Platform/i).first()).toBeVisible();
 
     // Verifikasi dropdown filter tenant mencakup "Belum Ditugaskan ke Penyelenggara"
@@ -69,7 +69,7 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
   test('03. Validasi Kata Sandi Pendek (< 8 Karakter) Menampilkan Peringatan', async ({ page }) => {
     // Masuk ke Manajemen Pengguna
     await page.getByRole('button', { name: /Pengguna & Hakim/i }).click();
-    await page.getByRole('button', { name: /Tambah Pengguna \/ Hakim/i }).click();
+    await page.getByRole('button', { name: /Tambah Pengguna/i }).click();
 
     // Isi nama, username, email, dan password pendek
     await page.getByPlaceholder('KH. Ahmad Dahlan, M.Ag').fill('Ustadz Penguji');
@@ -79,7 +79,7 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await passInput.fill('12345');
 
     // Submit form (spesifik tombol submit di modal)
-    await page.getByRole('button', { name: 'Tambah Pengguna', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Tambah Pengguna', exact: true }).click();
 
     // Verifikasi validasi HTML5 minlength aktif
     const isInvalid = await passInput.evaluate((el: HTMLInputElement) => !el.checkValidity());
@@ -90,11 +90,11 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     // Pindah ke persona Superadmin
     await page.getByRole('button', { name: /Ganti/i }).click();
     await page.getByText(/Prof\. Dr\. H\. Nasaruddin/i).first().click();
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i)).toBeVisible();
+    await expect(page.getByRole('heading',{name:/Dashboard Superadmin/i})).toBeVisible();
 
     // 1. Buka Manajemen Penyelenggara MTQ
     await page.getByRole('button', { name: /Penyelenggara MTQ/i }).click();
-    await expect(page.getByText(/Manajemen Penyelenggara MTQ/i)).toBeVisible();
+    await expect(page.getByRole('heading',{name:/^Penyelenggara$/})).toBeVisible();
 
     // Verifikasi tombol Nonaktifkan Penyelenggara MTQ tersedia dan berfungsi
     const toggleTenantBtn = page.getByTitle(/Nonaktifkan Penyelenggara MTQ/i).first();
@@ -118,7 +118,7 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
 
     // 2. Buka Manajemen Akun Global
     await page.getByRole('navigation', { name: 'Menu Utama' }).getByRole('button', { name: /Manajemen Akun/i }).click();
-    await expect(page.getByText(/Manajemen Akun Global/i)).toBeVisible();
+    await expect(page.getByRole('heading',{name:/^Akun$/})).toBeVisible();
 
     // Verifikasi tombol Nonaktifkan Akun tersedia dan berfungsi
     const toggleUserBtn = page.getByTitle(/Nonaktifkan Akun/i).first();

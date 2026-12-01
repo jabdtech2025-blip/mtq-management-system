@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Download, Share, PlusSquare, Smartphone, CheckCircle2 } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { Button, Modal } from '../ui';
+import { ui } from '../ui/formStyles';
 
 /**
  * Seksi "Instal Aplikasi" di dalam menu pengguna (DemoAccountModal).
@@ -116,7 +117,7 @@ export const PWAInstallHeaderButton: React.FC = () => {
         data-testid="header-pwa-install-btn"
         aria-label="Instal Aplikasi"
         title="Instal Aplikasi Manajemen MTQ ke Perangkat"
-        className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-colors cursor-pointer shadow-sm"
+        className={`${ui.btnSecondary} hidden sm:inline-flex text-emerald-800`}
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
         <span>Instal Aplikasi</span>

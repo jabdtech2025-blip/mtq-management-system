@@ -3,6 +3,7 @@ import { Copy } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { Modal } from '../ui/Modal';
 import { planErrorCategoryCopy, sanitizeCodeSuffix } from '../../utils/errorCategoryCopy';
+import { ui } from '../ui/formStyles';
 
 /**
  * Salin kategori kesalahan dari rubrik lain, agar tidak perlu membuat ulang kategori untuk setiap cabang.
@@ -102,7 +103,7 @@ export const CopyErrorCategoriesModal: React.FC<{
       }
       footer={
         <>
-          <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">
+          <button type="button" onClick={onClose} className={ui.btnSecondary}>
             Batal
           </button>
           <button
@@ -110,14 +111,14 @@ export const CopyErrorCategoriesModal: React.FC<{
             disabled={busy || chosen.length === 0}
             onClick={runCopy}
             data-testid="copy-categories-submit"
-            className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+            className={ui.btnPrimary}
           >
             Salin {chosen.length} Kategori
           </button>
         </>
       }
     >
-      <div className="space-y-4 text-xs">
+      <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="block">
             <span className="font-bold text-slate-600 block mb-1">Rubrik sumber</span>
@@ -125,7 +126,7 @@ export const CopyErrorCategoriesModal: React.FC<{
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}
               data-testid="copy-categories-source"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              className={ui.input}
             >
               {rubrics.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -140,7 +141,7 @@ export const CopyErrorCategoriesModal: React.FC<{
               value={targetId}
               onChange={(e) => setTargetId(e.target.value)}
               data-testid="copy-categories-target"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+              className={ui.input}
             >
               <option value="">— Pilih rubrik tujuan —</option>
               {rubrics
@@ -160,7 +161,7 @@ export const CopyErrorCategoriesModal: React.FC<{
               onChange={(e) => setSuffix(sanitizeCodeSuffix(e.target.value))}
               placeholder="mis. IBT"
               data-testid="copy-categories-suffix"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase"
+              className={`${ui.input} font-mono uppercase`}
             />
           </label>
         </div>
@@ -172,7 +173,7 @@ export const CopyErrorCategoriesModal: React.FC<{
         ) : (
           <div className="border border-slate-200 rounded-xl overflow-hidden">
             <div className="max-h-80 overflow-auto">
-              <table className="w-full text-left">
+              <table className="w-full text-left text-[13px]">
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
                   <tr>
                     <th className="py-2 px-3 w-8">
@@ -218,7 +219,7 @@ export const CopyErrorCategoriesModal: React.FC<{
                         {item.sourceFieldName}
                         {item.targetFieldName && item.targetFieldName !== item.sourceFieldName && ` → ${item.targetFieldName}`}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono">
+                      <td className="py-2 px-3 text-right">
                         -{Number(item.source.defaultDeduction).toFixed(2)}
                         {item.source.maxDeduction ? <span className="block text-slate-500">maks. {item.source.maxDeduction}</span> : null}
                       </td>

@@ -12,8 +12,8 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden ${
-        noPadding ? '' : 'p-4 md:p-6'
+      className={`bg-white rounded-lg border border-slate-200 overflow-hidden ${
+        noPadding ? '' : 'p-4 md:p-5'
       } ${className}`}
       {...rest}
     >
@@ -40,7 +40,7 @@ export const CardHeader: React.FC<CardHeaderProps> = ({
 }) => {
   return (
     <div
-      className={`px-4 py-3.5 md:px-6 md:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 ${className}`}
+      className={`px-4 py-3.5 md:px-5 md:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 ${className}`}
       {...rest}
     >
       {children ? (
@@ -67,7 +67,7 @@ export const CardBody: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   ...rest
 }) => {
   return (
-    <div className={`p-4 md:p-6 ${className}`} {...rest}>
+    <div className={`p-4 md:p-5 ${className}`} {...rest}>
       {children}
     </div>
   );
@@ -80,7 +80,7 @@ export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 }) => {
   return (
     <div
-      className={`px-4 py-3.5 md:px-6 md:py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 ${className}`}
+      className={`px-4 py-3.5 md:px-5 md:py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 ${className}`}
       {...rest}
     >
       {children}

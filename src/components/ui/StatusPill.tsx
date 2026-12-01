@@ -10,7 +10,7 @@ export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; c
 }) => (
   <span
     title={title}
-    className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md border text-xs font-bold whitespace-nowrap ${pillClass[tone]} ${className}`}
+    className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ${pillClass[tone]} ${className}`}
   >
     <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pillDotClass[tone]}`} />
     {children}

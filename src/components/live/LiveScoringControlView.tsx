@@ -445,7 +445,7 @@ export const LiveScoringControlView: React.FC = () => {
                 return (
                   <li key={e.id} className={`flex items-center gap-3 px-4 py-2 text-sm ${isCurrent ? 'bg-emerald-50' : ''}`}>
                     <span className="w-6 text-right text-xs text-slate-400 tabular-nums">{i + 1}</span>
-                    <span className="w-12 font-mono font-bold tabular-nums text-slate-900">#{e.lotteryNumber}</span>
+                    <span className="w-12 font-bold tabular-nums text-slate-900">#{e.lotteryNumber}</span>
                     <span className="flex-1 min-w-0">
                       <span className="block font-semibold text-slate-900 truncate">{e.name}</span>
                       <span className="block text-xs text-slate-500 truncate">{e.origin}</span>

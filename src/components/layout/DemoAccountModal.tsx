@@ -252,7 +252,7 @@ export const DemoAccountModal: React.FC = () => {
             {renderPersonaGroup({
               title: 'Pengelola Platform',
               role: 'superadmin',
-              tone: 'bg-purple-100 text-purple-800',
+              tone: 'bg-emerald-100 text-emerald-800',
               describe: () => 'Mengelola penyelenggara dan akun'
             })}
             {renderPersonaGroup({

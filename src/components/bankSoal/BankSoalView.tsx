@@ -31,6 +31,8 @@ import { CompetitionStage, Question } from '../../types/mtq';
 import { AppModal } from '../common/AppModal';
 import { Badge, ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
+import { StatusPill } from '../ui/StatusPill';
+import { maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 import { StageLotteryManualPanel } from './StageLotteryManualPanel';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { validateMaqraAssignmentForParticipant } from '../../services/scoringEngine';
@@ -876,8 +878,8 @@ export const BankSoalView: React.FC = () => {
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
-        title="Bank Soal & Maqra Tilawah"
-        description="Kelola paket maqra terstruktur (Cabang, Babak), import Excel, serta undian acak adil"
+        title="Bank Soal & Maqra"
+        description="Maqra per cabang dan babak, penetapan, serta undian."
         actions={
           <>
             {/* Unified Single Import Dropdown Button (Item 11) */}
@@ -886,15 +888,15 @@ export const BankSoalView: React.FC = () => {
               type="button"
               onClick={() => setIsImportDropdownOpen(!isImportDropdownOpen)}
               data-testid="import-dropdown-btn"
-              className="inline-flex items-center gap-1.5 h-9 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs px-3.5 rounded-lg shadow-sm transition-all cursor-pointer"
+              className={ui.btnSecondary}
             >
-              <Upload className="w-3.5 h-3.5 text-emerald-700" />
+              <Upload className="w-4 h-4" />
               <span>Import</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <ChevronDown className="w-4 h-4 text-slate-400" />
             </button>
 
             {isImportDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40">
+              <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-md shadow-lg border border-slate-200 py-1.5 z-40">
                 <button
                   type="button"
                   data-testid="open-question-import-btn"
@@ -904,7 +906,7 @@ export const BankSoalView: React.FC = () => {
                     setImportFileName('');
                     setIsImportModalOpen(true);
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 cursor-pointer transition-colors"
+                  className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
                   <span>Import Excel (.xlsx)</span>
@@ -916,7 +918,7 @@ export const BankSoalView: React.FC = () => {
                     setIsImportDropdownOpen(false);
                     downloadQuestionExcelTemplate({ cabangList, stages });
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                  className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
                   <span>Download Template</span>
@@ -928,16 +930,16 @@ export const BankSoalView: React.FC = () => {
           <button
             onClick={handleOpenLotteryWorkflow}
             data-testid="open-lottery-modal-btn"
-            className="inline-flex items-center gap-1.5 h-9 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs px-3.5 rounded-lg shadow-sm transition-all cursor-pointer"
+            className={ui.btnSecondary}
           >
-            <Dice5 className="w-3.5 h-3.5 text-emerald-700" />
+            <Shuffle className="w-4 h-4" />
             <span>Undian</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
             data-testid="add-question-btn"
-            className="inline-flex items-center gap-1.5 h-9 bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-xs px-4 rounded-lg shadow-sm transition-all cursor-pointer"
+            className={ui.btnPrimary}
           >
             <Plus className="w-4 h-4" />
             <span>Tambah</span>
@@ -949,7 +951,7 @@ export const BankSoalView: React.FC = () => {
       {/* Feedback Banner */}
       {feedbackMessage && (
         <div
-          className={`p-3.5 rounded-lg border flex items-center justify-between text-xs font-semibold ${
+          className={`px-4 py-3 rounded-lg border flex items-center justify-between text-[13px] font-medium ${
             feedbackMessage.type === 'success'
               ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
               : 'bg-rose-50 text-rose-900 border-rose-200'
@@ -973,26 +975,24 @@ export const BankSoalView: React.FC = () => {
       )}
 
       {/* Tabs Navigation */}
-      <div className="overflow-x-auto [scrollbar-width:thin]">
+      <div>
         <Tabs
-          variant="underline"
-          className="w-max min-w-full"
           ariaLabel="Bagian Bank Soal & Undian"
           activeTab={activeTab}
           onChange={(id) =>
             setActiveTab(id as 'daftar_soal' | 'penetapan_soal' | 'nomor_undian' | 'riwayat_undian')
           }
           items={[
-            { id: 'daftar_soal', label: 'Daftar Soal' },
-            { id: 'penetapan_soal', label: 'Penetapan Soal' },
+            { id: 'daftar_soal', label: 'Daftar Maqra' },
+            { id: 'penetapan_soal', label: 'Penetapan' },
             { id: 'nomor_undian', label: 'Nomor Undian', testId: 'tab-nomor-undian' },
-            { id: 'riwayat_undian', label: 'Riwayat & Audit Undian', testId: 'tab-riwayat-undian' }
+            { id: 'riwayat_undian', label: 'Riwayat Undian', testId: 'tab-riwayat-undian' }
           ]}
         />
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -1001,21 +1001,21 @@ export const BankSoalView: React.FC = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               activeTab === 'daftar_soal'
-                ? 'Cari kode soal, nama surah, atau judul maqra...'
+                ? 'Cari kode, surah, atau judul'
                 : activeTab === 'penetapan_soal'
-                ? 'Cari nama peserta, nomor undian, atau kode maqra...'
+                ? 'Cari peserta, nomor undian, atau kode maqra'
                 : activeTab === 'nomor_undian'
-                ? 'Cari nama peserta, kode, grup, atau nomor undian...'
-                : 'Cari riwayat undian, babak, cabang, atau nama peserta...'
+                ? 'Cari peserta, kode, grup, atau nomor undian'
+                : 'Cari babak, cabang, atau peserta'
             }
-            className="w-full h-10 pl-9 pr-4 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 transition-all"
+            className={`${ui.input} pl-9 pr-4`}
           />
         </div>
 
         <select
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
-          className="flex-1 min-w-[170px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 min-w-[170px] cursor-pointer`}
         >
           <option value="Semua Cabang">Semua Cabang</option>
           {cabangList.map((c) => (
@@ -1028,7 +1028,7 @@ export const BankSoalView: React.FC = () => {
         <select
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
-          className="flex-1 min-w-[150px] h-10 px-3 border border-slate-200 hover:border-slate-300 rounded-lg text-xs outline-none bg-white font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700"
+          className={`${ui.control} flex-1 min-w-[150px] cursor-pointer`}
         >
           <option value="Semua Babak">Semua Babak</option>
           {filterStageOptions.map((name) => (
@@ -1046,7 +1046,7 @@ export const BankSoalView: React.FC = () => {
               setSelectedBranch('Semua Cabang');
               setSelectedStage('Semua Babak');
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -1055,24 +1055,23 @@ export const BankSoalView: React.FC = () => {
 
       {/* Tab 1: Questions Table */}
       {activeTab === 'daftar_soal' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[760px]">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider">
+            <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
+              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
                 <tr>
-                  <th className="px-5 py-3 w-28 whitespace-nowrap">Kode Maqra</th>
-                  <th className="px-5 py-3">Surah & Ayat</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Hal. Mushaf</th>
-                  <th className="px-4 py-3">Cabang · Babak</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Status Penetapan</th>
-                  <th className="px-5 py-3 text-right whitespace-nowrap">Aksi</th>
+                  <th className="px-5 py-2.5 w-28 whitespace-nowrap">Kode</th>
+                  <th className="px-4 py-2.5">Maqra</th>
+                  <th className="px-4 py-2.5">Cabang · Babak</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Penetapan</th>
+                  <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 text-[13px]">
                 {filteredQuestions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400">
-                      Tidak ada soal / maqra yang sesuai kriteria pencarian.
+                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                      Tidak ada maqra yang cocok.
                     </td>
                   </tr>
                 ) : (
@@ -1082,86 +1081,69 @@ export const BankSoalView: React.FC = () => {
                       if (p.assignedQuestions?.some((aq) => aq.questionId === q.id)) return true;
                       return false;
                     });
-
-                    const pageDisplay =
-                      q.pageStart && q.pageEnd && q.pageStart !== q.pageEnd
-                        ? `Hal. ${q.pageStart} - ${q.pageEnd}`
-                        : `Hal. ${q.pageNumber}`;
-
+                    const customTitle =
+                      q.title && q.surahName && !q.title.toLowerCase().includes(q.surahName.toLowerCase()) ? q.title : '';
                     return (
                       <tr key={`${q.id}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-5 py-3.5 font-mono font-bold text-slate-900">
-                          {q.code}
+                        <td className="px-5 py-3">
+                          <span className={ui.codeChip}>{q.code}</span>
                         </td>
-                        <td className="px-5 py-3.5">
-                          <p className="font-bold text-slate-900">{q.title}</p>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-slate-900">{maqraFullLabel(q)}</p>
                           <p className="text-xs text-slate-500 mt-0.5">
-                            QS. {q.surahName} [{q.surahNumber}]: {q.startAyah} - {q.endAyah}
+                            {[customTitle, maqraPageLabel(q)].filter(Boolean).join(' · ')}
                           </p>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-700">
-                          <span className="inline-flex items-center gap-1">
-                            {pageDisplay}
-                            {q.pageStart && q.pageEnd && q.pageEnd > q.pageStart && (
-                              <span className="text-xs text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded font-sans">
-                                {q.pageEnd - q.pageStart + 1} Hal
-                              </span>
-                            )}
-                          </span>
+                        <td className="px-4 py-3">
+                          <p className="text-slate-800 whitespace-nowrap">{q.branchName || q.branchAndLevel}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">{q.stageName}</p>
                         </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-semibold text-slate-800">
-                            {q.branchName || q.branchAndLevel}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                            <span className="text-xs text-emerald-800 font-mono font-semibold">
-                              {q.stageName}
-                            </span>
-                          </div>
+                        <td className="px-4 py-3">
+                          {q.status === 'Perlu Verifikasi' ? (
+                            <StatusPill tone="amber">Perlu verifikasi</StatusPill>
+                          ) : assignedParts.length > 0 ? (
+                            <StatusPill tone="green">Ditetapkan</StatusPill>
+                          ) : (
+                            <StatusPill tone="gray">Belum ditetapkan</StatusPill>
+                          )}
+                          {assignedParts.length > 0 && (
+                            <p className="text-xs text-slate-500 mt-1">{assignedParts.length} peserta</p>
+                          )}
                         </td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {q.status === 'Perlu Verifikasi' && (
-                              <Badge variant="warning">Perlu Verifikasi</Badge>
-                            )}
-                            {assignedParts.length > 0 ? (
-                              <Badge variant="success">Sudah ({assignedParts.length})</Badge>
-                            ) : (
-                              <Badge variant="neutral">Belum Ditetapkan</Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
                               onClick={() => handleOpenManualAssign(q)}
-                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              className={ui.btnSmall}
                               title="Tetapkan ke Peserta"
                             >
-                              <Dice5 className="w-4 h-4" />
+                              Tetapkan
                             </button>
                             <button
                               type="button"
                               onClick={() => setPreviewQuestion(q)}
-                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              className={ui.iconBtn}
                               title="Pratinjau Mushaf"
+                              aria-label="Pratinjau Mushaf"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(q)}
-                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                              className={ui.iconBtn}
                               title="Edit Maqra"
+                              aria-label="Edit Maqra"
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeletingQuestion(q)}
-                              className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                              className={ui.iconBtnDanger}
                               title="Hapus Maqra"
+                              aria-label="Hapus Maqra"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1179,70 +1161,57 @@ export const BankSoalView: React.FC = () => {
 
       {/* Tab 2: Penetapan Soal Table (Satu Maqra Satu Baris) */}
       {activeTab === 'penetapan_soal' && (
-        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[760px]">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider">
+            <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
+              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
                 <tr>
-                  <th className="px-5 py-3 w-20 whitespace-nowrap">Undian</th>
-                  <th className="px-5 py-3 min-w-[200px]">Nama Peserta</th>
-                  <th className="px-4 py-3 w-32 whitespace-nowrap">Kode Maqra</th>
-                  <th className="px-5 py-3">Maqra</th>
-                  <th className="px-4 py-3 w-28 whitespace-nowrap">Babak</th>
-                  <th className="px-5 py-3 text-right w-24 whitespace-nowrap">Aksi</th>
+                  <th className="px-5 py-2.5 w-20 whitespace-nowrap">No.</th>
+                  <th className="px-4 py-2.5 min-w-[200px]">Peserta</th>
+                  <th className="px-4 py-2.5">Maqra</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Babak</th>
+                  <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 text-[13px]">
                 {assignedMaqraRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400">
-                      Belum ada maqra yang ditetapkan ke peserta sesuai filter saat ini.
+                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                      Belum ada maqra yang ditetapkan.
                     </td>
                   </tr>
                 ) : (
                   assignedMaqraRows.map((row) => (
                     <tr key={row.rowKey} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-5 py-3.5 font-mono font-bold text-slate-900">
-                        #{row.participantNo}
+                      <td className="px-5 py-3">
+                        <span className={`${ui.lotteryNo} text-[15px]`}>{row.participantNo || '–'}</span>
                       </td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-bold text-slate-900">{row.participantName}</p>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-900">{row.participantName}</p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {row.kafilahName} · <span className="text-slate-600 font-medium">{row.branchName}</span>
+                          {row.kafilahName} · {row.branchName}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-emerald-900">
-                        <span className="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200/70 px-2 py-0.5 rounded text-xs">
-                          {row.questionCode}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{row.questionTitle}</p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          {row.surahDisplay && (
-                            <span className="text-xs text-slate-500 font-medium">
-                              {row.surahDisplay}
-                            </span>
-                          )}
-                          <span className="text-xs font-mono text-emerald-700 bg-slate-100 px-1.5 py-0.5 rounded">
-                            {row.pageDisplay}
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={ui.codeChip}>{row.questionCode}</span>
+                          <span className="font-semibold text-slate-900">
+                            {row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle}
                           </span>
                         </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {(row.questionObj && maqraPageLabel(row.questionObj)) || row.pageDisplay}
+                        </p>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="inline-block bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs font-medium">
-                          {row.stageName}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{row.stageName}</td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center justify-end gap-1">
                           {row.questionObj && (
                             <button
                               type="button"
                               onClick={() => setPreviewQuestion(row.questionObj!)}
-                              className="p-1.5 text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
-                              title="Pratinjau Mushaf"
-                            >
+                              className={ui.iconBtn}
+                              title="Pratinjau Mushaf" aria-label="Pratinjau Mushaf">
                               <Eye className="w-4 h-4" />
                             </button>
                           )}
@@ -1255,8 +1224,9 @@ export const BankSoalView: React.FC = () => {
                                 text: `Penetapan maqra ${row.questionCode} telah dilepaskan dari peserta ${row.participantName}.`
                               });
                             }}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                            title="Hapus / Lepas Penetapan Maqra"
+                            className={ui.iconBtnDanger}
+                            title="Lepas penetapan maqra"
+                            aria-label="Lepas penetapan maqra"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1280,7 +1250,7 @@ export const BankSoalView: React.FC = () => {
       {activeTab === 'riwayat_undian' && (
         <div className="space-y-4">
           {lotteryDrawLogs.length === 0 ? (
-            <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-10 text-center text-slate-400 text-xs">
+            <div className="bg-white rounded-lg border border-slate-200 p-10 text-center text-slate-400 text-xs">
               Belum ada riwayat eksekusi undian maqra pada penyelenggaraan ini.
             </div>
           ) : (
@@ -1309,12 +1279,12 @@ export const BankSoalView: React.FC = () => {
               .map((log) => (
                 <div
                   key={log.id}
-                  className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden"
+                  className="bg-white rounded-lg border border-slate-200 overflow-hidden"
                 >
                   {/* Header Card */}
                   <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-mono text-xs font-bold">
+                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-xs font-bold">
                         Undian v{log.drawVersion}
                       </span>
                       <span className="font-bold text-xs text-slate-900">
@@ -1342,7 +1312,7 @@ export const BankSoalView: React.FC = () => {
                       </span>
                       {log.seedSha256 && (
                         <span
-                          className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded truncate max-w-[200px]"
+                          className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded truncate max-w-[200px]"
                           title={`SHA-256 Seed: ${log.seedSha256}`}
                         >
                           SHA: {log.seedSha256.slice(0, 12)}...
@@ -1350,7 +1320,7 @@ export const BankSoalView: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="text-xs text-slate-500 font-mono">
+                    <div className="text-xs text-slate-500">
                       Oleh <span className="font-semibold text-slate-800">{log.actorName}</span> ·{' '}
                       {formatDateTimeWIB(log.createdAt)}
                     </div>
@@ -1358,7 +1328,7 @@ export const BankSoalView: React.FC = () => {
 
                   {/* Structured Results Table */}
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
+                    <table className="w-full text-left border-collapse text-[13px]">
                       <thead>
                         <tr className="border-b border-slate-100 text-slate-500 bg-white text-xs font-semibold">
                           <th className="px-5 py-2.5 w-14">No</th>
@@ -1372,7 +1342,7 @@ export const BankSoalView: React.FC = () => {
                             key={`${log.id}-${r.participantId}-${i}`}
                             className="hover:bg-slate-50/50 transition-colors"
                           >
-                            <td className="px-5 py-2.5 font-mono text-slate-400">
+                            <td className="px-5 py-2.5 text-slate-400">
                               {i + 1}
                             </td>
                             <td className="px-5 py-2.5 font-semibold text-slate-900">
@@ -1383,7 +1353,7 @@ export const BankSoalView: React.FC = () => {
                                 {r.assignedQuestionCodes.map((qt, qi) => (
                                   <span
                                     key={qi}
-                                    className="text-xs font-mono font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 px-2 py-0.5 rounded"
+                                    className="text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 px-2 py-0.5 rounded"
                                   >
                                     {qt}
                                   </span>
@@ -1496,7 +1466,7 @@ export const BankSoalView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => removeQuestionFromParticipant(p.id, q.id, q.stageName)}
-                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-sm transition-colors cursor-pointer"
+                          className={ui.iconBtnDanger}
                           title="Lepas maqra ini dari peserta"
                           aria-label={`Lepas maqra dari ${p.name}`}
                         >
@@ -1631,7 +1601,7 @@ export const BankSoalView: React.FC = () => {
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
-                    <span className="px-1 font-mono text-xs font-bold text-slate-800 whitespace-nowrap" data-testid="mushaf-preview-page">
+                    <span className="px-1 text-xs font-bold text-slate-800 whitespace-nowrap" data-testid="mushaf-preview-page">
                       Hal. {pageNum} · {idx + 1}/{total}
                     </span>
                     <button
@@ -1654,7 +1624,7 @@ export const BankSoalView: React.FC = () => {
                     >
                       <ZoomOut className="w-4 h-4" />
                     </button>
-                    <span className="w-11 text-center font-mono text-xs font-bold text-slate-800">{previewZoom}%</span>
+                    <span className="w-11 text-center text-xs font-bold text-slate-800">{previewZoom}%</span>
                     <button
                       type="button"
                       onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
@@ -1683,7 +1653,7 @@ export const BankSoalView: React.FC = () => {
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
-                      <span className="font-mono text-xs font-bold px-1">
+                      <span className="text-xs font-bold px-1">
                         {idx + 1}/{total}
                       </span>
                       <button
@@ -1706,7 +1676,7 @@ export const BankSoalView: React.FC = () => {
                       >
                         <ZoomOut className="w-4 h-4" />
                       </button>
-                      <span className="font-mono text-xs font-bold px-1">{previewZoom}%</span>
+                      <span className="text-xs font-bold px-1">{previewZoom}%</span>
                       <button
                         type="button"
                         onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
@@ -1846,7 +1816,7 @@ export const BankSoalView: React.FC = () => {
                 )}
                 <div className="rounded-lg border border-slate-200 overflow-hidden">
                   <div className="max-h-[52vh] overflow-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full text-[13px]">
                       <thead className="sticky top-0 bg-slate-50 z-10">
                         <tr className="text-left">
                           {(sortedResults.some((r) => r.questionIds.length > 0)
@@ -1865,7 +1835,7 @@ export const BankSoalView: React.FC = () => {
                           return (
                             <tr key={`${res.participantId}-${idx}`} className="border-b border-slate-100 last:border-b-0">
                               <td className="px-4 py-2.5 w-28">
-                                <span className="font-mono font-extrabold text-lg text-emerald-800 tabular-nums">
+                                <span className="font-extrabold text-lg text-emerald-800 tabular-nums">
                                   {res.lotteryNumber || '–'}
                                 </span>
                               </td>
@@ -2030,7 +2000,7 @@ export const BankSoalView: React.FC = () => {
                     >
                       <Minus className="w-3.5 h-3.5 mx-auto" />
                     </button>
-                    <span className="flex-1 text-center font-mono font-bold text-sm" data-testid="lottery-questions-per-participant">
+                    <span className="flex-1 text-center font-bold text-sm" data-testid="lottery-questions-per-participant">
                       {lotteryQuestionsPerParticipant}
                     </span>
                     <button
@@ -2529,7 +2499,7 @@ export const BankSoalView: React.FC = () => {
                 onClick={() =>
                   downloadImportErrorReport(importValidation.errors, 'Error_Import_Bank_Soal_MTQ.xlsx')
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold cursor-pointer"
+                className={`${ui.btnSmallDanger} text-rose-700`}
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Unduh Laporan Baris Error ({importValidation.errors.length})</span>
@@ -2541,7 +2511,7 @@ export const BankSoalView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                className={ui.btnSecondary}
               >
                 Batal
               </button>
@@ -2550,7 +2520,7 @@ export const BankSoalView: React.FC = () => {
                 disabled={!importValidation || importValidation.validRows.length === 0 || isImporting}
                 onClick={handleCommitExcelImport}
                 data-testid="commit-question-import-btn"
-                className="px-4 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+                className={ui.btnPrimary}
               >
                 {isImporting
                   ? 'Mengimpor...'
@@ -2594,19 +2564,19 @@ export const BankSoalView: React.FC = () => {
                 <div className="grid grid-cols-3 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <span className="text-slate-500 block">Total Baris Dibaca</span>
-                    <span className="text-base font-extrabold text-slate-900 font-mono">
+                    <span className="text-base font-extrabold text-slate-900">
                       {importValidation.totalRows}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                     <span className="text-emerald-700 block">Soal Valid (Siap Impor)</span>
-                    <span className="text-base font-extrabold text-emerald-900 font-mono">
+                    <span className="text-base font-extrabold text-emerald-900">
                       {importValidation.validRows.length}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
                     <span className="text-rose-700 block">Baris Ditolak / Error</span>
-                    <span className="text-base font-extrabold text-rose-900 font-mono">
+                    <span className="text-base font-extrabold text-rose-900">
                       {importValidation.errors.length}
                     </span>
                   </div>
@@ -2620,7 +2590,7 @@ export const BankSoalView: React.FC = () => {
                     <div className="max-h-40 overflow-y-auto divide-y divide-rose-100 text-xs">
                       {importValidation.errors.map((err, i) => (
                         <div key={i} className="px-3 py-2 flex items-start gap-2 text-rose-800">
-                          <span className="font-mono font-bold shrink-0">Baris #{err.rowNumber}:</span>
+                          <span className="font-bold shrink-0">Baris #{err.rowNumber}:</span>
                           <span>
                             <strong>{err.identifier}</strong> — {err.reasons.join(' ')}
                           </span>
@@ -2636,7 +2606,7 @@ export const BankSoalView: React.FC = () => {
                       Pratinjau Soal Valid ({importValidation.validRows.length})
                     </div>
                     <div className="max-h-48 overflow-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-left text-[13px]">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                           <tr>
                             <th className="py-1.5 px-3">Kode</th>
@@ -2653,11 +2623,11 @@ export const BankSoalView: React.FC = () => {
                                 {r.code}
                               </td>
                               <td className="py-1.5 px-3 font-semibold text-slate-900">{r.title}</td>
-                              <td className="py-1.5 px-3 font-mono">
+                              <td className="py-1.5 px-3">
                                 {r.pageStart}-{r.pageEnd}
                               </td>
                               <td className="py-1.5 px-3">{r.branchName}</td>
-                              <td className="py-1.5 px-3 font-mono">{r.stageName}</td>
+                              <td className="py-1.5 px-3">{r.stageName}</td>
                             </tr>
                           ))}
                         </tbody>

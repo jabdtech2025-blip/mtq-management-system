@@ -22,6 +22,7 @@ import { Button, Badge, Checkbox, PageHeader } from '../ui';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { INITIAL_ERROR_CATEGORIES } from '../../data/mockData';
+import { requestMasterDataTab } from '../../utils/masterDataTab';
 
 interface ManualHealthCheckDefinition {
   id: string;
@@ -156,7 +157,7 @@ export const SuperadminHealthView: React.FC = () => {
     return [
       {
         key: 'schema_version',
-        label: 'Integritas Riwayat Migrasi Skema Database',
+        label: 'Riwayat pembaruan database',
         status: 'ok',
         count: schemaDetail.length,
         detail: schemaDetail,
@@ -165,7 +166,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'unmapped_error_categories',
-        label: 'Kategori Kesalahan Tanpa Relasi Rubrik / Komponen Pengurangan',
+        label: 'Kategori kesalahan tanpa rubrik',
         status: unmappedCats.length > 0 ? 'warning' : 'ok',
         count: unmappedCats.length,
         detail: unmappedCats.map((c) => ({
@@ -180,7 +181,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'borrowed_maqra_sheets',
-        label: 'Integritas Berkas Mushaf Maqra (Tanpa Penumpukan Silang)',
+        label: 'Berkas mushaf maqra',
         status: 'ok',
         count: 0,
         detail: borrowedSheets,
@@ -189,7 +190,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'rubrics_without_official_source',
-        label: 'Rubrik & Aturan Kompetisi Belum Terverifikasi Sumber Resmi LPTQ',
+        label: 'Rubrik belum terverifikasi resmi',
         status: unverifiedRubrics.length > 0 ? 'warning' : 'ok',
         count: unverifiedRubrics.length,
         detail: unverifiedRubrics,
@@ -198,7 +199,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'tenants_without_active_admin',
-        label: 'Penyelenggara MTQ Tanpa Administrator Wilayah Aktif',
+        label: 'Penyelenggara tanpa admin aktif',
         status: tenantsWithoutAdmin.length > 0 ? 'critical' : 'ok',
         count: tenantsWithoutAdmin.length,
         detail: tenantsWithoutAdmin,
@@ -207,7 +208,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'stages_without_judges',
-        label: 'Babak Musabaqah Berjalan Tanpa Dewan Hakim Ditugaskan',
+        label: 'Babak tanpa hakim',
         status: stagesWithoutJudges.length > 0 ? 'warning' : 'ok',
         count: stagesWithoutJudges.length,
         detail: stagesWithoutJudges,
@@ -216,7 +217,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'pending_verifications',
-        label: 'Peserta Belum Diverifikasi Menjelang Jadwal Tampil',
+        label: 'Peserta belum diverifikasi',
         status: pendingVerifications.length > 0 ? 'warning' : 'ok',
         count: pendingVerifications.length,
         detail: pendingVerifications,
@@ -225,7 +226,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'stalled_assessments',
-        label: 'Penilaian Tertahan / Terputus Tanpa Status Selesai',
+        label: 'Penilaian tertahan',
         status: stalledAssessments.length > 0 ? 'critical' : 'ok',
         count: stalledAssessments.length,
         detail: stalledAssessments,
@@ -234,7 +235,7 @@ export const SuperadminHealthView: React.FC = () => {
       },
       {
         key: 'site_settings_missing',
-        label: 'Konfigurasi SEO & Metadata Situs Lengkap',
+        label: 'Kelengkapan SEO situs',
         status: siteSettingsMissing.length > 0 ? 'warning' : 'ok',
         count: siteSettingsMissing.length,
         detail: siteSettingsMissing,
@@ -320,7 +321,8 @@ export const SuperadminHealthView: React.FC = () => {
         openSupervision(firstTenantId && firstTenantId !== 'system' ? firstTenantId : undefined, 'master_data');
         break;
       case 'stages_without_judges':
-        openSupervision(firstTenantId, 'stage_management');
+        requestMasterDataTab('hakim');
+        openSupervision(firstTenantId, 'master_data');
         break;
       case 'pending_verifications':
         openSupervision(firstTenantId, 'kafilah');
@@ -360,8 +362,7 @@ export const SuperadminHealthView: React.FC = () => {
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title="Kesehatan Sistem"
-        badge={<Badge variant="purple">Diagnostik Integritas Platform</Badge>}
-        description="Diagnostik otomatis integritas database dan checklist keamanan infrastruktur."
+        description="Pemeriksaan otomatis data dan keamanan."
         actions={
           <Button
             type="button"
@@ -372,7 +373,7 @@ export const SuperadminHealthView: React.FC = () => {
             data-testid="health-recheck-btn"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>Periksa Ulang Sekarang</span>
+            <span>Periksa Ulang</span>
           </Button>
         }
       />
@@ -385,19 +386,19 @@ export const SuperadminHealthView: React.FC = () => {
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Activity className="w-4 h-4 text-purple-700" />
+            <Activity className="w-4 h-4 text-emerald-700" />
             <span>
               Waktu Pemeriksaan Terakhir:{' '}
               <strong
                 data-testid="health-last-checked"
-                className="font-mono tabular-nums text-slate-800"
+                className="tabular-nums text-slate-800"
               >
                 {lastCheckedAt}
               </strong>
             </span>
           </div>
           <span className="text-xs font-semibold text-slate-400">
-            {healthItems.length} Indikator Otomatis
+            {healthItems.length} pemeriksaan
           </span>
         </div>
 
@@ -414,7 +415,7 @@ export const SuperadminHealthView: React.FC = () => {
               <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
                 Kritis
               </p>
-              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              <p className="text-2xl font-extrabold tabular-nums mt-1">
                 {criticalCount}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -440,7 +441,7 @@ export const SuperadminHealthView: React.FC = () => {
               <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
                 Peringatan
               </p>
-              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              <p className="text-2xl font-extrabold tabular-nums mt-1">
                 {warningCount}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -462,7 +463,7 @@ export const SuperadminHealthView: React.FC = () => {
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
                 Normal
               </p>
-              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              <p className="text-2xl font-extrabold tabular-nums mt-1">
                 {okCount}
               </p>
               <p className="text-xs text-emerald-700 mt-0.5">
@@ -477,10 +478,10 @@ export const SuperadminHealthView: React.FC = () => {
         <div className="space-y-2 pt-2">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Pemeriksaan Otomatis Database ({healthItems.length} Indikator)
+              Pemeriksaan otomatis
             </h2>
             <span className="text-xs text-slate-400">
-              Klik baris untuk detail & perbaikan
+              Klik baris untuk rincian
             </span>
           </div>
 
@@ -529,7 +530,7 @@ export const SuperadminHealthView: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-xs font-mono tabular-nums font-bold text-slate-700">
+                      <span className="text-xs tabular-nums font-bold text-slate-700">
                         {item.count} temuan
                       </span>
                       <Badge variant={badgeVariant}>{statusLabel}</Badge>
@@ -548,7 +549,7 @@ export const SuperadminHealthView: React.FC = () => {
                     >
                       <div className="p-3 rounded-sm bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-start gap-2.5">
-                          <Wrench className="w-4 h-4 text-purple-700 shrink-0 mt-0.5" />
+                          <Wrench className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                           <div>
                             <p className="font-bold text-slate-800">Langkah Perbaikan:</p>
                             <p className="text-slate-600 mt-0.5 leading-relaxed">
@@ -579,7 +580,7 @@ export const SuperadminHealthView: React.FC = () => {
                             {item.detail.map((row, rIdx) => (
                               <div
                                 key={rIdx}
-                                className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-700"
+                                className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700"
                               >
                                 {Object.entries(row).map(([k, v]) => (
                                   <span key={k} className="mr-3">
@@ -611,7 +612,7 @@ export const SuperadminHealthView: React.FC = () => {
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <CheckSquare className="w-4 h-4 text-purple-700" />
+              <CheckSquare className="w-4 h-4 text-emerald-700" />
               <h2 className="text-sm font-extrabold text-slate-900">
                 Pemeriksaan Manual Infrastruktur & Keamanan Produksi
               </h2>

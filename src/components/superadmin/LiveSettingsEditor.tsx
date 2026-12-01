@@ -6,6 +6,7 @@ import { LiveFrame } from '../../live/LiveFrame';
 import { LiveDisplayCard } from '../../live/LiveDisplayCard';
 import { DEFAULT_LIVE_SETTINGS, LiveScale, LiveSettings, normalizeLiveSettings } from '../../live/liveSettings';
 import { LiveDisplay } from '../../services/liveScoring';
+import { ui } from '../ui/formStyles';
 
 /** Contoh peserta untuk pratinjau (bukan data nyata). */
 const SAMPLE_DISPLAY = (withMaqra: boolean): LiveDisplay => ({
@@ -43,7 +44,7 @@ const Toggle: React.FC<{ label: string; checked: boolean; onChange: (v: boolean)
   testId
 }) => (
   <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId} className="h-4 w-4 accent-purple-700" />
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId} className="h-4 w-4 accent-emerald-700" />
     {label}
   </label>
 );
@@ -65,7 +66,7 @@ const TextField: React.FC<{ label: string; value: string; onChange: (v: string) 
         rows={2}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
-        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+        className={ui.textarea}
       />
     ) : (
       <input
@@ -74,7 +75,7 @@ const TextField: React.FC<{ label: string; value: string; onChange: (v: string) 
         maxLength={max}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
-        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+        className={ui.input}
       />
     )}
   </label>
@@ -153,7 +154,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
                 onClick={() => set('scale', sc)}
                 data-testid={`live-scale-${sc}`}
                 className={`px-3 py-1.5 rounded-md text-sm font-semibold capitalize cursor-pointer ${
-                  draft.scale === sc ? 'bg-white shadow-sm text-purple-800' : 'text-slate-500 hover:text-slate-800'
+                  draft.scale === sc ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {sc}
@@ -220,7 +221,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
             disabled={!canSave || saving || !dirty}
             onClick={() => void save()}
             data-testid="live-settings-save"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-purple-800 hover:bg-purple-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+            className={ui.btnPrimary}
           >
             <Save className="w-4 h-4" />
             {saving ? 'Menyimpan…' : 'Simpan Pengaturan'}
@@ -232,7 +233,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
               setDraft(DEFAULT_LIVE_SETTINGS);
               setMessage({ type: 'info', text: 'Isian dikembalikan ke bawaan. Tekan Simpan untuk menerapkan.' });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+            className={ui.btnSmall}
           >
             <RotateCcw className="w-4 h-4" />
             Kembalikan Bawaan
@@ -244,7 +245,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold text-slate-800">Pratinjau</span>
           <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-            <input type="checkbox" checked={previewMaqra} onChange={(e) => setPreviewMaqra(e.target.checked)} className="accent-purple-700" />
+            <input type="checkbox" checked={previewMaqra} onChange={(e) => setPreviewMaqra(e.target.checked)} className="accent-emerald-700" />
             Maqra tampil
           </label>
         </div>

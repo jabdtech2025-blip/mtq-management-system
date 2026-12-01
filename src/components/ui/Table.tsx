@@ -53,7 +53,7 @@ export function Table<T>({
                   </span>
                   <div
                     className={`text-slate-900 text-right min-w-0 ${
-                      col.numeric ? 'font-mono tabular-nums' : ''
+                      col.numeric ? 'tabular-nums' : ''
                     }`}
                   >
                     {col.render(row, idx)}
@@ -68,7 +68,7 @@ export function Table<T>({
       {/* Tampilan Tabel Desktop/Tablet >= 768px dengan Header Lengket & Baris Zebra Halus */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+          <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-[0.05em] whitespace-nowrap">
             <tr>
               {columns.map((col) => (
                 <th
@@ -86,11 +86,11 @@ export function Table<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-sm text-slate-800">
+          <tbody className="divide-y divide-slate-100 text-[13px] text-slate-800">
             {data.map((row, idx) => (
               <tr
                 key={rowKey(row, idx)}
-                className="even:bg-slate-50/50 hover:bg-emerald-50/40 transition-colors duration-150"
+                className="hover:bg-slate-50/70 transition-colors duration-150"
               >
                 {columns.map((col) => (
                   <td
@@ -101,7 +101,7 @@ export function Table<T>({
                         : col.align === 'center'
                         ? 'text-center'
                         : 'text-left'
-                    } ${col.numeric ? 'font-mono tabular-nums' : ''} ${col.className || ''}`}
+                    } ${col.numeric ? 'tabular-nums' : ''} ${col.className || ''}`}
                   >
                     {col.render(row, idx)}
                   </td>

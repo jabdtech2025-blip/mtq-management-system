@@ -12,6 +12,8 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
 import { Badge, Modal, PageHeader, StatCard } from '../ui';
+import { ui } from '../ui/formStyles';
+import { auditActionLabel } from '../../utils/auditLabels';
 
 interface NormalizedLogEntry {
   id: string;
@@ -187,7 +189,7 @@ export const ActivityLogView: React.FC = () => {
   // Export CSV
   const handleExportCSV = () => {
     if (filteredLogs.length === 0) return;
-    const headers = ['Waktu', 'Aktor', 'Unit/Tenant', 'Modul', 'Aksi', 'Ringkasan', 'Target', 'Status'];
+    const headers = ['Waktu', 'Aktor', 'Penyelenggara', 'Modul', 'Aksi', 'Ringkasan', 'Target', 'Status'];
     const rows = filteredLogs.map((l) => [
       `"${l.timestamp}"`,
       `"${l.actorName.replace(/"/g, '""')}"`,
@@ -218,25 +220,25 @@ export const ActivityLogView: React.FC = () => {
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title="Log Aktivitas"
-        description={`${currentTenant.name} · Rekaman audit operasional, penilaian, perubahan data, dan peristiwa sistem`}
+        description="Catatan penilaian, perubahan data, dan peristiwa sistem."
         actions={
           <>
             <button
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm cursor-pointer transition-all"
+              className={ui.btnSecondary}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-700' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>Segarkan</span>
             </button>
             <button
               type="button"
               onClick={handleExportCSV}
               disabled={filteredLogs.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-semibold shadow-sm cursor-pointer transition-all"
+              className={ui.btnPrimary}
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4" />
               <span>Ekspor CSV</span>
             </button>
           </>
@@ -244,39 +246,15 @@ export const ActivityLogView: React.FC = () => {
       />
 
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Log Aktivitas"
-          value={stats.total}
-          subtitle="Seluruh rekaman sistem"
-          icon={<History />}
-          tone="slate"
-        />
-        <StatCard
-          label="Aktivitas Berhasil"
-          value={stats.success}
-          subtitle="Operasi sukses"
-          icon={<CheckCircle2 />}
-          tone="emerald"
-        />
-        <StatCard
-          label="Peringatan"
-          value={stats.warnings}
-          subtitle="Perlu perhatian"
-          icon={<AlertTriangle />}
-          tone="amber"
-        />
-        <StatCard
-          label="Error / Ditolak"
-          value={stats.errors}
-          subtitle="Penolakan / kegagalan"
-          icon={<XCircle />}
-          tone="rose"
-        />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatCard label="Total catatan" value={stats.total} />
+        <StatCard label="Berhasil" value={stats.success} />
+        <StatCard label="Peringatan" value={stats.warnings} tone={stats.warnings > 0 ? 'amber' : undefined} />
+        <StatCard label="Gagal / ditolak" value={stats.errors} tone={stats.errors > 0 ? 'rose' : undefined} />
       </div>
 
       {/* Filter Toolbar */}
-      <div className="p-3.5 sm:p-4 bg-white rounded-lg border border-slate-200 shadow-sm flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         {/* Search */}
         <div className="relative flex-[2] min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -287,8 +265,8 @@ export const ActivityLogView: React.FC = () => {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Cari aktor, hakim, admin, aksi, sasaran, atau rincian error..."
-            className="w-full h-10 pl-9 pr-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 text-slate-800 placeholder-slate-400 transition-all"
+            placeholder="Cari pengguna, aksi, atau rincian"
+            className={`${ui.input} pl-9 pr-3`}
           />
         </div>
 
@@ -299,7 +277,7 @@ export const ActivityLogView: React.FC = () => {
             setFilterOutcome(e.target.value);
             setCurrentPage(1);
           }}
-          className="flex-1 sm:flex-none min-w-[150px] h-10 px-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+          className={`${ui.control} flex-1 sm:flex-none min-w-[150px] cursor-pointer`}
         >
           <option value="ALL">Semua Status</option>
           <option value="Success">Hanya Berhasil</option>
@@ -314,7 +292,7 @@ export const ActivityLogView: React.FC = () => {
             setFilterModule(e.target.value);
             setCurrentPage(1);
           }}
-          className="flex-1 sm:flex-none min-w-[160px] h-10 px-3 text-xs bg-white border border-slate-200 hover:border-slate-300 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 cursor-pointer"
+          className={`${ui.control} flex-1 sm:flex-none min-w-[160px] cursor-pointer`}
         >
           <option value="ALL">Semua Modul</option>
           <option value="Penilaian">Penilaian</option>
@@ -334,7 +312,7 @@ export const ActivityLogView: React.FC = () => {
               setFilterModule('ALL');
               setCurrentPage(1);
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -342,29 +320,24 @@ export const ActivityLogView: React.FC = () => {
       </div>
 
       {/* Log Table with Clean Wrapping & Sticky Header */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[840px] text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-wider">
+          <table className="w-full min-w-[840px] text-left border-collapse text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
-                <th className="py-3 px-4 whitespace-nowrap w-36">Waktu</th>
-                <th className="py-3 px-4 whitespace-nowrap w-36">Aktor</th>
-                <th className="py-3 px-3 whitespace-nowrap w-28">Modul</th>
-                <th className="py-3 px-4 w-56">Aksi / Peristiwa</th>
-                <th className="py-3 px-4">Rincian Aktivitas</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap w-28">Status</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap w-24">Detail</th>
+                <th className="py-2.5 px-4 whitespace-nowrap w-32">Waktu</th>
+                <th className="py-2.5 px-4 w-44">Pengguna</th>
+                <th className="py-2.5 px-4 w-56">Aksi</th>
+                <th className="py-2.5 px-4">Rincian</th>
+                <th className="py-2.5 px-4 whitespace-nowrap w-28">Status</th>
+                <th className="py-2.5 px-4 w-14"><span className="sr-only">Detail</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {paginatedLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
-                    <History className="w-6 h-6 mx-auto mb-1.5 text-slate-300" />
-                    <p className="font-medium text-slate-700 text-xs">Tidak ada riwayat aktivitas</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Belum ada log yang sesuai dengan filter pencarian Anda.
-                    </p>
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                    Belum ada catatan yang cocok.
                   </td>
                 </tr>
               ) : (
@@ -378,8 +351,11 @@ export const ActivityLogView: React.FC = () => {
                       className="hover:bg-slate-50/70 transition-colors align-top"
                     >
                       {/* Timestamp */}
-                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-xs text-slate-500">
-                        {formatTimestampDisplay(log.timestamp)}
+                      <td className="py-3 px-4 whitespace-nowrap tabular-nums text-xs text-slate-500">
+                        {(() => {
+                          const t = formatTimestampDisplay(log.timestamp);
+                          return t && t !== '-' ? t : <span className="text-slate-300">—</span>;
+                        })()}
                       </td>
 
                       {/* Actor */}
@@ -387,19 +363,12 @@ export const ActivityLogView: React.FC = () => {
                         {log.actorName}
                       </td>
 
-                      {/* Module */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <Badge variant="neutral">{log.module}</Badge>
-                      </td>
-
                       {/* Action */}
-                      <td className="py-3 px-4 max-w-[240px] break-words">
-                        <p className="font-semibold text-slate-900 leading-snug">{log.action}</p>
-                        {log.target && (
-                          <p className="text-[11px] font-mono text-slate-500 mt-0.5 break-all">
-                            {log.target}
-                          </p>
-                        )}
+                      <td className="py-3 px-4 max-w-[260px] break-words">
+                        <p className="font-semibold text-slate-900 leading-snug">{auditActionLabel(log.action)}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 break-words">
+                          {[log.module, log.target].filter(Boolean).join(' · ')}
+                        </p>
                       </td>
 
                       {/* Summary */}
@@ -410,11 +379,8 @@ export const ActivityLogView: React.FC = () => {
                       </td>
 
                       {/* Outcome Status */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
-                        <Badge
-                          variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}
-                          icon={isErr ? <XCircle /> : isWarn ? <AlertTriangle /> : <CheckCircle2 />}
-                        >
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <Badge variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}>
                           {formatOutcomeLabel(log.outcome)}
                         </Badge>
                       </td>
@@ -424,10 +390,11 @@ export const ActivityLogView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setSelectedLog(log)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+                          className={ui.iconBtn}
+                          title="Lihat detail"
+                          aria-label="Lihat detail catatan"
                         >
-                          <Eye className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Detail</span>
+                          <Eye className="w-4 h-4" />
                         </button>
                       </td>
                     </tr>
@@ -450,7 +417,7 @@ export const ActivityLogView: React.FC = () => {
                 type="button"
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium cursor-pointer"
+                className={ui.btnSmall}
               >
                 Sebelumnya
               </button>
@@ -461,7 +428,7 @@ export const ActivityLogView: React.FC = () => {
                 type="button"
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium cursor-pointer"
+                className={ui.btnSmall}
               >
                 Selanjutnya
               </button>
@@ -494,7 +461,7 @@ export const ActivityLogView: React.FC = () => {
                 <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
                   Waktu Kejadian
                 </span>
-                <span className="font-mono text-slate-800 font-medium mt-0.5 block">
+                <span className="text-slate-800 font-medium mt-0.5 block">
                   {formatTimestampDisplay(selectedLog.timestamp)}
                 </span>
               </div>
@@ -550,7 +517,7 @@ export const ActivityLogView: React.FC = () => {
               <div className="p-3 rounded-lg border border-slate-200 bg-white font-medium text-slate-900">
                 {selectedLog.action}
                 {selectedLog.target && (
-                  <span className="block text-xs font-mono text-slate-500 mt-1">
+                  <span className="block text-xs text-slate-500 mt-1">
                     Sasaran / Target: {selectedLog.target}
                   </span>
                 )}

@@ -12,9 +12,9 @@ test.describe('E2E: Logo Penyelenggara di Form Superadmin', () => {
     await enterDemoSimulation(page);
     await page.getByRole('button', { name: /Ganti/i }).first().click();
     await page.getByText(/Nasaruddin/i).first().click();
-    await expect(page.getByText(/Dashboard Superadmin MTQ Digital/i).first()).toBeVisible();
-    await page.getByRole('button', { name: /Manajemen MTQ/i }).first().click();
-    await expect(page.getByText(/Manajemen Penyelenggara MTQ/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Dashboard Superadmin/i })).toBeVisible();
+    await page.getByRole('button', { name: /Penyelenggara MTQ/i }).first().click();
+    await expect(page.getByRole('heading', { name: /^Penyelenggara$/ })).toBeVisible();
   });
 
   test('01. Unggah logo, ganti ke tautan, validasi https, lalu simpan', async ({ page }) => {

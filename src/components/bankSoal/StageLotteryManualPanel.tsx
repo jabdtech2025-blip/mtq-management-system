@@ -8,6 +8,7 @@ import {
   lotteryNumberError,
   sequentialLotteryNumbers
 } from '../../utils/stageLottery';
+import { ui } from '../ui/formStyles';
 
 /**
  * Atur nomor undian babak secara manual (Bank Soal & Maqra → Nomor Undian).
@@ -83,7 +84,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
 
   if (!stage) {
     return (
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-10 text-center text-xs text-slate-500" data-testid="manual-lottery-pick-stage">
+      <div className="bg-white rounded-lg border border-slate-200 p-10 text-center text-xs text-slate-500" data-testid="manual-lottery-pick-stage">
         Pilih satu <b>cabang</b> dan satu <b>babak</b> pada penyaring di atas untuk mengatur nomor undian babak tersebut.
       </div>
     );
@@ -110,7 +111,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
   };
 
   return (
-    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden" data-testid="manual-lottery-panel">
+    <div className="bg-white rounded-lg border border-slate-200 overflow-hidden" data-testid="manual-lottery-panel">
       <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-extrabold text-slate-900">
@@ -129,7 +130,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
               setDraft(Object.fromEntries(rows.map((r, i) => [r.spId, nums[i]])));
             }}
             data-testid="manual-lottery-sequential"
-            className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className={ui.btnSmall}
           >
             Isi Berurutan
           </button>
@@ -137,7 +138,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
             type="button"
             disabled={locked || busy || rows.length === 0}
             onClick={() => setDraft(Object.fromEntries(rows.map((r) => [r.spId, ''])))}
-            className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className={ui.btnSmall}
           >
             Kosongkan Semua
           </button>
@@ -145,7 +146,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
             type="button"
             disabled={locked || busy || changedCount === 0}
             onClick={() => setDraft(Object.fromEntries(rows.map((r) => [r.spId, r.lotteryNumber])))}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-50 cursor-pointer"
+            className={ui.btnSmall}
           >
             Batalkan Perubahan
           </button>
@@ -154,7 +155,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
             disabled={locked || busy || changedCount === 0 || duplicates.size > 0 || invalidCount > 0}
             onClick={() => void save()}
             data-testid="manual-lottery-save"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 rounded-lg cursor-pointer"
+            className={ui.btnSmallPrimary}
           >
             <Save className="w-3.5 h-3.5" />
             {busy ? 'Menyimpan…' : confirmStarted ? 'Ya, Simpan Perubahan' : `Simpan${changedCount > 0 ? ` (${changedCount})` : ''}`}
@@ -203,13 +204,13 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs min-w-[560px]">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider">
+          <table className="w-full text-left text-[13px] min-w-[560px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
               <tr>
-                <th className="py-3 px-4 w-32 whitespace-nowrap">Nomor Undian</th>
-                <th className="py-3 px-4">Peserta</th>
-                <th className="py-3 px-4">Grup</th>
-                <th className="py-3 px-4 whitespace-nowrap">Sebelumnya</th>
+                <th className="py-2.5 px-4 w-32 whitespace-nowrap">Nomor Undian</th>
+                <th className="py-2.5 px-4">Peserta</th>
+                <th className="py-2.5 px-4">Grup</th>
+                <th className="py-2.5 px-4 whitespace-nowrap">Sebelumnya</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -229,7 +230,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
                         onChange={(e) => setDraft((d) => ({ ...d, [r.spId]: e.target.value }))}
                         aria-label={`Nomor undian ${r.name}`}
                         placeholder="—"
-                        className={`w-24 px-2 py-1.5 font-mono font-bold text-sm border rounded-lg outline-none focus:ring-1 ${
+                        className={`w-24 px-2 py-1.5 font-bold text-sm border rounded-lg outline-none focus:ring-1 ${
                           err || isDup ? 'border-rose-400 bg-rose-50 focus:ring-rose-500' : 'border-slate-200 focus:ring-emerald-700'
                         }`}
                       />
@@ -240,7 +241,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
                       <span className="block font-mono text-slate-500">{r.code}</span>
                     </td>
                     <td className="py-2 px-4 text-slate-700">{r.kafilahName}</td>
-                    <td className="py-2 px-4 font-mono text-slate-500">{r.lotteryNumber ? `#${r.lotteryNumber}` : 'Belum diundi'}</td>
+                    <td className="py-2 px-4 text-slate-500">{r.lotteryNumber ? `#${r.lotteryNumber}` : 'Belum diundi'}</td>
                   </tr>
                 );
               })}

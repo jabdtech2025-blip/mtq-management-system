@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ImageUp, Link2, Trash2 } from 'lucide-react';
 import { resizeTenantLogoFile, safeTenantLogoUrl, validateTenantLogoLink } from '../../utils/tenantLogo';
+import { ui } from '../ui/formStyles';
 
 type Mode = 'upload' | 'link';
 
@@ -72,7 +73,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
 
   return (
     <div>
-      <label className="font-bold text-slate-600 block mb-1">Logo Penyelenggara</label>
+      <label className={ui.label}>Logo Penyelenggara</label>
       <div className="flex gap-3 items-start">
         <div
           className="w-20 h-20 shrink-0 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden"
@@ -108,7 +109,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
                 disabled={disabled}
                 onClick={() => switchMode(key)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                  mode === key ? 'bg-white shadow-sm text-purple-800' : 'text-slate-500 hover:text-slate-700'
+                  mode === key ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -132,7 +133,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
                 type="button"
                 disabled={disabled || busy}
                 onClick={() => fileRef.current?.click()}
-                className="px-3 py-1.5 border border-slate-300 rounded-lg font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                className={ui.btnSmall}
               >
                 {busy ? 'Memproses…' : 'Pilih Gambar'}
               </button>
@@ -146,7 +147,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
               onChange={(e) => handleLink(e.target.value)}
               placeholder="https://contoh.com/logo.png"
               aria-label="Tautan logo"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className={ui.input}
             />
           )}
 

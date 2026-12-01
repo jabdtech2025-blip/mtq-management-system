@@ -14,8 +14,9 @@ const badgeVariantClasses: Record<BadgeVariant, string> = {
   danger: 'bg-rose-50 text-rose-800 border-rose-200',
   info: 'bg-sky-50 text-sky-800 border-sky-200',
   neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-  primary: 'bg-emerald-800 text-white border-emerald-800',
-  purple: 'bg-purple-50 text-purple-800 border-purple-200'
+  primary: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  /** @deprecated disamakan dengan hijau */
+  purple: 'bg-emerald-50 text-emerald-800 border-emerald-200'
 };
 
 const dotVariantClasses: Record<BadgeVariant, string> = {
@@ -24,8 +25,8 @@ const dotVariantClasses: Record<BadgeVariant, string> = {
   danger: 'bg-rose-600',
   info: 'bg-sky-600',
   neutral: 'bg-slate-500',
-  primary: 'bg-emerald-200',
-  purple: 'bg-purple-600'
+  primary: 'bg-emerald-600',
+  purple: 'bg-emerald-600'
 };
 
 /**
@@ -82,11 +83,12 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-bold leading-snug shrink-0 ${badgeVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ${badgeVariantClasses[variant]} ${className}`}
       {...rest}
     >
-      {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotVariantClasses[variant]}`} />}
-      {icon && <span className="shrink-0 inline-flex [&_svg]:w-3.5 [&_svg]:h-3.5">{icon}</span>}
+      {/* DESIGN.md §4.7: satu bentuk label status (titik warna, tanpa ikon) */}
+      {void icon}
+      {(dot || variant !== 'neutral') && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotVariantClasses[variant]}`} />}
       <span>{children}</span>
     </span>
   );

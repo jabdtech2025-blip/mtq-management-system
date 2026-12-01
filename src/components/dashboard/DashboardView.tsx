@@ -12,6 +12,8 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
 import { StatCard, Card, Button, Badge, PageHeader } from '../ui';
+import { requestMasterDataTab } from '../../utils/masterDataTab';
+import { ui } from '../ui/formStyles';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -119,7 +121,7 @@ export const DashboardView: React.FC = () => {
       />
 
       {/* 4 Stat Cards Row derived dynamically */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
           label="Peserta Terdaftar"
           value={totalUniqueParticipants}
@@ -139,7 +141,6 @@ export const DashboardView: React.FC = () => {
           value={totalHakim}
           subtitle="Hakim penilai di event ini"
           icon={<Gavel />}
-          tone="amber"
         />
         <StatCard
           label="Penilaian Lengkap"
@@ -194,7 +195,7 @@ export const DashboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenActiveScoring}
-                className="inline-flex items-center gap-2 h-10 bg-white text-emerald-950 font-bold text-xs px-4 rounded-md hover:bg-emerald-50 transition-all shadow-sm cursor-pointer"
+                className={`${ui.btnSecondary} border-white text-emerald-950`}
               >
                 <span>Buka Lembar Mushaf & Penilaian</span>
                 <ArrowRight className="w-4 h-4" />
@@ -203,7 +204,7 @@ export const DashboardView: React.FC = () => {
             <button
               type="button"
               onClick={() => setCurrentView('penilaian_hakim')}
-              className="inline-flex items-center gap-2 h-10 bg-emerald-900/60 hover:bg-emerald-900 text-white font-semibold text-xs px-4 rounded-md border border-emerald-700/60 transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-white/30 text-white text-sm font-semibold hover:bg-white/10 transition-colors cursor-pointer"
             >
               Lihat Daftar Antrean Peserta
             </button>
@@ -224,11 +225,11 @@ export const DashboardView: React.FC = () => {
             <div className="space-y-2">
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
                 <span className="font-medium text-slate-700">Babak Aktif:</span>
-                <span className="font-bold text-emerald-800 font-mono">{ongoingParticipant?.stageName || '-'}</span>
+                <span className="font-bold text-emerald-800">{ongoingParticipant?.stageName || '-'}</span>
               </div>
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
                 <span className="font-medium text-slate-700">Babak Disahkan:</span>
-                <span className="font-bold text-slate-900 font-mono tabular-nums">{finalizedStageCount} / {tenantStages.length}</span>
+                <span className="font-bold text-slate-900 tabular-nums">{finalizedStageCount} / {tenantStages.length}</span>
               </div>
             </div>
           </div>
@@ -246,9 +247,12 @@ export const DashboardView: React.FC = () => {
               variant="secondary"
               size="md"
               fullWidth
-              onClick={() => setCurrentView('stage_management')}
+              onClick={() => {
+                requestMasterDataTab('babak');
+                setCurrentView('master_data');
+              }}
             >
-              Konfigurasi Babak & Kuota
+              Atur Babak & Kuota
             </Button>
           </div>
         </Card>
@@ -328,7 +332,7 @@ export const DashboardView: React.FC = () => {
                   <p className="font-bold text-slate-800">{log.title}</p>
                   <p className="text-slate-600 mt-0.5">{log.description}</p>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-slate-400 shrink-0">
+                <span className="text-xs tabular-nums text-slate-400 shrink-0">
                   {formatTimestampDisplay(log.timestamp)}
                 </span>
               </div>

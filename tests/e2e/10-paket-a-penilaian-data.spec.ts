@@ -8,7 +8,7 @@ test.describe('E2E: Paket A — Nomor Undian Manual, Salin Kategori, Pembatas Pa
 
   test('01. Bank Soal → Nomor Undian: isi berurutan lalu simpan, nomor kembar ditolak', async ({ page }) => {
     await page.getByRole('button', { name: /Bank Soal & Maqra/i }).first().click();
-    await expect(page.getByText(/Bank Soal & Maqra Tilawah/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bank Soal & Maqra' })).toBeVisible();
     await page.getByTestId('tab-nomor-undian').click();
     await expect(page.getByTestId('manual-lottery-pick-stage')).toBeVisible();
 
@@ -57,7 +57,7 @@ test.describe('E2E: Paket A — Nomor Undian Manual, Salin Kategori, Pembatas Pa
 
   test('02. Master Data → Salin dari Rubrik Lain membuka pratinjau', async ({ page }) => {
     await page.getByRole('button', { name: /Master Data & Rubrik/i }).first().click();
-    await expect(page.getByText(/Master Data & Konfigurasi Kompetisi/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Master Data & Rubrik' })).toBeVisible();
     await page.getByTestId('open-copy-categories').click();
     await expect(page.getByText('Salin Kategori Kesalahan dari Rubrik Lain')).toBeVisible();
     await expect(page.getByTestId('copy-categories-source')).toBeVisible();

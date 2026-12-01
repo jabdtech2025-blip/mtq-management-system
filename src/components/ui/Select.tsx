@@ -10,7 +10,7 @@ export interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectE
 }
 
 const selectSizeClasses: Record<ControlSize, string> = {
-  sm: 'h-8 px-2.5 text-xs rounded-sm',
+  sm: 'h-8 px-2.5 text-[13px] rounded-sm',
   md: 'h-10 px-3 text-sm rounded-md',
   lg: 'h-12 px-4 text-base rounded-md'
 };
@@ -38,7 +38,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-xs font-bold text-slate-700 mb-1.5"
+            className="block text-[13px] font-semibold text-slate-700 mb-1.5"
           >
             {label}
           </label>

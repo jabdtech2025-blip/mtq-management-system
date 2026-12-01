@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
+/** @deprecated Semua tombol memakai warna utama hijau (DESIGN.md §2.1). Nilai 'purple' diabaikan. */
 export type ButtonAccent = 'emerald' | 'purple';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -20,7 +21,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     'bg-emerald-800 hover:bg-emerald-900 active:bg-emerald-950 text-white border border-emerald-800 shadow-sm',
   secondary:
-    'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border border-slate-300 shadow-sm',
+    'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 border border-slate-200',
   ghost:
     'bg-transparent hover:bg-slate-100 active:bg-slate-200/70 text-slate-700 border border-transparent',
   danger:
@@ -28,7 +29,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5 rounded-sm',
+  sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-sm',
   md: 'h-10 px-4 text-sm gap-2 rounded-md',
   lg: 'h-12 px-5 text-base gap-2.5 rounded-md'
 };
@@ -60,12 +61,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     const isDisabled = disabled || loading;
     const iconSizeClass = size === 'lg' ? '[&_svg]:w-5 [&_svg]:h-5' : '[&_svg]:w-4 [&_svg]:h-4';
-    const resolvedVariantClass =
-      variant === 'primary' && accent === 'purple'
-        ? 'bg-purple-800 hover:bg-purple-900 active:bg-purple-950 text-white border border-purple-800 shadow-sm'
-        : variantClasses[variant];
-    const focusOutlineClass =
-      accent === 'purple' ? 'focus-visible:outline-purple-600' : 'focus-visible:outline-emerald-600';
+    void accent;
+    const resolvedVariantClass = variantClasses[variant];
+    const focusOutlineClass = 'focus-visible:outline-emerald-600';
 
     return (
       <button
@@ -82,7 +80,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           leftIcon && <span className="shrink-0 inline-flex items-center">{leftIcon}</span>
         )}
-        {children && <span className="truncate">{children}</span>}
+        {children && <span className="inline-flex items-center gap-2 min-w-0 whitespace-nowrap">{children}</span>}
         {!loading && rightIcon && (
           <span className="shrink-0 inline-flex items-center">{rightIcon}</span>
         )}
