@@ -153,7 +153,7 @@ export const DemoAccountModal: React.FC = () => {
           {isLiveProductionMode ? <UserRound className="w-4 h-4" /> : <FlaskConical className="w-4 h-4" />}
         </div>
       }
-      maxWidthClass="max-w-lg"
+      size="sm"
       footer={
         <Button variant="secondary" onClick={close}>
           Tutup

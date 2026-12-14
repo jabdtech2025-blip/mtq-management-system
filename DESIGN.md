@@ -249,7 +249,12 @@ Komponen `Modal` / `AppModal` (`src/components/ui/Modal.tsx`):
 - **Header:** latar putih, judul 18px/700, subjudul 13px abu (satu baris konteks), tombol tutup di kanan. Boleh ada `icon` (tile 52px `rounded-md`) atau `headerExtra`.
 - **Isi:** padding 20 × 24px, jarak antar bagian 20px. Bagian diberi `ui.sectionLabel` atau `ui.sectionTitle` dengan nomor kecil `ui.sectionNumber` bila form panjang.
 - **Footer:** `bg-slate-50`, tombol di kanan dengan urutan **[Sekunder] [Utama]**. Keterangan singkat di kiri lewat `footerStart`.
-- **Lebar:** 480px untuk konfirmasi, 600–720px untuk form, 1000px untuk tabel/undian (`maxWidthClass`).
+- **Lebar:** hanya tiga ukuran lewat prop `size`: `sm` 480px (konfirmasi, form pendek ≤ 4 isian), `md` 720px (form), `lg` 1000px (tabel, undian, rincian). Jangan memakai `maxWidthClass` untuk modal baru.
+- **Judul** boleh dua baris; tidak dipotong satu baris.
+- **Tidak boleh gulir di dalam gulir.** Isi modal sudah bergulir; daftar atau tabel di dalamnya tidak diberi `max-h-…` + `overflow-y-auto` sendiri.
+- **Tombol footer** selalu lewat prop `footer` (latar abu). Form memakai `<form id=…>` dan tombol `type="submit" form=…` di footer.
+- Di HP (< 768px), tabel di dalam modal diganti daftar kartu bila kolom penting (nilai, status, aksi) tidak muat.
+- Pesan galat tidak menampilkan kode teknis (mis. `STAGE_ASSESSMENTS_ALREADY_STARTED`); pakai `plainErrorMessage()`.
 - Form 2 kolom pada lebar ≥ 640px, 1 kolom di HP.
 - **Dialog konfirmasi** (`ConfirmDialog`) menyebut apa yang terjadi dalam satu kalimat, lalu tombol "Batal" dan tombol bahaya/utama.
 - Tidak boleh membuat bingkai modal sendiri (`fixed inset-0 …`). Semua modal memakai `Modal`.

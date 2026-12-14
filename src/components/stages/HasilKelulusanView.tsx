@@ -1498,65 +1498,73 @@ export const HasilKelulusanView: React.FC = () => {
         </div>
       </div>
 
-      {/* Manual Override Dialog with Mandatory Reason */}
+      {/* Kelulusan manual dengan alasan wajib */}
       <Modal
         isOpen={Boolean(overrideModalParticipant)}
         onClose={() => setOverrideModalParticipant(null)}
-        title="Atur Kelulusan Manual"
-        subtitle="Alasan keputusan dewan hakim wajib diisi"
+        title="Atur kelulusan manual"
+        subtitle={overrideModalParticipant ? `${overrideModalParticipant.name} · ${selectedStageName}` : undefined}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOverrideModalParticipant(null)}>
+              Batal
+            </Button>
+            <Button type="submit" form="form-kelulusan-manual" variant="primary">
+              Simpan Keputusan
+            </Button>
+          </>
+        }
       >
         {overrideModalParticipant && (
-          <form onSubmit={handleSaveOverride} className="space-y-4">
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Ubah status kelulusan peserta <strong>{overrideModalParticipant.name}</strong> secara manual.
-            </p>
+          <form id="form-kelulusan-manual" onSubmit={handleSaveOverride} className="space-y-4">
             <div>
-              <label className={ui.label}>
-                Status Kelulusan Baru:
-              </label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTempOverrideValue(true)}
-                  className={`flex-1 h-10 rounded-md font-bold border cursor-pointer transition-colors ${
-                    tempOverrideValue
-                      ? 'bg-emerald-800 text-white border-emerald-800'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  Lolos ke Babak Berikutnya
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTempOverrideValue(false)}
-                  className={`flex-1 h-10 rounded-md font-bold border cursor-pointer transition-colors ${
-                    !tempOverrideValue
-                      ? 'bg-rose-700 text-white border-rose-700'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  Tidak Lolos
-                </button>
+              <span className={ui.label}>
+                Keputusan <span className={ui.required}>*</span>
+              </span>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-slate-100" role="radiogroup" aria-label="Keputusan kelulusan">
+                {(
+                  [
+                    [true, 'Lolos'],
+                    [false, 'Tidak lolos']
+                  ] as const
+                ).map(([value, label]) => {
+                  const active = tempOverrideValue === value;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setTempOverrideValue(value)}
+                      className={`h-9 rounded-sm text-[13px] font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? `bg-white shadow-sm ${value ? 'text-emerald-800' : 'text-rose-700'}`
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
+              <span className="block text-xs text-slate-500 mt-1">Lolos berarti peserta maju ke babak berikutnya.</span>
             </div>
 
-            <Textarea
-              label="Alasan / Berita Acara Dewan Hakim (Wajib):"
-              value={tempReasonText}
-              onChange={(e) => setTempReasonText(e.target.value)}
-              required
-              rows={3}
-              placeholder="Contoh: Keputusan sidang pleno dewan hakim memenangkan tajwid jali pada poin seri..."
-            />
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-              <Button variant="secondary" onClick={() => setOverrideModalParticipant(null)}>
-                Batal
-              </Button>
-              <Button type="submit" variant="primary">
-                Simpan Override
-              </Button>
-            </div>
+            <label className="block">
+              <span className={ui.label}>
+                Alasan / berita acara dewan hakim <span className={ui.required}>*</span>
+              </span>
+              <textarea
+                value={tempReasonText}
+                onChange={(e) => setTempReasonText(e.target.value)}
+                required
+                rows={3}
+                placeholder="Mis. keputusan sidang pleno dewan hakim pada poin seri"
+                className={ui.textarea}
+              />
+              <span className="block text-xs text-slate-500 mt-1">Tercatat di Audit Log.</span>
+            </label>
           </form>
         )}
       </Modal>
@@ -1597,7 +1605,7 @@ export const HasilKelulusanView: React.FC = () => {
                 hakim tetapi BELUM disimpan. Nilai dari lembar ini TIDAK akan dihitung dalam hasil resmi.
               </span>
             </p>
-            <div className="max-h-40 overflow-y-auto space-y-1.5 rounded bg-white/70 border border-rose-100 p-2">
+            <div className="space-y-1.5 rounded-sm bg-white/70 border border-rose-100 p-2">
               {unsavedSheets.groups.map((g) => (
                 <div key={g.judgeId}>
                   <p className="font-semibold">
@@ -1638,7 +1646,7 @@ export const HasilKelulusanView: React.FC = () => {
             Nilai di bawah adalah Nilai Juara Gabungan: {combinedScoring.formula}.
           </p>
         )}
-        <div className="bg-slate-50 border border-slate-200 rounded-md p-3 max-h-48 overflow-y-auto space-y-1 text-xs">
+        <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 space-y-1 text-[13px]">
           {(nextStage ? qualifiedParticipants : evaluatedParticipants).map((item, idx) => (
             <div
               key={`${item.participant.id}-${idx}`}

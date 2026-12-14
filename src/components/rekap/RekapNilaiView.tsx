@@ -10,7 +10,8 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
-  PenLine
+  PenLine,
+  LockOpen
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { buildStageOrderLookup, sortParticipantsForDisplay, applyStageLotteryNumbers } from '../../utils/participantSort';
@@ -981,25 +982,16 @@ export const RekapNilaiView: React.FC = () => {
             <AppModal
               isOpen
               onClose={() => setInspectedParticipant(null)}
-              title={
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-blue-50 text-blue-700 text-[11.5px] font-semibold whitespace-nowrap shrink-0">
-                    Babak {inspectedParticipant.stageName}
-                  </span>
-                  <span className="truncate">
-                    {inspectedParticipant.lotteryNumber ? `#${inspectedParticipant.lotteryNumber} ` : ''}
-                    {inspectedParticipant.name}
-                  </span>
-                </span>
-              }
+              title={`${inspectedParticipant.lotteryNumber ? `#${inspectedParticipant.lotteryNumber} ` : ''}${inspectedParticipant.name}`}
               subtitle={[
                 inspectedParticipant.participantId,
                 inspectedParticipant.originInstitution || inspectedParticipant.kafilahName,
-                inspectedParticipant.branchName
+                inspectedParticipant.branchName,
+                `Babak ${inspectedParticipant.stageName}`
               ]
                 .filter(Boolean)
                 .join(' · ')}
-              maxWidthClass="max-w-[1000px]"
+              size="lg"
               footerStart={
                 <span className="inline-flex items-center gap-1.5">
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -1051,137 +1043,171 @@ export const RekapNilaiView: React.FC = () => {
                   )
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-lg border border-slate-200 px-4 py-3.5">
-                    <div className="text-[13px] text-slate-500">Dewan hakim</div>
-                    <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tabular-nums">{activeJudges.length}</div>
+                <div className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
+                  <div className="px-3 py-3 md:px-4">
+                    <div className="text-xs text-slate-500">Dewan hakim</div>
+                    <div className="text-xl md:text-2xl font-extrabold text-slate-900 tabular-nums">{activeJudges.length}</div>
                   </div>
-                  <div className="rounded-lg border border-slate-200 px-4 py-3.5">
-                    <div className="text-[13px] text-slate-500">Status penilaian maqra</div>
-                    <div className="mt-0.5 tabular-nums">
-                      <span className="text-2xl font-extrabold text-slate-900">{finalizedJudges}</span>{' '}
-                      <span className="text-sm font-semibold text-slate-500">dari {activeJudges.length} selesai</span>
+                  <div className="px-3 py-3 md:px-4">
+                    <div className="text-xs text-slate-500">Selesai</div>
+                    <div
+                      className={`text-xl md:text-2xl font-extrabold tabular-nums ${
+                        finalizedJudges === activeJudges.length && activeJudges.length > 0 ? 'text-emerald-800' : 'text-slate-900'
+                      }`}
+                    >
+                      {finalizedJudges}/{activeJudges.length}
                     </div>
-                    <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="mt-1.5 h-1 rounded-full bg-slate-200 overflow-hidden">
                       <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-200 px-4 py-3.5">
-                    <div className="text-[13px] text-slate-500">Nilai maqra (rata-rata bidang)</div>
-                    <div className="mt-0.5 tabular-nums">
+                  <div className="px-3 py-3 md:px-4">
+                    <div className="text-xs text-slate-500">Nilai maqra</div>
+                    <div className="tabular-nums">
                       {hasAnyScore && inspectedScore?.value != null ? (
                         <>
-                          <span className="text-2xl font-extrabold text-emerald-800">{inspectedScore.value.toFixed(2)}</span>
+                          <span className="text-xl md:text-2xl font-extrabold text-emerald-800">{inspectedScore.value.toFixed(2)}</span>
                           {!inspectedScore.isFinal && (
-                            <span className="ml-2 text-xs font-semibold text-amber-700">Sementara</span>
+                            <span className="block md:inline md:ml-2 text-xs font-semibold text-amber-700">Sementara</span>
                           )}
                         </>
                       ) : (
-                        <span className="text-2xl font-extrabold text-slate-300">—</span>
+                        <span className="text-xl md:text-2xl font-extrabold text-slate-300">—</span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-[13px]">
-                    <thead>
-                      <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
-                        <th className="px-4 py-2.5 text-left border-b border-slate-200">Dewan hakim</th>
-                        <th className="px-4 py-2.5 text-left border-b border-slate-200">Rincian kesalahan</th>
-                        <th className="px-4 py-2.5 text-right border-b border-slate-200 whitespace-nowrap">Pengurangan</th>
-                        <th className="px-4 py-2.5 text-right border-b border-slate-200">Nilai</th>
-                        <th className="px-4 py-2.5 text-left border-b border-slate-200">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {activeJudges.map((j, jIdx) => {
-                        const asm = asmFor(j.id, activeQuestionId);
-                        const isFinal = asm?.status === 'finalized';
-                        const inProgress = asm?.status === 'in_progress';
-                        const activeErrors = Object.entries(asm?.errorCounts || {}).filter(([, count]) => count > 0);
-                        const annotationCount = asm ? asm.annotationCount ?? asm.annotations?.length ?? 0 : 0;
-                        return (
-                          <tr key={`${j.id}-${jIdx}`} className="align-top">
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-slate-900">{j.name}</p>
-                              <div className="flex flex-wrap gap-1.5 mt-1.5">
-                                <span className={ui.grayChip}>{j.field}</span>
-                                {annotationCount > 0 && (
-                                  <span className={`${ui.grayChip} gap-1`}>
-                                    <PenLine className="w-3 h-3" />
-                                    {annotationCount} anotasi
-                                  </span>
-                                )}
+                {(() => {
+                  const rows = activeJudges.map((j, jIdx) => {
+                    const asm = asmFor(j.id, activeQuestionId);
+                    const isFinal = asm?.status === 'finalized';
+                    const inProgress = asm?.status === 'in_progress';
+                    const activeErrors = Object.entries(asm?.errorCounts || {}).filter(([, count]) => count > 0);
+                    const annotationCount = asm ? asm.annotationCount ?? asm.annotations?.length ?? 0 : 0;
+                    const errors = activeErrors.map(([catId, count]) => {
+                      const categoryObj = errorCategories.find((c) => c.id === catId);
+                      const categoryName = categoryObj ? categoryObj.name : catId.replace('cat-', '').replace(/-/g, ' ');
+                      const deduction = asm ? categoryDeduction(asm.deductions?.[catId], count, categoryObj) : null;
+                      return { catId, name: categoryName, detail: `${count}×${deduction !== null ? ` · −${deduction.toFixed(2)}` : ''}` };
+                    });
+                    const cut = asm ? (asm.totalDeductions > 0 ? `−${asm.totalDeductions.toFixed(2)}` : '0.00') : '—';
+                    const cutClass = asm && asm.totalDeductions > 0 ? 'text-rose-700' : 'text-slate-400';
+                    const score = asm ? asm.finalScore.toFixed(2) : null;
+                    const errorsNode = !asm ? (
+                      <span className="text-slate-400">Belum mulai menilai</span>
+                    ) : errors.length === 0 ? (
+                      <span className="text-slate-500">Tidak ada kesalahan</span>
+                    ) : (
+                      <div className="space-y-1">
+                        {errors.map((e) => (
+                          <div key={e.catId} className="flex justify-between gap-4">
+                            <span className="text-slate-700">{e.name}</span>
+                            <span className="text-slate-500 tabular-nums whitespace-nowrap">{e.detail}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                    const statusNode = isFinal ? (
+                      <StatusPill tone="green">Terkunci</StatusPill>
+                    ) : inProgress ? (
+                      <StatusPill tone="amber">Sedang menilai</StatusPill>
+                    ) : (
+                      <StatusPill tone="gray">Belum menilai</StatusPill>
+                    );
+                    const unlockNode =
+                      isFinal && currentUser.role !== 'judge' ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReopenTarget({
+                              participantId: inspectedParticipant.id,
+                              judgeId: j.id,
+                              judgeName: j.name,
+                              stageName: inspectedParticipant.stageName,
+                              questionId: activeQuestionId
+                            })
+                          }
+                          className={ui.btnSmall}
+                          title="Buka kembali lembar nilai untuk koreksi dewan hakim"
+                        >
+                          <LockOpen className="w-3.5 h-3.5" />
+                          Buka kunci
+                        </button>
+                      ) : null;
+                    const chips = (
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        <span className={ui.grayChip}>{j.field}</span>
+                        {annotationCount > 0 && (
+                          <span className={`${ui.grayChip} gap-1`}>
+                            <PenLine className="w-3 h-3" />
+                            {annotationCount} anotasi
+                          </span>
+                        )}
+                      </div>
+                    );
+                    return { key: `${j.id}-${jIdx}`, name: j.name, chips, errorsNode, cut, cutClass, score, statusNode, unlockNode };
+                  });
+                  const hasUnlock = rows.some((r) => r.unlockNode);
+                  return (
+                    <>
+                      {/* Desktop: tabel */}
+                      <div className="hidden md:block rounded-lg border border-slate-200 overflow-hidden">
+                        <table className="w-full text-[13px]">
+                          <thead className={ui.thead}>
+                            <tr className="text-left">
+                              <th className="px-4 py-2.5">Dewan hakim</th>
+                              <th className="px-4 py-2.5">Rincian kesalahan</th>
+                              <th className="px-4 py-2.5 text-right">Potongan</th>
+                              <th className="px-4 py-2.5 text-right">Nilai</th>
+                              <th className="px-4 py-2.5">Status</th>
+                              {hasUnlock && <th className="px-4 py-2.5 text-right">Aksi</th>}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {rows.map((r) => (
+                              <tr key={r.key} className="align-top">
+                                <td className="px-4 py-3">
+                                  <p className="font-semibold text-slate-900">{r.name}</p>
+                                  {r.chips}
+                                </td>
+                                <td className="px-4 py-3">{r.errorsNode}</td>
+                                <td className={`px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap ${r.cutClass}`}>{r.cut}</td>
+                                <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                                  {r.score ?? <span className="text-slate-300 font-normal">—</span>}
+                                </td>
+                                <td className="px-4 py-3">{r.statusNode}</td>
+                                {hasUnlock && <td className="px-4 py-3 text-right">{r.unlockNode}</td>}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {/* HP: kartu per hakim agar nilai dan status langsung terlihat */}
+                      <div className="md:hidden space-y-3">
+                        {rows.map((r) => (
+                          <div key={r.key} className="rounded-lg border border-slate-200 text-[13px]">
+                            <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-slate-100">
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-900">{r.name}</p>
+                                {r.chips}
                               </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              {!asm ? (
-                                <span className="text-slate-400">Belum mulai menilai</span>
-                              ) : activeErrors.length === 0 ? (
-                                <span className="text-slate-500">Tidak ada kesalahan</span>
-                              ) : (
-                                <div className="space-y-1">
-                                  {activeErrors.map(([catId, count], catIdx) => {
-                                    const categoryObj = errorCategories.find((c) => c.id === catId);
-                                    const categoryName = categoryObj ? categoryObj.name : catId.replace('cat-', '').replace(/-/g, ' ');
-                                    const deduction = categoryDeduction(asm.deductions?.[catId], count, categoryObj);
-                                    return (
-                                      <div key={`${catId}-${catIdx}`} className="grid grid-cols-[1fr_auto] gap-4">
-                                        <span className="text-slate-700">{categoryName}</span>
-                                        <span className="text-slate-500 tabular-nums whitespace-nowrap">
-                                          {count}× {deduction !== null ? `· −${deduction.toFixed(2)}` : ''}
-                                        </span>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </td>
-                            <td className={`px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap ${asm && asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
-                              {asm ? (asm.totalDeductions > 0 ? `−${asm.totalDeductions.toFixed(2)}` : '0.00') : '—'}
-                            </td>
-                            <td className="px-4 py-3 text-right font-extrabold text-[15px] text-slate-900 tabular-nums whitespace-nowrap">
-                              {asm ? asm.finalScore.toFixed(2) : <span className="text-slate-300 font-normal">—</span>}
-                            </td>
-                            <td className="px-4 py-3">
-                              {isFinal ? (
-                                <div className="flex flex-col items-start gap-1">
-                                  <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold whitespace-nowrap">
-                                    <Lock className="w-3 h-3" />
-                                    Terkunci
-                                  </span>
-                                  {currentUser.role !== 'judge' && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setReopenTarget({
-                                          participantId: inspectedParticipant.id,
-                                          judgeId: j.id,
-                                          judgeName: j.name,
-                                          stageName: inspectedParticipant.stageName,
-                                          questionId: activeQuestionId
-                                        })
-                                      }
-                                      className="text-xs font-semibold text-amber-700 hover:text-amber-900 cursor-pointer"
-                                      title="Buka kembali lembar nilai untuk koreksi dewan hakim"
-                                    >
-                                      Buka kunci
-                                    </button>
-                                  )}
-                                </div>
-                              ) : inProgress ? (
-                                <StatusPill tone="amber">Sedang menilai</StatusPill>
-                              ) : (
-                                <StatusPill tone="gray">Belum menilai</StatusPill>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              <div className="text-right shrink-0 tabular-nums">
+                                <div className="text-xl font-extrabold text-slate-900">{r.score ?? <span className="text-slate-300">—</span>}</div>
+                                <div className={`text-xs font-semibold ${r.cutClass}`}>{r.cut}</div>
+                              </div>
+                            </div>
+                            <div className="px-4 py-2.5">{r.errorsNode}</div>
+                            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-t border-slate-100">
+                              {r.statusNode}
+                              {r.unlockNode}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </AppModal>
 
@@ -1195,9 +1221,9 @@ export const RekapNilaiView: React.FC = () => {
                     setReopenReason('');
                     setReopenAlert(null);
                   }}
-                  title="Buka Kunci Lembar Penilaian"
-                  subtitle="Kebijakan koreksi · tercatat di Audit Log"
-                  maxWidthClass="max-w-md"
+                  title="Buka kunci lembar penilaian?"
+                  subtitle="Tercatat di Audit Log"
+                  size="sm"
                   footer={
                     <>
                       <button
@@ -1215,21 +1241,21 @@ export const RekapNilaiView: React.FC = () => {
                         type="button"
                         onClick={handleConfirmReopen}
                         disabled={reopenReason.trim().length < 5}
-                        className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                        className={ui.btnPrimary}
                       >
-                        Buka Kunci Lembar
+                        Buka Kunci
                       </button>
                     </>
                   }
                 >
                   <div className="space-y-4">
                     <p className="text-[13px] text-slate-600 leading-relaxed">
-                      Anda akan membuka kembali lembar penilaian <strong>{reopenTarget.judgeName}</strong> untuk peserta ini pada babak{' '}
-                      {reopenTarget.stageName}. Tindakan ini dicatat permanen di Audit Log.
+                      Lembar penilaian <strong>{reopenTarget.judgeName}</strong> untuk peserta ini di babak {reopenTarget.stageName} akan
+                      dibuka kembali agar bisa dikoreksi.
                     </p>
                     <label className="block">
                       <span className={ui.label}>
-                        Alasan pembukaan kembali <span className={ui.required}>*</span>
+                        Alasan <span className={ui.required}>*</span>
                       </span>
                       <textarea
                         value={reopenReason}

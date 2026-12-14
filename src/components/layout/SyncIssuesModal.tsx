@@ -88,7 +88,7 @@ export const SyncIssuesModal: React.FC<{ isOpen: boolean; onClose: () => void }>
           )}
         </div>
       }
-      maxWidthClass="max-w-lg"
+      size="md"
       footerStart={
         rejected.length > 1 ? (
           <Button

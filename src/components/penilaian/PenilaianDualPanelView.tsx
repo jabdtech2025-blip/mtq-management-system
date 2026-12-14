@@ -1299,7 +1299,7 @@ export const PenilaianDualPanelView: React.FC = () => {
             <Lock className="w-5 h-5" />
           </div>
         }
-        maxWidthClass="max-w-md"
+        size="sm"
         footer={
           <>
             <button

@@ -87,14 +87,14 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
               onError={() => setPreviewBroken(true)}
             />
           ) : (
-            <span className="text-[11px] text-slate-400 text-center px-1">
+            <span className="text-xs text-slate-400 text-center px-1">
               {previewBroken ? 'Gambar tidak dapat dimuat' : 'Belum ada logo'}
             </span>
           )}
         </div>
 
         <div className="flex-1 min-w-0 space-y-2">
-          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" role="tablist">
+          <div className="inline-flex rounded-md p-1 bg-slate-100" role="tablist">
             {(
               [
                 ['upload', 'Unggah', ImageUp],
@@ -108,7 +108,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
                 aria-selected={mode === key}
                 disabled={disabled}
                 onClick={() => switchMode(key)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-sm text-[13px] font-semibold cursor-pointer ${
                   mode === key ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
@@ -137,7 +137,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
               >
                 {busy ? 'Memproses…' : 'Pilih Gambar'}
               </button>
-              <span className="text-[11px] text-slate-500">PNG/JPG/WebP/SVG, maks. 5 MB. Diperkecil otomatis.</span>
+              <span className="text-xs text-slate-500">PNG/JPG/WebP/SVG, maks. 5 MB. Diperkecil otomatis.</span>
             </div>
           ) : (
             <input
@@ -151,20 +151,20 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
             />
           )}
 
-          {error && <p className="text-[11px] font-semibold text-rose-700">{error}</p>}
+          {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
 
           {value && (
             <button
               type="button"
               disabled={disabled}
               onClick={clear}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
             >
               <Trash2 className="w-3 h-3" />
               Hapus logo
             </button>
           )}
-          <p className="text-[11px] text-slate-500">Tampil di header layar Live publik. Disarankan logo persegi.</p>
+          <p className="text-xs text-slate-500">Tampil di header layar Live publik. Disarankan logo persegi.</p>
         </div>
       </div>
     </div>

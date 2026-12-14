@@ -52,7 +52,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       onClose={onClose}
       title={title}
       icon={icon}
-      maxWidthClass="max-w-md"
+      size="sm"
       isBusy={isLoading}
       footer={
         <>

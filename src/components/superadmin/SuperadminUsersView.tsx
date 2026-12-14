@@ -488,7 +488,7 @@ export const SuperadminUsersView: React.FC = () => {
               ? 'Tetapkan Penyelenggara'
               : 'Pindah Penyelenggara'
           }
-          maxWidthClass="max-w-md"
+          size="sm"
           footer={
             <>
               <button
@@ -566,7 +566,7 @@ export const SuperadminUsersView: React.FC = () => {
                   value={reassignReason}
                   maxLength={300}
                   onChange={(e) => setReassignReason(e.target.value)}
-                  placeholder="Contoh: rotasi dewan hakim antar-provinsi"
+                  placeholder="Mis. rotasi dewan hakim antar-provinsi"
                   className={ui.input}
                 />
               </div>
@@ -587,7 +587,7 @@ export const SuperadminUsersView: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         isBusy={isSubmitting}
         title={editingUser ? 'Edit Akun Pengguna' : 'Tambah Akun Global'}
-        maxWidthClass="max-w-md"
+        size="md"
         footer={
           <>
             <button
@@ -629,7 +629,7 @@ export const SuperadminUsersView: React.FC = () => {
                 value={formUsername}
                 onChange={(e) => setFormUsername(e.target.value)}
                 required
-                className={`${ui.input} font-mono`}
+                className={`${ui.input} tabular-nums`}
               />
             </div>
             <div>
@@ -641,7 +641,7 @@ export const SuperadminUsersView: React.FC = () => {
                 value={formEmail}
                 onChange={(e) => setFormEmail(e.target.value)}
                 required={!editingUser && Boolean(formPassword)}
-                className={`${ui.input} font-mono`}
+                className={`${ui.input} tabular-nums`}
               />
             </div>
           </div>
@@ -712,7 +712,7 @@ export const SuperadminUsersView: React.FC = () => {
               <Trash2 className="w-5 h-5" />
             </div>
           }
-          maxWidthClass="max-w-md"
+          size="sm"
           footer={
             <>
               <button

@@ -82,7 +82,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 {safeTenantLogoUrl(logo.url) ? (
                   <img src={logo.url} alt={logo.name || `Logo ${i + 1}`} className="w-full h-full object-contain" />
                 ) : (
-                  <span className="text-[11px] text-rose-600">Tidak valid</span>
+                  <span className="text-xs text-rose-600">Tidak valid</span>
                 )}
               </div>
               <input
@@ -120,7 +120,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
       {!full && (
         <div className="rounded-lg border border-dashed border-slate-300 p-2.5 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" role="tablist">
+            <div className="inline-flex rounded-md p-1 bg-slate-100" role="tablist">
               {(
                 [
                   ['upload', 'Unggah', ImageUp],
@@ -137,7 +137,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                     setMode(key);
                     setError(null);
                   }}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-sm text-[13px] font-semibold cursor-pointer ${
                     mode === key ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-700'
                   }`}
                 >
@@ -177,7 +177,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 <Plus className="w-3.5 h-3.5" />
                 {busy ? 'Memproses…' : 'Pilih Gambar & Tambahkan'}
               </button>
-              <span className="text-[11px] text-slate-500">Diperkecil otomatis. Disarankan logo persegi.</span>
+              <span className="text-xs text-slate-500">Diperkecil otomatis. Disarankan logo persegi.</span>
             </div>
           ) : (
             <div className="flex gap-2">
@@ -202,7 +202,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
               </button>
             </div>
           )}
-          {error && <p className="text-[11px] font-semibold text-rose-700">{error}</p>}
+          {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
         </div>
       )}
     </div>

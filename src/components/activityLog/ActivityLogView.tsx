@@ -14,6 +14,7 @@ import { formatTimestampDisplay } from '../../utils/dateTime';
 import { Badge, Modal, PageHeader, StatCard } from '../ui';
 import { ui } from '../ui/formStyles';
 import { auditActionLabel } from '../../utils/auditLabels';
+import { StatusPill } from '../ui/StatusPill';
 
 interface NormalizedLogEntry {
   id: string;
@@ -442,97 +443,47 @@ export const ActivityLogView: React.FC = () => {
         <Modal
           isOpen={Boolean(selectedLog)}
           onClose={() => setSelectedLog(null)}
-          title="Detail Log Aktivitas"
-          subtitle={<span className="font-mono text-xs">{selectedLog.id}</span>}
-          maxWidthClass="max-w-lg"
+          title="Detail Aktivitas"
+          subtitle={<span className="font-mono">{selectedLog.id}</span>}
+          size="sm"
           footer={
-            <button
-              type="button"
-              onClick={() => setSelectedLog(null)}
-              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition-colors"
-            >
+            <button type="button" onClick={() => setSelectedLog(null)} className={ui.btnSecondary}>
               Tutup
             </button>
           }
         >
-          <div className="space-y-3.5 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
-              <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                  Waktu Kejadian
-                </span>
-                <span className="text-slate-800 font-medium mt-0.5 block">
-                  {formatTimestampDisplay(selectedLog.timestamp)}
-                </span>
-              </div>
-              <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                  Status
-                </span>
-                <div className="mt-1">
-                  <Badge
-                    variant={
-                      selectedLog.outcome === 'Error'
-                        ? 'danger'
-                        : selectedLog.outcome === 'Warning'
-                        ? 'warning'
-                        : 'success'
-                    }
-                    icon={
-                      selectedLog.outcome === 'Error' ? (
-                        <XCircle />
-                      ) : selectedLog.outcome === 'Warning' ? (
-                        <AlertTriangle />
-                      ) : (
-                        <CheckCircle2 />
-                      )
-                    }
-                  >
-                    {formatOutcomeLabel(selectedLog.outcome)}
-                  </Badge>
-                </div>
-              </div>
-              <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                  Aktor / Pengguna
-                </span>
-                <span className="font-medium text-slate-900 mt-0.5 block">
-                  {selectedLog.actorName}
-                </span>
-              </div>
-              <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block">
-                  Modul Sistem
-                </span>
-                <span className="font-medium text-slate-800 mt-0.5 block">
-                  {selectedLog.module}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block mb-1">
-                Aksi / Peristiwa
-              </span>
-              <div className="p-3 rounded-lg border border-slate-200 bg-white font-medium text-slate-900">
-                {selectedLog.action}
-                {selectedLog.target && (
-                  <span className="block text-xs text-slate-500 mt-1">
-                    Sasaran / Target: {selectedLog.target}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <span className="text-xs uppercase tracking-wider text-slate-400 font-medium block mb-1">
-                Rincian Lengkap Aktivitas
-              </span>
-              <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
-                {selectedLog.summary}
-              </div>
-            </div>
-          </div>
+          {(() => {
+            const t = formatTimestampDisplay(selectedLog.timestamp);
+            const rows: [string, React.ReactNode][] = [
+              ['Waktu', t && t !== '-' ? t : null],
+              [
+                'Status',
+                <StatusPill
+                  key="status"
+                  tone={selectedLog.outcome === 'Error' ? 'red' : selectedLog.outcome === 'Warning' ? 'amber' : 'green'}
+                >
+                  {formatOutcomeLabel(selectedLog.outcome)}
+                </StatusPill>
+              ],
+              ['Pengguna', selectedLog.actorName],
+              ['Modul', selectedLog.module],
+              ['Aksi', auditActionLabel(selectedLog.action)],
+              ['Sasaran', selectedLog.target],
+              ['Rincian', selectedLog.summary]
+            ];
+            return (
+              <dl className="divide-y divide-slate-100 text-[13px]">
+                {rows.map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-[96px_1fr] gap-3 py-2.5">
+                    <dt className="text-slate-500">{k}</dt>
+                    <dd className="text-slate-900 min-w-0 break-words whitespace-pre-wrap">
+                      {v || <span className="text-slate-300">—</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            );
+          })()}
         </Modal>
       )}
     </div>

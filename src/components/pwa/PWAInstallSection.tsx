@@ -131,7 +131,7 @@ export const PWAInstallHeaderButton: React.FC = () => {
             onClose={() => setIsGuideModalOpen(false)}
             title="Instal Aplikasi di iPhone / iPad"
             subtitle="Pasang Manajemen MTQ ke Layar Utama perangkat Anda"
-            maxWidthClass="max-w-md"
+            size="sm"
             footer={
               <Button variant="secondary" onClick={() => setIsGuideModalOpen(false)}>
                 Tutup

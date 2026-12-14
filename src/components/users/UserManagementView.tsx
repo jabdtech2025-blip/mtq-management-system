@@ -511,7 +511,7 @@ export const UserManagementView: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingUser ? 'Edit Pengguna / Hakim' : 'Tambah Pengguna Baru'}
-        maxWidthClass="max-w-lg"
+        size="md"
         footer={
           <>
             <button
@@ -566,7 +566,7 @@ export const UserManagementView: React.FC = () => {
                 onChange={(e) => setFormUsername(e.target.value)}
                 required
                 placeholder="hakim_dahlan"
-                className={`${ui.input} font-mono`}
+                className={`${ui.input} tabular-nums`}
               />
             </div>
             <div>
@@ -579,7 +579,7 @@ export const UserManagementView: React.FC = () => {
                 onChange={(e) => setFormEmail(e.target.value)}
                 required={!editingUser && Boolean(formPassword)}
                 placeholder="hakim@mtq.id"
-                className={`${ui.input} font-mono`}
+                className={`${ui.input} tabular-nums`}
               />
             </div>
           </div>

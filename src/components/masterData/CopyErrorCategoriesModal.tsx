@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, Info } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { Modal } from '../ui/Modal';
 import { planErrorCategoryCopy, sanitizeCodeSuffix } from '../../utils/errorCategoryCopy';
@@ -93,12 +93,16 @@ export const CopyErrorCategoriesModal: React.FC<{
       onClose={onClose}
       isBusy={busy}
       title="Salin Kategori Kesalahan dari Rubrik Lain"
-      subtitle="Kategori dicocokkan ke bidang dengan nama yang sama di rubrik tujuan. Salinan mendapat kode baru karena kode kategori harus unik."
-      icon={<Copy className="w-5 h-5" />}
-      maxWidthClass="max-w-3xl"
+      subtitle="Kategori dicocokkan ke bidang bernama sama di rubrik tujuan."
+      icon={
+        <div className="w-10 h-10 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center">
+          <Copy className="w-5 h-5" />
+        </div>
+      }
+      size="md"
       footerStart={
         <span>
-          {target ? `${chosen.length} dari ${copyable.length} kategori dipilih` : 'Pilih rubrik tujuan'}
+          {target ? `${chosen.length} dari ${copyable.length} kategori dipilih` : 'Pilih rubrik tujuan dulu.'}
         </span>
       }
       footer={
@@ -113,15 +117,18 @@ export const CopyErrorCategoriesModal: React.FC<{
             data-testid="copy-categories-submit"
             className={ui.btnPrimary}
           >
-            Salin {chosen.length} Kategori
+            <Copy className="w-4 h-4" />
+            {chosen.length > 0 ? `Salin ${chosen.length} Kategori` : 'Salin Kategori'}
           </button>
         </>
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <label className="block">
-            <span className="font-bold text-slate-600 block mb-1">Rubrik sumber</span>
+            <span className={ui.label}>
+              Rubrik sumber <span className={ui.required}>*</span>
+            </span>
             <select
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}
@@ -136,7 +143,9 @@ export const CopyErrorCategoriesModal: React.FC<{
             </select>
           </label>
           <label className="block">
-            <span className="font-bold text-slate-600 block mb-1">Rubrik tujuan</span>
+            <span className={ui.label}>
+              Rubrik tujuan <span className={ui.required}>*</span>
+            </span>
             <select
               value={targetId}
               onChange={(e) => setTargetId(e.target.value)}
@@ -154,27 +163,31 @@ export const CopyErrorCategoriesModal: React.FC<{
             </select>
           </label>
           <label className="block">
-            <span className="font-bold text-slate-600 block mb-1">Akhiran kode baru</span>
+            <span className={ui.label}>Akhiran kode baru</span>
             <input
               type="text"
               value={suffix}
               onChange={(e) => setSuffix(sanitizeCodeSuffix(e.target.value))}
-              placeholder="mis. IBT"
+              placeholder="Mis. IBT"
               data-testid="copy-categories-suffix"
-              className={`${ui.input} font-mono uppercase`}
+              className={`${ui.input} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
             />
+            <span className="block text-xs text-slate-500 mt-1">Kode kategori harus unik.</span>
           </label>
         </div>
 
         {!target ? (
-          <p className="text-slate-500">Pilih rubrik tujuan untuk melihat pratinjau kategori yang akan disalin.</p>
+          <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
+            <Info className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />
+            <span>Pilih rubrik tujuan untuk melihat kategori yang akan disalin.</span>
+          </div>
         ) : plan.length === 0 ? (
-          <p className="text-slate-500">Rubrik sumber belum punya kategori kesalahan yang terhubung ke bidangnya.</p>
+          <p className="text-[13px] text-slate-500">Rubrik sumber belum punya kategori kesalahan yang terhubung ke bidangnya.</p>
         ) : (
-          <div className="border border-slate-200 rounded-xl overflow-hidden">
-            <div className="max-h-80 overflow-auto">
+          <div className="border border-slate-200 rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-[13px]">
-                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
+                <thead className={ui.thead}>
                   <tr>
                     <th className="py-2 px-3 w-8">
                       <input
@@ -189,7 +202,7 @@ export const CopyErrorCategoriesModal: React.FC<{
                     <th className="py-2 px-3">Kategori</th>
                     <th className="py-2 px-3">Bidang</th>
                     <th className="py-2 px-3 text-right">Potongan</th>
-                    <th className="py-2 px-3">Kode Baru</th>
+                    <th className="py-2 px-3">Kode baru</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

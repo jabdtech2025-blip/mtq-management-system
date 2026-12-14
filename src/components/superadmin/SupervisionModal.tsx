@@ -65,7 +65,7 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
           <ShieldAlert className="w-5 h-5" />
         </div>
       }
-      maxWidthClass="max-w-lg"
+      size="sm"
       footer={
         <>
           <button
@@ -113,7 +113,7 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
             onKeyDown={(e) => {
               if (e.key === 'Enter') void handleConfirm();
             }}
-            placeholder="Contoh: Audit operasional, pemantauan dewan hakim, atau bantuan teknis"
+            placeholder="Mis. Audit operasional, pemantauan dewan hakim, atau bantuan teknis"
             className={ui.input}
           />
           {cleanReason.length > 0 && cleanReason.length < MIN_REASON_LENGTH && (

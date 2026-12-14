@@ -358,7 +358,7 @@ export const SuperadminTenantsView: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         isBusy={isSaving}
         title={editingTenant ? 'Edit Data Penyelenggara MTQ' : 'Tambah Penyelenggara Baru'}
-        maxWidthClass="max-w-lg"
+        size="md"
         footer={
           <>
             <button
@@ -410,7 +410,7 @@ export const SuperadminTenantsView: React.FC = () => {
                 onChange={(e) => setFormCode(e.target.value)}
                 required
                 placeholder="LPTQ-JBR"
-                className={`${ui.input} font-mono uppercase`}
+                className={`${ui.input} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
               />
             </div>
           </div>
@@ -486,7 +486,7 @@ export const SuperadminTenantsView: React.FC = () => {
               <Trash2 className="w-5 h-5" />
             </div>
           }
-          maxWidthClass="max-w-md"
+          size="sm"
           footer={
             <>
               <button

@@ -21,7 +21,14 @@ export interface ModalProps {
   headerExtra?: React.ReactNode;
   /** Kelas tambahan/pengganti untuk area isi. */
   bodyClassName?: string;
+  /**
+   * Lebar standar (DESIGN.md §4.9): sm 480px (konfirmasi), md 720px (form), lg 1000px (tabel/undian).
+   * Bila diisi, menggantikan maxWidthClass.
+   */
+  size?: 'sm' | 'md' | 'lg';
 }
+
+const MODAL_WIDTH = { sm: 'max-w-[480px]', md: 'max-w-[720px]', lg: 'max-w-[1000px]' } as const;
 
 /**
  * Komponen Modal / Dialog Aksesibel:
@@ -44,8 +51,10 @@ export const Modal: React.FC<ModalProps> = ({
   headerBgClass = 'bg-white',
   footerStart,
   headerExtra,
-  bodyClassName = 'px-4 py-4 md:px-6 md:py-5'
+  bodyClassName = 'px-4 py-4 md:px-6 md:py-5',
+  size
 }) => {
+  const widthClass = size ? MODAL_WIDTH[size] : maxWidthClass;
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = React.useId();
   const onCloseRef = useRef(onClose);
@@ -122,22 +131,22 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className={`bg-white rounded-xl shadow-xl border border-slate-200/80 w-full ${maxWidthClass} max-h-[90vh] flex flex-col overflow-hidden transition-transform duration-200 ease-out`}
+        className={`bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full ${widthClass} max-h-[90vh] flex flex-col overflow-hidden transition-transform duration-200 ease-out`}
       >
         {/* Sticky Header */}
         <div
-          className={`px-4 py-4 md:px-6 md:py-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 ${headerBgClass}`}
+          className={`px-4 py-4 md:px-6 md:py-5 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0 ${headerBgClass}`}
         >
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
             {icon && <div className="shrink-0">{icon}</div>}
             <div className="min-w-0">
-              <h3 id={titleId} className="font-bold text-slate-900 text-base md:text-lg leading-snug truncate">
+              <h3 id={titleId} className="font-bold text-slate-900 text-base md:text-lg leading-snug line-clamp-2 break-words">
                 {title}
               </h3>
               {subtitle && <div className="text-[13px] text-slate-500 mt-0.5">{subtitle}</div>}
             </div>
           </div>
-          {headerExtra && <div className="shrink-0 flex items-center gap-2">{headerExtra}</div>}
+          {headerExtra && <div className="shrink-0 flex items-center gap-2 self-center">{headerExtra}</div>}
           <button
             type="button"
             onClick={() => {
@@ -145,7 +154,7 @@ export const Modal: React.FC<ModalProps> = ({
             }}
             disabled={isBusy}
             aria-label="Tutup modal"
-            className="text-slate-400 hover:text-slate-600 p-2 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-2 -mr-2 -mt-1 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -157,7 +166,9 @@ export const Modal: React.FC<ModalProps> = ({
         {/* Sticky Footer */}
         {footer && (
           <div className="px-4 py-3.5 md:px-6 md:py-4 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
-            {footerStart && <div className="mr-auto min-w-0 text-xs text-slate-500">{footerStart}</div>}
+            {footerStart && (
+              <div className="mr-auto min-w-0 text-xs text-slate-500 basis-full sm:basis-0 sm:flex-1">{footerStart}</div>
+            )}
             {footer}
           </div>
         )}

@@ -32,6 +32,8 @@ import { AppModal } from '../common/AppModal';
 import { Badge, ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
 import { StatusPill } from '../ui/StatusPill';
+import { plainErrorMessage } from '../../utils/plainError';
+import { getKnownLocalMushafAvailability, getMushafPageSources } from '../../services/mushafSource';
 import { maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 import { StageLotteryManualPanel } from './StageLotteryManualPanel';
 import { formatDateTimeWIB } from '../../utils/dateTime';
@@ -94,6 +96,33 @@ function stageNamesForBranch(list: CompetitionStage[], branchName: string): stri
   return Array.from(new Set(names));
 }
 
+/** Gambar halaman mushaf dengan sumber cadangan (R2 → lokal → pihak ketiga) dan pesan bila semuanya gagal. */
+const MushafPreviewImage: React.FC<{ page: number; zoom: number }> = ({ page, zoom }) => {
+  const [hasLocal] = useState<boolean>(() => Boolean(getKnownLocalMushafAvailability()));
+  const sources = getMushafPageSources(page, hasLocal);
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
+  if (!src) {
+    return (
+      <div
+        className="mx-auto flex items-center justify-center rounded-md border border-dashed border-slate-300 bg-white text-[13px] text-slate-500 text-center px-6"
+        style={{ width: `${zoom}%`, maxWidth: zoom <= 100 ? '560px' : undefined, aspectRatio: '1260 / 2038' }}
+      >
+        Gambar halaman {page} tidak bisa dimuat. Periksa koneksi internet, lalu buka lagi.
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`Mushaf halaman ${page}`}
+      onError={() => setIndex((i) => i + 1)}
+      className="block mx-auto h-auto select-none bg-white rounded-md shadow-md border border-slate-200 transition-[width]"
+      style={{ width: `${zoom}%`, maxWidth: zoom <= 100 ? '560px' : undefined, aspectRatio: '1260 / 2038' }}
+    />
+  );
+};
+
 export const BankSoalView: React.FC = () => {
   const {
     currentTenant,
@@ -110,7 +139,8 @@ export const BankSoalView: React.FC = () => {
     lotteryDrawLogs,
     importQuestionsBatch,
     stages,
-    cabangList
+    cabangList,
+    assessments
   } = useMtq();
   // Nomor undian yang tampil = nomor undian babak peserta saat ini
   const participants = useMemo(
@@ -1400,7 +1430,7 @@ export const BankSoalView: React.FC = () => {
             onClose={() => setManualAssignQuestion(null)}
             title="Tetapkan Maqra ke Peserta"
             subtitle={[q.stageName, q.branchName || q.branchAndLevel].filter(Boolean).join(' · ')}
-            maxWidthClass="max-w-[600px]"
+            size="md"
             footer={
               <>
                 <button type="button" onClick={() => setManualAssignQuestion(null)} className={ui.btnSecondary}>
@@ -1587,7 +1617,7 @@ export const BankSoalView: React.FC = () => {
               subtitle={`QS. ${q.surahName} (${q.surahNumber}): ${q.startAyah}–${q.endAyah} · ${
                 pageStart === pageEnd ? `Halaman ${pageStart}` : `Halaman ${pageStart}–${pageEnd}`
               }`}
-              maxWidthClass="max-w-[760px]"
+              size="md"
               bodyClassName="bg-slate-100 p-3 sm:p-5"
               headerExtra={
                 <div className="hidden sm:flex items-center gap-2">
@@ -1696,13 +1726,7 @@ export const BankSoalView: React.FC = () => {
             >
               {pageNum ? (
                 <div className="overflow-auto">
-                  <img
-                    key={pageNum}
-                    src={`https://android.quran.com/data/width_1260/page${String(pageNum).padStart(3, '0')}.png`}
-                    alt={`Mushaf halaman ${pageNum}`}
-                    className="block mx-auto h-auto select-none bg-white rounded-md shadow-md border border-slate-200 transition-[width]"
-                    style={{ width: `${previewZoom}%`, maxWidth: previewZoom <= 100 ? '560px' : undefined, aspectRatio: '1260 / 2038' }}
-                  />
+                  <MushafPreviewImage key={pageNum} page={pageNum} zoom={previewZoom} />
                 </div>
               ) : (
                 <p className="text-center text-sm text-slate-500 py-10">Halaman mushaf tidak tersedia.</p>
@@ -1738,8 +1762,15 @@ export const BankSoalView: React.FC = () => {
         const somePool = selectedQuestionPoolIds.length > 0 && !allPool;
         const needed = selectedParticipantIds.length * lotteryQuestionsPerParticipant;
         const poolShort = needsPool && selectedQuestionPoolIds.length < needed;
+        const selectedPartSet = new Set(selectedParticipantIds);
+        const lotteryLocked = assessments.some(
+          (a) => a.tenantId === currentTenant.id && a.stageName === lotteryStage && selectedPartSet.has(a.participantId)
+        );
         const canDraw =
-          !isDrawingAnimation && selectedParticipantIds.length > 0 && (!needsPool || selectedQuestionPoolIds.length > 0);
+          !isDrawingAnimation &&
+          !lotteryLocked &&
+          selectedParticipantIds.length > 0 &&
+          (!needsPool || (selectedQuestionPoolIds.length > 0 && !poolShort));
         const questionById = new Map(questions.map((q) => [q.id, q]));
         const sortedResults = lotteryDrawResults
           ? [...lotteryDrawResults].sort((x, y) => {
@@ -1771,7 +1802,7 @@ export const BankSoalView: React.FC = () => {
               onClose={() => setIsLotteryModalOpen(false)}
               title="Hasil Undian · Belum Disimpan"
               subtitle={`${scopeLabel} · ${sortedResults.length} peserta`}
-              maxWidthClass="max-w-[1000px]"
+              size="lg"
               footerStart={<span>Diurutkan menurut nomor tampil</span>}
               footer={
                 <>
@@ -1805,19 +1836,19 @@ export const BankSoalView: React.FC = () => {
                   <Info className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />
                   <span>
                     Periksa hasilnya, lalu tekan <b className="text-slate-900">Simpan Hasil Undian</b>. Hasil yang disimpan sama persis
-                    dengan yang tampil di sini dan tercatat di Riwayat &amp; Audit Undian.
+                    dengan yang tampil di sini dan tercatat di Riwayat Undian.
                   </span>
                 </div>
                 {lotteryFeedback && (
                   <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-[13px] flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>{lotteryFeedback}</span>
+                    <span>{plainErrorMessage(lotteryFeedback)}</span>
                   </div>
                 )}
                 <div className="rounded-lg border border-slate-200 overflow-hidden">
-                  <div className="max-h-[52vh] overflow-auto">
+                  <div className="overflow-x-auto">
                     <table className="w-full text-[13px]">
-                      <thead className="sticky top-0 bg-slate-50 z-10">
+                      <thead className="bg-slate-50">
                         <tr className="text-left">
                           {(sortedResults.some((r) => r.questionIds.length > 0)
                             ? ['No. tampil', 'Peserta', 'Kode maqra', 'Maqra']
@@ -1835,7 +1866,7 @@ export const BankSoalView: React.FC = () => {
                           return (
                             <tr key={`${res.participantId}-${idx}`} className="border-b border-slate-100 last:border-b-0">
                               <td className="px-4 py-2.5 w-28">
-                                <span className="font-extrabold text-lg text-emerald-800 tabular-nums">
+                                <span className={`${ui.lotteryNo} text-sm`}>
                                   {res.lotteryNumber || '–'}
                                 </span>
                               </td>
@@ -1884,9 +1915,15 @@ export const BankSoalView: React.FC = () => {
             onClose={() => setIsLotteryModalOpen(false)}
             isBusy={isDrawingAnimation}
             title="Undian Nomor Tampil & Maqra"
-            subtitle="Pengacakan otomatis yang adil di server. Setiap undian tercatat di Riwayat & Audit Undian."
-            maxWidthClass="max-w-[1000px]"
-            footerStart={<span>Undian dikunci otomatis setelah penilaian babak dimulai.</span>}
+            subtitle="Setiap undian tercatat di Riwayat Undian."
+            size="lg"
+            footerStart={
+              <span>
+                {lotteryLocked
+                  ? `Babak ${lotteryStage} sudah mulai dinilai, jadi undiannya terkunci.`
+                  : 'Undian terkunci otomatis setelah penilaian babak dimulai.'}
+              </span>
+            }
             footer={
               <>
                 <button
@@ -1911,7 +1948,19 @@ export const BankSoalView: React.FC = () => {
             }
           >
             <div className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.7fr_auto_auto] gap-3 items-end">
+              {lotteryLocked && (
+                <div
+                  className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-800"
+                  data-testid="lottery-locked"
+                >
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>
+                    <b>Undian terkunci.</b> Penilaian Babak {lotteryStage} sudah dimulai, jadi nomor tampil dan maqra tidak bisa diundi
+                    ulang. Pilih babak lain untuk mengundi.
+                  </span>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.7fr_auto_auto] gap-4 items-end">
                 <label className="block min-w-0">
                   <span className={ui.label}>Babak</span>
                   <select
@@ -1962,7 +2011,7 @@ export const BankSoalView: React.FC = () => {
                   <div className="flex h-10 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Yang diundi">
                     {(
                       [
-                        ['lottery_number', 'Nomor tampil'],
+                        ['lottery_number', 'No. tampil'],
                         ['maqra', 'Maqra'],
                         ['both', 'Keduanya']
                       ] as const
@@ -1976,7 +2025,7 @@ export const BankSoalView: React.FC = () => {
                           setLotteryDrawMode(key);
                           setLotteryDrawResults(null);
                         }}
-                        className={`flex-1 px-3 rounded-sm text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`flex-1 px-2 sm:px-3 rounded-sm text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                           lotteryDrawMode === key ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
@@ -2021,8 +2070,8 @@ export const BankSoalView: React.FC = () => {
 
               <div className={`grid grid-cols-1 gap-4 ${needsPool ? 'md:grid-cols-2' : ''}`}>
                 {/* Peserta */}
-                <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 bg-slate-50 border-b border-slate-200">
+                <div className="rounded-lg border border-slate-200 overflow-hidden flex flex-col min-w-0 self-start w-full">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
                     <button
                       type="button"
                       onClick={handleToggleSelectAllParticipants}
@@ -2035,18 +2084,20 @@ export const BankSoalView: React.FC = () => {
                     <span className="text-xs text-slate-500 whitespace-nowrap">
                       {selectedParticipantIds.length} dari {eligibleLotteryParticipants.length} dipilih
                     </span>
-                    <div className="sm:ml-auto flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-white w-full sm:w-40">
-                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </div>
+                  <div className="px-4 pt-3 pb-1">
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
                       <input
                         value={lotteryPartSearch}
                         onChange={(e) => setLotteryPartSearch(e.target.value)}
                         placeholder="Cari peserta"
                         aria-label="Cari peserta undian"
-                        className="min-w-0 flex-1 text-xs bg-transparent outline-none"
+                        className={`${ui.input} pl-9`}
                       />
                     </div>
                   </div>
-                  <div className="max-h-[38vh] overflow-y-auto divide-y divide-slate-100">
+                  <div className="divide-y divide-slate-100">
                     {shownParts.length === 0 ? (
                       <div className="p-5 text-center text-[13px] text-slate-400">Tidak ada peserta sesuai filter ini.</div>
                     ) : (
@@ -2059,23 +2110,19 @@ export const BankSoalView: React.FC = () => {
                             key={`${p.id}-${idx}`}
                             onClick={() => handleToggleParticipant(p.id)}
                             aria-pressed={isSelected}
-                            className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
                           >
                             {checkbox(isSelected ? 'on' : 'off')}
                             <span className={`${ui.lotteryNo} text-[13px] min-w-9 whitespace-nowrap shrink-0`}>
                               {p.lotteryNumber ? `#${p.lotteryNumber}` : '–'}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block font-semibold text-sm text-slate-900 truncate">{p.name}</span>
+                              <span className="block font-semibold text-[13px] text-slate-900 truncate">{p.name}</span>
                               <span className="block text-xs text-slate-500 truncate">
                                 {p.originInstitution || p.kafilahName || p.branchName}
                               </span>
                             </span>
-                            {unverified && (
-                              <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-amber-50 text-amber-700 text-[11.5px] font-semibold whitespace-nowrap">
-                                Belum diverifikasi
-                              </span>
-                            )}
+                            {unverified && <StatusPill tone="amber">Belum diverifikasi</StatusPill>}
                           </button>
                         );
                       })
@@ -2085,8 +2132,8 @@ export const BankSoalView: React.FC = () => {
 
                 {/* Pool maqra */}
                 {needsPool && (
-                  <div className="rounded-xl border border-slate-200 overflow-hidden flex flex-col min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5 bg-slate-50 border-b border-slate-200">
+                  <div className="rounded-lg border border-slate-200 overflow-hidden flex flex-col min-w-0 self-start w-full">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
                       <button
                         type="button"
                         onClick={handleToggleSelectAllQuestions}
@@ -2099,18 +2146,22 @@ export const BankSoalView: React.FC = () => {
                       <span className="text-xs text-slate-500 whitespace-nowrap">
                         {selectedQuestionPoolIds.length} dari {eligibleLotteryQuestions.length} dipilih
                       </span>
-                      <div className="sm:ml-auto flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 bg-white w-full sm:w-40">
-                        <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <input
-                          value={lotteryPoolSearch}
-                          onChange={(e) => setLotteryPoolSearch(e.target.value)}
-                          placeholder="Cari maqra"
-                          aria-label="Cari maqra undian"
-                          className="min-w-0 flex-1 text-xs bg-transparent outline-none"
-                        />
-                      </div>
                     </div>
-                    <div data-testid="lottery-question-pool-list" className="max-h-[38vh] overflow-y-auto divide-y divide-slate-100">
+                    {eligibleLotteryQuestions.length > 6 && (
+                      <div className="px-4 pt-3 pb-1">
+                        <div className="relative">
+                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                          <input
+                            value={lotteryPoolSearch}
+                            onChange={(e) => setLotteryPoolSearch(e.target.value)}
+                            placeholder="Cari maqra"
+                            aria-label="Cari maqra undian"
+                            className={`${ui.input} pl-9`}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div data-testid="lottery-question-pool-list" className="divide-y divide-slate-100">
                       {shownPool.length === 0 ? (
                         <div className="p-5 text-center text-[13px] text-slate-400">
                           {blockedLotteryQuestions.length > 0 && eligibleLotteryQuestions.length === 0
@@ -2126,11 +2177,11 @@ export const BankSoalView: React.FC = () => {
                               key={`${q.id}-${idx}`}
                               onClick={() => handleToggleQuestionPool(q.id)}
                               aria-pressed={isSelected}
-                              className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
+                              className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 cursor-pointer"
                             >
                               {checkbox(isSelected ? 'on' : 'off')}
-                              <span className="font-mono text-[11.5px] font-bold text-emerald-800 whitespace-nowrap shrink-0">{q.code}</span>
-                              <span className="min-w-0 flex-1 font-semibold text-sm text-slate-900 truncate">{q.title}</span>
+                              <span className={`${ui.codeChip} shrink-0`}>{q.code}</span>
+                              <span className="min-w-0 flex-1 font-semibold text-[13px] text-slate-900 truncate">{q.title}</span>
                               <span className="text-xs text-slate-500 whitespace-nowrap">Hal. {q.pageStart || q.pageNumber}</span>
                             </button>
                           );
@@ -2144,9 +2195,9 @@ export const BankSoalView: React.FC = () => {
               {lotteryFeedback ? (
                 <div className="px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-[13px] flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{lotteryFeedback}</span>
+                  <span>{plainErrorMessage(lotteryFeedback)}</span>
                 </div>
-              ) : (
+              ) : lotteryLocked ? null : (
                 <div
                   className={`px-4 py-3 rounded-lg text-[13px] flex items-center gap-2.5 border ${
                     poolShort || selectedParticipantIds.length === 0
@@ -2167,7 +2218,7 @@ export const BankSoalView: React.FC = () => {
                       <b>
                         {selectedParticipantIds.length} peserta × {lotteryQuestionsPerParticipant} maqra = {needed} maqra
                       </b>{' '}
-                      dibutuhkan · {selectedQuestionPoolIds.length} tersedia di pool.{' '}
+                      dibutuhkan, {selectedQuestionPoolIds.length} tersedia di pool.{' '}
                       {poolShort ? 'Pool kurang: tambah maqra ke pool atau kurangi maqra per peserta.' : 'Siap diundi.'}
                     </span>
                   ) : (
@@ -2178,19 +2229,16 @@ export const BankSoalView: React.FC = () => {
                 </div>
               )}
               {needsPool && blockedLotteryQuestions.length > 0 && (
-                <details data-testid="lottery-blocked-questions" className="px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-                  <summary className="font-bold cursor-pointer">{blockedLotteryQuestions.length} maqra tidak ikut diundi (lihat alasannya)</summary>
-                  <ul className="list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
+                <details data-testid="lottery-blocked-questions" className="px-4 py-3 rounded-lg bg-slate-50 border border-slate-200 text-[13px] text-slate-700 space-y-1">
+                  <summary className="font-semibold cursor-pointer">{blockedLotteryQuestions.length} maqra tidak ikut diundi (lihat alasannya)</summary>
+                  <ul className="list-disc pl-4 space-y-0.5">
                     {blockedLotteryQuestions.slice(0, 20).map(({ question, reason }) => (
                       <li key={question.id}>
-                        <span className="font-mono font-semibold">{question.code}</span>: {reason}
+                        <span className={ui.codeChip}>{question.code}</span> {reason}
                       </li>
                     ))}
                   </ul>
-                  <p className="text-amber-800">
-                    Buka maqranya lalu simpan ulang dengan cabang dan babak yang benar, atau minta pengelola menjalankan migrasi
-                    20261123 yang meluruskan tautan babak secara otomatis.
-                  </p>
+                  <p className="text-slate-500">Buka maqranya, lalu simpan ulang dengan cabang dan babak yang benar.</p>
                 </details>
               )}
 
@@ -2206,7 +2254,7 @@ export const BankSoalView: React.FC = () => {
           onClose={() => setIsAddModalOpen(false)}
           title={editingQuestion ? 'Edit Maqra' : 'Tambah Maqra'}
           subtitle="Pilih cabang dan babak dari Master Data. Golongan menjadi bagian dari nama cabang."
-          maxWidthClass="max-w-[680px]"
+          size="md"
           footer={
             <>
               <button type="button" onClick={() => setIsAddModalOpen(false)} className={ui.btnSecondary}>
@@ -2284,7 +2332,7 @@ export const BankSoalView: React.FC = () => {
                     }}
                     required
                     aria-label="Ayat awal"
-                    className={`${ui.input} font-mono`}
+                    className={`${ui.input} tabular-nums`}
                   />
                 </label>
                 <label className="block min-w-0">
@@ -2303,7 +2351,7 @@ export const BankSoalView: React.FC = () => {
                     }}
                     required
                     aria-label="Ayat akhir"
-                    className={`${ui.input} font-mono`}
+                    className={`${ui.input} tabular-nums`}
                   />
                 </label>
               </div>
@@ -2365,7 +2413,7 @@ export const BankSoalView: React.FC = () => {
                         }}
                         required
                         aria-label="Halaman awal"
-                        className={`${ui.input} font-mono`}
+                        className={`${ui.input} tabular-nums`}
                       />
                     </label>
                     <label className="block">
@@ -2378,7 +2426,7 @@ export const BankSoalView: React.FC = () => {
                         onChange={(e) => setFormPageEnd(Number(e.target.value))}
                         required
                         aria-label="Halaman akhir"
-                        className={`${ui.input} font-mono`}
+                        className={`${ui.input} tabular-nums`}
                       />
                     </label>
                   </div>
@@ -2386,7 +2434,7 @@ export const BankSoalView: React.FC = () => {
               )}
 
               {liveMaqraValidation.warnings.length > 0 && (
-                <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-[13px] rounded-xl flex items-start gap-2">
+                <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-[13px] rounded-lg flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{liveMaqraValidation.warnings.join(' ')}</span>
                 </div>
@@ -2448,7 +2496,7 @@ export const BankSoalView: React.FC = () => {
                     onChange={(e) => setFormCode(e.target.value)}
                     required
                     aria-label="Kode maqra"
-                    className={`${ui.input} font-mono`}
+                    className={`${ui.input} font-mono placeholder:font-sans`}
                     placeholder="MQ-TLW-05"
                   />
                 </label>
@@ -2489,9 +2537,9 @@ export const BankSoalView: React.FC = () => {
           isOpen={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
           isBusy={isImporting}
-          title="Import Bank Soal / Maqra dari Excel (.xlsx)"
-          subtitle="Validasi otomatis terhadap Cabang, Babak milik cabang itu, dan rentang halaman Mushaf Madinah (1-604)"
-          maxWidthClass="max-w-3xl"
+          title="Import Bank Soal dari Excel"
+          subtitle="Cabang, babak, dan halaman mushaf diperiksa sebelum disimpan."
+          size="md"
           footerStart={
             importValidation && importValidation.errors.length > 0 ? (
               <button
@@ -2523,29 +2571,26 @@ export const BankSoalView: React.FC = () => {
                 className={ui.btnPrimary}
               >
                 {isImporting
-                  ? 'Mengimpor...'
-                  : `Impor ${importValidation?.validRows.length || 0} Soal Valid`}
+                  ? 'Mengimpor…'
+                  : importValidation && importValidation.validRows.length > 0
+                  ? `Simpan ${importValidation.validRows.length} Maqra`
+                  : 'Simpan'}
               </button>
             </>
           }
         >
           <div className="space-y-4">
-            <div className="p-4 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    {importFileName || 'Pilih file Excel (.xlsx) atau CSV sesuai Template Bank Soal'}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Pastikan nama Cabang dan Babak sesuai dengan sheet Referensi Master Data. Babak harus milik cabang soal.
-                  </p>
-                </div>
+            <div className="px-5 py-5 border-2 border-dashed border-slate-200 rounded-lg flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <div className="w-12 h-12 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-6 h-6" />
               </div>
-              <label className="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0">
-                Pilih File Excel
+              <div className="flex-1 min-w-0 text-[13px] text-slate-600">
+                <p className="text-sm font-semibold text-slate-900 break-words">{importFileName || 'Pilih file .xlsx atau .csv'}</p>
+                <p>Gunakan Template Bank Soal. Nama cabang dan babak harus sama dengan Master Data, dan babak harus milik cabangnya.</p>
+              </div>
+              <label className={`${ui.btnSecondary} shrink-0`}>
+                <Upload className="w-4 h-4" />
+                Pilih File
                 <input
                   type="file"
                   accept=".xlsx,.csv"
@@ -2562,19 +2607,19 @@ export const BankSoalView: React.FC = () => {
             {importValidation && (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                     <span className="text-slate-500 block">Total Baris Dibaca</span>
                     <span className="text-base font-extrabold text-slate-900">
                       {importValidation.totalRows}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
                     <span className="text-emerald-700 block">Soal Valid (Siap Impor)</span>
                     <span className="text-base font-extrabold text-emerald-900">
                       {importValidation.validRows.length}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200">
                     <span className="text-rose-700 block">Baris Ditolak / Error</span>
                     <span className="text-base font-extrabold text-rose-900">
                       {importValidation.errors.length}
@@ -2583,11 +2628,11 @@ export const BankSoalView: React.FC = () => {
                 </div>
 
                 {importValidation.errors.length > 0 && (
-                  <div className="border border-rose-200 rounded-xl overflow-hidden">
+                  <div className="border border-rose-200 rounded-lg overflow-hidden">
                     <div className="bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900 border-b border-rose-200">
                       Detail Baris Ditolak ({importValidation.errors.length})
                     </div>
-                    <div className="max-h-40 overflow-y-auto divide-y divide-rose-100 text-xs">
+                    <div className="divide-y divide-rose-100 text-[13px]">
                       {importValidation.errors.map((err, i) => (
                         <div key={i} className="px-3 py-2 flex items-start gap-2 text-rose-800">
                           <span className="font-bold shrink-0">Baris #{err.rowNumber}:</span>
@@ -2601,11 +2646,11 @@ export const BankSoalView: React.FC = () => {
                 )}
 
                 {importValidation.validRows.length > 0 && (
-                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="border border-slate-200 rounded-lg overflow-hidden">
                     <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
                       Pratinjau Soal Valid ({importValidation.validRows.length})
                     </div>
-                    <div className="max-h-48 overflow-auto">
+                    <div className="overflow-x-auto">
                       <table className="w-full text-left text-[13px]">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                           <tr>
