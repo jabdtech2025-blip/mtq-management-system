@@ -31,7 +31,7 @@ export default defineConfig(() => {
           start_url: '/app',
           scope: '/',
           display: 'standalone',
-          theme_color: '#065f46',
+          theme_color: '#06201F',
           background_color: '#f8fafc',
           icons: [
             {
@@ -56,6 +56,9 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // exceljs (~930 KB) hanya dipakai saat impor/ekspor Excel: tidak ikut diunduh di kunjungan pertama,
+          // cukup disimpan saat pertama kali dipakai (lihat runtimeCaching "excel-lib" di bawah).
+          globIgnores: ['**/exceljs*.js', '**/assets/aistudio/**'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /\/[^/?]+\.[^/]+$/],
@@ -80,6 +83,16 @@ export default defineConfig(() => {
             {
               urlPattern: /^\/api\/.*/i,
               handler: 'NetworkOnly'
+            },
+            // Pustaka Excel: disimpan saat pertama kali dipakai (nama file berisi hash, jadi aman CacheFirst)
+            {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/exceljs[^/]*\.js$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'excel-lib',
+                expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                cacheableResponse: { statuses: [200] }
+              }
             },
             // Hanya font statis yang boleh di-cache
             {

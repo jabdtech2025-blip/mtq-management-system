@@ -1,32 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://mtq-management-system.vercel.app/</loc>
+    <loc>https://mtqsystem.web.id/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://mtq-management-system.vercel.app/panduan</loc>
+    <loc>https://mtqsystem.web.id/panduan</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://mtq-management-system.vercel.app/panduan/hakim</loc>
+    <loc>https://mtqsystem.web.id/panduan/hakim</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://mtq-management-system.vercel.app/panduan/admin</loc>
+    <loc>https://mtqsystem.web.id/panduan/admin</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://mtq-management-system.vercel.app/privasi</loc>
+    <loc>https://mtqsystem.web.id/privasi</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://mtq-management-system.vercel.app/ketentuan</loc>
+    <loc>https://mtqsystem.web.id/ketentuan</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>

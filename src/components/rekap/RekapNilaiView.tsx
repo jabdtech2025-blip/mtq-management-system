@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
 import {
   Download,
   Search,
@@ -171,8 +171,10 @@ export const RekapNilaiView: React.FC = () => {
   const [headerBlockWidth, setHeaderBlockWidth] = useState<number | null>(null);
 
   // Ukur lebar area <main> agar judul, tombol Ekspor CSV, dan bilah filter tetap sejajar layar
-  // saat tabel lebar digulir horizontal, sementara scroll vertikal menyatu penuh di <main>
-  useEffect(() => {
+  // saat tabel lebar digulir horizontal, sementara scroll vertikal menyatu penuh di <main>.
+  // useLayoutEffect: diukur SEBELUM layar digambar, sehingga bilah filter tidak berpindah baris
+  // dan mendorong tabel ke bawah setelah halaman tampil (layout shift).
+  useLayoutEffect(() => {
     const mainEl = pageContainerRef.current?.closest('main') as HTMLElement | null;
     if (!mainEl) return;
 
@@ -521,12 +523,13 @@ export const RekapNilaiView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari nomor undian, nama peserta, atau grup"
             placeholder="Cari nomor undian, nama peserta, atau grup..."
             className={`${ui.input} pl-9 pr-4`}
           />
         </div>
 
-        <select
+        <select aria-label="Filter babak"
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
           className={`${ui.control} flex-1 min-w-[140px] cursor-pointer`}
@@ -551,7 +554,7 @@ export const RekapNilaiView: React.FC = () => {
           ))}
         </select>
 
-        <select
+        <select aria-label="Filter grup"
           value={selectedKafilah}
           onChange={(e) => setSelectedKafilah(e.target.value)}
           className={`${ui.control} flex-1 min-w-[160px] cursor-pointer`}
@@ -563,7 +566,7 @@ export const RekapNilaiView: React.FC = () => {
           ))}
         </select>
 
-        <select
+        <select aria-label="Filter status"
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value)}
           className={`${ui.control} flex-1 min-w-[150px] cursor-pointer`}
@@ -693,7 +696,7 @@ export const RekapNilaiView: React.FC = () => {
                 <th colSpan={2} className="px-3 pt-2.5 pb-1.5 border-b border-l border-slate-200 text-center align-bottom normal-case tracking-normal text-[12px] text-slate-800">
                   Hasil
                 </th>
-                <th rowSpan={2} className="px-2 py-2.5 w-[44px] align-bottom border-b border-slate-200 rounded-tr-lg">
+                <th rowSpan={2} className="relative px-2 py-2.5 w-[44px] align-bottom border-b border-slate-200 rounded-tr-lg">
                   <span className="sr-only">Rincian</span>
                 </th>
               </tr>

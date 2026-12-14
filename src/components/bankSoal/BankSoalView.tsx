@@ -997,7 +997,8 @@ export const BankSoalView: React.FC = () => {
           </div>
           <button
             onClick={() => setFeedbackMessage(null)}
-            className="p-1 hover:opacity-75 cursor-pointer"
+            aria-label="Tutup pesan"
+            className="p-2 -m-1 hover:opacity-75 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1029,6 +1030,7 @@ export const BankSoalView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari di tab ini"
             placeholder={
               activeTab === 'daftar_soal'
                 ? 'Cari kode, surah, atau judul'
@@ -1042,7 +1044,7 @@ export const BankSoalView: React.FC = () => {
           />
         </div>
 
-        <select
+        <select aria-label="Filter cabang"
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
           className={`${ui.control} flex-1 min-w-[170px] cursor-pointer`}
@@ -1055,7 +1057,7 @@ export const BankSoalView: React.FC = () => {
           ))}
         </select>
 
-        <select
+        <select aria-label="Filter babak"
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
           className={`${ui.control} flex-1 min-w-[150px] cursor-pointer`}
@@ -1094,7 +1096,7 @@ export const BankSoalView: React.FC = () => {
                   <th className="px-4 py-2.5">Maqra</th>
                   <th className="px-4 py-2.5">Cabang · Babak</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">Penetapan</th>
-                  <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                  <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -1200,7 +1202,7 @@ export const BankSoalView: React.FC = () => {
                   <th className="px-4 py-2.5 min-w-[200px]">Peserta</th>
                   <th className="px-4 py-2.5">Maqra</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">Babak</th>
-                  <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                  <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -1983,7 +1985,7 @@ export const BankSoalView: React.FC = () => {
                 </label>
                 <label className="block min-w-0">
                   <span className={ui.label}>Cabang</span>
-                  <select
+                  <select aria-label="Filter cabang"
                     value={lotteryBranch}
                     onChange={(e) => {
                       const newBr = e.target.value;

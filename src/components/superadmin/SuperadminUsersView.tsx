@@ -256,6 +256,7 @@ export const SuperadminUsersView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari nama, username, atau email"
             placeholder="Cari nama, username, atau email..."
             className={`${ui.input} pl-9 pr-4`}
           />

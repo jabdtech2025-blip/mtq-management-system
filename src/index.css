@@ -191,3 +191,15 @@
       linear-gradient(0deg, #06201f 0%, rgba(6, 32, 31, 0) 30%);
   }
 }
+
+/*
+ * Pengaman tata letak ponsel: label tersembunyi (.sr-only, position: absolute) di dalam sel tabel
+ * harus berpatokan pada selnya. Tanpa ini, label lolos dari wadah tabel yang dapat digulir dan
+ * melebarkan seluruh halaman di layar sempit. Diletakkan di layer base agar utilitas (mis. sticky) tetap menang.
+ */
+@layer base {
+  th:has(> .sr-only),
+  td:has(> .sr-only) {
+    position: relative;
+  }
+}

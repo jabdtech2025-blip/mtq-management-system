@@ -14,6 +14,7 @@ import { useMtq, ViewType } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
 import { PWAInstallHeaderButton } from '../pwa/PWAInstallSection';
 import { SyncIssuesModal } from './SyncIssuesModal';
+import { friendlyConnectionStatus } from '../../utils/friendlyStatus';
 
 export const TopHeader: React.FC = () => {
   const {
@@ -204,7 +205,7 @@ export const TopHeader: React.FC = () => {
               data-testid="header-connection-status"
               onClick={() => setIsSyncIssuesOpen(true)}
               aria-haspopup="dialog"
-              title={`${syncStatus}${lastSyncTime ? ` • Sinkron terakhir: ${lastSyncTime}` : ''}`}
+              title={`${friendlyConnectionStatus(syncStatus)}${lastSyncTime ? ` • Sinkron terakhir: ${lastSyncTime}` : ''}`}
               className={`inline-flex items-center gap-2 h-9 px-3 rounded-md border text-xs font-medium shadow-sm cursor-pointer transition-colors ${
                 outboxSummary.rejectedCount > 0
                   ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'

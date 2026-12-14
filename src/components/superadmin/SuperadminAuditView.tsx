@@ -86,6 +86,7 @@ export const SuperadminAuditView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari pengguna, aksi, atau penyelenggara"
             placeholder="Cari pengguna, aksi, atau penyelenggara..."
             className={`${ui.input} pl-9 pr-4`}
           />

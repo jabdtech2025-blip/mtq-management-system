@@ -56,10 +56,10 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
             </span>
           </a>
           <nav aria-label="Navigasi" className="flex items-center gap-1 text-sm font-semibold sm:gap-5">
-            <a href="/" className="hidden rounded px-2 py-1 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B] sm:inline">
+            <a href="/" className="hidden rounded px-2 py-2.5 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B] sm:inline">
               Beranda
             </a>
-            <a href="/panduan" className="rounded px-2 py-1 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]">
+            <a href="/panduan" className="inline-flex items-center min-h-10 rounded px-2 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]">
               Panduan
             </a>
             <a
@@ -80,21 +80,21 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
         <div className="mx-auto flex max-w-[1100px] flex-wrap items-start justify-between gap-6 px-5 py-8 text-sm text-[#4B5563] sm:px-8">
           <div className="flex flex-col gap-1">
             <span className="font-semibold text-[#111827]">© {year} Manajemen MTQ</span>
-            <a href={`mailto:${landingContent.contact.email}`} className="text-[#4B5563] no-underline hover:text-[#09403E]">
+            <a href={`mailto:${landingContent.contact.email}`} className="inline-flex items-center min-h-10 text-[#4B5563] no-underline hover:text-[#09403E]">
               {landingContent.contact.email}
             </a>
-            <a href={wa} target="_blank" rel="noopener noreferrer" className="text-[#4B5563] no-underline hover:text-[#09403E]">
+            <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-10 text-[#4B5563] no-underline hover:text-[#09403E]">
               WhatsApp {landingContent.contact.whatsappDisplay}
             </a>
           </div>
           <nav aria-label="Informasi" className="flex flex-wrap gap-x-5 gap-y-2">
             {CORE_FOOTER_LINKS.map((l) => (
-              <a key={l.href} href={l.href} className="text-[#0E6F6B] no-underline hover:text-[#09403E]">
+              <a key={l.href} href={l.href} className="inline-flex items-center min-h-10 text-[#0E6F6B] no-underline hover:text-[#09403E]">
                 {l.label}
               </a>
             ))}
             {extraFooterPages(pages).map((p) => (
-              <a key={p.slug} href={pageHref(p.slug)} className="text-[#0E6F6B] no-underline hover:text-[#09403E]">
+              <a key={p.slug} href={pageHref(p.slug)} className="inline-flex items-center min-h-10 text-[#0E6F6B] no-underline hover:text-[#09403E]">
                 {p.title}
               </a>
             ))}
@@ -202,12 +202,12 @@ const PageView: React.FC<{ slug: string; pages: SitePage[] }> = ({ slug, pages }
   return (
     <div className="mx-auto max-w-[1100px] px-5 py-10 sm:px-8 sm:py-14">
       <nav aria-label="Jejak" className="mb-6 text-sm text-[#6B7280]">
-        <a href="/" className="rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
+        <a href="/" className="inline-flex items-center min-h-10 rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
           Beranda
         </a>
         <span className="mx-2">/</span>
         {page.category === 'panduan' ? (
-          <a href="/panduan" className="rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
+          <a href="/panduan" className="inline-flex items-center min-h-10 rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
             Panduan
           </a>
         ) : (

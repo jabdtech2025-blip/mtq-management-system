@@ -1,7 +1,20 @@
 User-agent: *
 Allow: /
+# Halaman aplikasi (wajib login) & layar live tidak perlu diindeks
 Disallow: /app
 Disallow: /dashboard
 Disallow: /platform/
+Disallow: /master-data
+Disallow: /pengguna-hakim
+Disallow: /bank-soal
+Disallow: /grup-peserta
+Disallow: /penilaian-hakim
+Disallow: /lembar-penilaian
+Disallow: /rekap-nilai
+Disallow: /hasil-kelulusan
+Disallow: /manajemen-babak
+Disallow: /log-aktivitas
+Disallow: /sesi-live
+Disallow: /live/
 
-Sitemap: https://mtq-management-system.vercel.app/sitemap.xml
+Sitemap: https://mtqsystem.web.id/sitemap.xml

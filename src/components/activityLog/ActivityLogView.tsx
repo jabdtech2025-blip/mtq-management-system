@@ -266,13 +266,14 @@ export const ActivityLogView: React.FC = () => {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
+            aria-label="Cari pengguna, aksi, atau rincian"
             placeholder="Cari pengguna, aksi, atau rincian"
             className={`${ui.input} pl-9 pr-3`}
           />
         </div>
 
         {/* Status Filter */}
-        <select
+        <select aria-label="Filter status"
           value={filterOutcome}
           onChange={(e) => {
             setFilterOutcome(e.target.value);
@@ -287,7 +288,7 @@ export const ActivityLogView: React.FC = () => {
         </select>
 
         {/* Module Filter */}
-        <select
+        <select aria-label="Filter modul"
           value={filterModule}
           onChange={(e) => {
             setFilterModule(e.target.value);
@@ -331,7 +332,7 @@ export const ActivityLogView: React.FC = () => {
                 <th className="py-2.5 px-4 w-56">Aksi</th>
                 <th className="py-2.5 px-4">Rincian</th>
                 <th className="py-2.5 px-4 whitespace-nowrap w-28">Status</th>
-                <th className="py-2.5 px-4 w-14"><span className="sr-only">Detail</span></th>
+                <th className="relative py-2.5 px-4 w-14"><span className="sr-only">Detail</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -134,8 +134,9 @@ export const HasilKelulusanView: React.FC = () => {
     });
   }, [filterKey, selectedStageName, selectedBranch, defaultRunningStage?.name]);
 
-  // Hanya terapkan babak default jika belum ada pilihan tersimpan yang cocok pada daftar babak tenant ini
-  useEffect(() => {
+  // Hanya terapkan babak default jika belum ada pilihan tersimpan yang cocok pada daftar babak tenant ini.
+  // useLayoutEffect: koreksi diterapkan sebelum layar digambar agar isi halaman tidak melompat.
+  useLayoutEffect(() => {
     if (uniqueStages.length === 0 || !defaultRunningStage?.name) return;
     const stageExists = uniqueStages.some((s) => s.name === selectedStageName);
     if (!stageExists) {
@@ -183,7 +184,8 @@ export const HasilKelulusanView: React.FC = () => {
 
   // Default ke cabang pertama agar pengesahan (yang wajib per cabang) langsung dapat dilakukan,
   // namun tunggu sampai opsi cabang termuat agar cabang tersimpan tidak terhapus saat hidrasi awal.
-  useEffect(() => {
+  // useLayoutEffect: pilihan cabang ditetapkan sebelum layar digambar (mencegah layout shift).
+  useLayoutEffect(() => {
     if (branchOptions.length <= 1) return;
     if (!branchOptions.includes(selectedBranch)) {
       setSelectedBranch(branchOptions[1] || 'Semua Cabang');
@@ -1091,7 +1093,7 @@ export const HasilKelulusanView: React.FC = () => {
                     <button
                       type="button"
                       onClick={it.action.onClick}
-                      className="ml-[34px] sm:ml-0 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
+                      className="ml-[34px] sm:ml-0 inline-flex items-center min-h-10 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
                     >
                       {it.action.label} →
                     </button>
@@ -1291,7 +1293,7 @@ export const HasilKelulusanView: React.FC = () => {
                 {combinedScoring && <th className="px-4 py-2.5 text-right">Nilai gabungan</th>}
                 <th className="px-4 py-2.5 w-[180px]">Kelengkapan</th>
                 <th className="px-4 py-2.5">Status</th>
-                <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

@@ -521,7 +521,7 @@ export const PenilaianHakimListView: React.FC = () => {
                   <th className="py-2.5 px-4 border-b border-slate-200">Maqra</th>
                   <th className="py-2.5 px-4 border-b border-slate-200 w-[200px]">{currentUser.role === 'judge' ? 'Status saya' : 'Status hakim'}</th>
                   <th className="py-2.5 px-4 border-b border-slate-200 text-right w-[90px]">{currentUser.role === 'judge' ? 'Nilai saya' : 'Nilai'}</th>
-                  <th className="py-2.5 px-4 border-b border-slate-200 w-[160px]"><span className="sr-only">Aksi</span></th>
+                  <th className="relative py-2.5 px-4 border-b border-slate-200 w-[160px]"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800">

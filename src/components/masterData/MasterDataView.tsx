@@ -727,7 +727,8 @@ export const MasterDataView: React.FC = () => {
           <button
             type="button"
             onClick={() => setFeedbackMessage(null)}
-            className="p-1 hover:opacity-75 cursor-pointer"
+            aria-label="Tutup pesan"
+            className="p-2 -m-1 hover:opacity-75 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -787,7 +788,7 @@ export const MasterDataView: React.FC = () => {
                 <th className="px-4 py-2.5 whitespace-nowrap">Bidang</th>
                 <th className="px-4 py-2.5 text-right whitespace-nowrap">Potongan</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -989,7 +990,7 @@ export const MasterDataView: React.FC = () => {
                             <th className="px-4 py-2.5 text-right whitespace-nowrap">Nilai maks.</th>
                             <th className="px-4 py-2.5 text-right">Bobot</th>
                             <th className="px-4 py-2.5">Status</th>
-                            <th className="px-5 py-2.5 w-32"><span className="sr-only">Aksi</span></th>
+                            <th className="relative px-5 py-2.5 w-32"><span className="sr-only">Aksi</span></th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1106,7 +1107,7 @@ export const MasterDataView: React.FC = () => {
                 <th className="px-4 py-2.5">Urutan penentu bila seri</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Kuota lolos</th>
                 <th className="px-4 py-2.5">Sumber</th>
-                <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1222,7 +1223,7 @@ export const MasterDataView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openAddStageModal(group.branchName)}
-                      className="text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                      className="inline-flex items-center min-h-10 px-2 -mr-2 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
                     >
                       + Tambah babak
                     </button>
@@ -1237,7 +1238,7 @@ export const MasterDataView: React.FC = () => {
                           <th className="px-4 py-2.5 text-right whitespace-nowrap">Kuota lolos</th>
                           <th className="px-4 py-2.5 text-right whitespace-nowrap">Juara</th>
                           <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                          <th className="px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                          <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -1365,7 +1366,7 @@ export const MasterDataView: React.FC = () => {
                 <th className="px-5 py-2.5 w-28 whitespace-nowrap">Kode</th>
                 <th className="px-4 py-2.5">Cabang / golongan</th>
                 <th className="px-4 py-2.5 w-32 whitespace-nowrap">Status</th>
-                <th className="px-5 py-2.5 w-20"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-20"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1449,7 +1450,7 @@ export const MasterDataView: React.FC = () => {
                 <th className="px-4 py-2.5 whitespace-nowrap">Babak</th>
                 <th className="px-4 py-2.5">Cabang</th>
                 <th className="px-4 py-2.5">Bidang</th>
-                <th className="px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

@@ -267,12 +267,13 @@ export const UserManagementView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari nama, username, email, atau bidang"
             placeholder="Cari nama, username, email, atau bidang"
             className={`${ui.input} pl-9 pr-4`}
           />
         </div>
 
-        <select
+        <select aria-label="Filter peran"
           value={selectedRoleFilter}
           onChange={(e) => setSelectedRoleFilter(e.target.value)}
           className={`${ui.control} flex-1 sm:max-w-xs min-w-[180px] cursor-pointer`}
@@ -307,7 +308,7 @@ export const UserManagementView: React.FC = () => {
                 <th className="px-4 py-2.5 whitespace-nowrap">Peran</th>
                 <th className="px-4 py-2.5">Penugasan</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -546,7 +547,7 @@ export const UserManagementView: React.FC = () => {
             </div>
             <div>
               <label className={ui.label}>Peran Akun</label>
-              <select
+              <select aria-label="Peran akun"
                 value={formRole}
                 onChange={(e) => setFormRole(e.target.value as UserRole)}
                 className={ui.input}
@@ -610,7 +611,7 @@ export const UserManagementView: React.FC = () => {
               </p>
               <div>
                 <label className={ui.label}>Bidang Penilaian Utama</label>
-                <select
+                <select aria-label="Bidang penilaian utama"
                   value={formField}
                   onChange={(e) => setFormField(e.target.value)}
                   className={ui.input}

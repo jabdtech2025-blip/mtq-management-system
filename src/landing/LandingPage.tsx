@@ -456,33 +456,33 @@ const LandingPage: React.FC = () => {
               </span>
               <span>{c.footer.about}</span>
             </div>
-            <nav aria-label="Tautan footer" className="flex flex-col gap-1.5">
-              <span className="font-bold text-white">Tautan</span>
-              <a href="#fitur" className="text-[#D7E3E2] no-underline hover:text-white">Fitur</a>
-              <a href="#tahapan" className="text-[#D7E3E2] no-underline hover:text-white">Tahapan</a>
-              <a href="#tanya-jawab" className="text-[#D7E3E2] no-underline hover:text-white">Tanya Jawab</a>
-              <a href={APP_PATH} className="text-[#D7E3E2] no-underline hover:text-white">Masuk Sistem</a>
+            <nav aria-label="Tautan footer" className="flex flex-col">
+              <span className="font-bold text-white mb-1">Tautan</span>
+              <a href="#fitur" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Fitur</a>
+              <a href="#tahapan" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Tahapan</a>
+              <a href="#tanya-jawab" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Tanya Jawab</a>
+              <a href={APP_PATH} className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Masuk Sistem</a>
             </nav>
-            <nav aria-label="Informasi" className="flex flex-col gap-1.5">
-              <span className="font-bold text-white">Informasi</span>
+            <nav aria-label="Informasi" className="flex flex-col">
+              <span className="font-bold text-white mb-1">Informasi</span>
               {CORE_FOOTER_LINKS.map((l) => (
-                <a key={l.href} href={l.href} className="text-[#D7E3E2] no-underline hover:text-white">
+                <a key={l.href} href={l.href} className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">
                   {l.label}
                 </a>
               ))}
               {footerPages.map((p) => (
-                <a key={p.slug} href={pageHref(p.slug)} className="text-[#D7E3E2] no-underline hover:text-white">
+                <a key={p.slug} href={pageHref(p.slug)} className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">
                   {p.title}
                 </a>
               ))}
             </nav>
-            <address className="flex flex-col gap-1.5 not-italic">
-              <span className="font-bold text-white">Kontak</span>
+            <address className="flex flex-col not-italic">
+              <span className="font-bold text-white mb-1">Kontak</span>
               <span>{c.contact.address}</span>
-              <a href={`mailto:${c.contact.email}`} className="text-[#D7E3E2] no-underline hover:text-white">
+              <a href={`mailto:${c.contact.email}`} className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">
                 {c.contact.email}
               </a>
-              <a href={wa} target="_blank" rel="noopener noreferrer" className="text-[#D7E3E2] no-underline hover:text-white">
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">
                 WhatsApp {c.contact.whatsappDisplay}
               </a>
             </address>
@@ -491,7 +491,7 @@ const LandingPage: React.FC = () => {
             <span>
               © {year} {c.footer.copyright}
             </span>
-            <a href={APP_PATH} className="text-[#A7C4C2] no-underline hover:text-white">
+            <a href={APP_PATH} className="inline-flex items-center min-h-10 text-[#A7C4C2] no-underline hover:text-white">
               Masuk Sistem
             </a>
           </div>

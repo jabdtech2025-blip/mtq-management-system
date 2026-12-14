@@ -41,6 +41,41 @@ const OpenMasterDataTab: React.FC<{ tab: 'babak' | 'hakim' }> = ({ tab }) => {
   return null;
 };
 
+/** Layar memuat data penyelenggara (mode live). Setelah 15 detik muncul tombol muat ulang. */
+const WorkspaceLoadingScreen: React.FC = () => {
+  const [slow, setSlow] = React.useState(false);
+  React.useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 15000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="workspace-loading"
+      className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 text-slate-600 px-6 text-center"
+    >
+      <LogoTile size={56} />
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <span className="w-4 h-4 rounded-full border-2 border-emerald-700 border-t-transparent animate-spin" />
+        Memuat data penyelenggara…
+      </div>
+      {slow && (
+        <div className="flex flex-col items-center gap-3 text-sm">
+          <p>Pemuatan lebih lama dari biasanya. Periksa koneksi internet Anda.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-10 px-4 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800"
+          >
+            Muat ulang
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const MainLayout: React.FC = () => {
   const {
     currentView,
@@ -52,7 +87,8 @@ const MainLayout: React.FC = () => {
     exitOfflineDemoSimulation,
     isSuperadminWorkspaceMode,
     exitTenantWorkspace,
-    isRestoringSession
+    isRestoringSession,
+    isWorkspaceLoaded
   } = useMtq();
 
   const showAuthGate = !isLiveAccessAuthorized || isPasswordRecoveryMode;
@@ -81,6 +117,12 @@ const MainLayout: React.FC = () => {
   // P0 Mandatory Fail-Closed Authentication Gate:
   if (showAuthGate) {
     return <AuthenticationGateView />;
+  }
+
+  // Mode live: tunggu data penyelenggara selesai dimuat. Tanpa ini, layar sempat menampilkan angka 0 /
+  // data kosong lalu melompat saat data asli masuk (layout shift).
+  if (!isOfflineDemoSimulation && !isWorkspaceLoaded) {
+    return <WorkspaceLoadingScreen />;
   }
 
   const renderCurrentView = () => {

@@ -57,6 +57,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             aria-invalid={Boolean(error)}
+            // Tanpa label terlihat: placeholder dipakai sebagai nama aksesibel (pembaca layar)
+            aria-label={
+              !label && !rest['aria-labelledby'] && typeof rest.placeholder === 'string'
+                ? rest.placeholder.replace(/[.…]+$/, '')
+                : undefined
+            }
             className={`w-full bg-white text-slate-900 placeholder:text-slate-400 border transition-colors duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-emerald-700/25 focus:border-emerald-700 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed ${
               error ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500/20' : 'border-slate-300'
             } ${inputSizeClasses[controlSize]} ${leftIcon ? 'pl-9' : ''} ${

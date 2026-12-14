@@ -455,6 +455,8 @@ interface MtqContextType {
   isPasswordRecoveryMode: boolean;
   /** true selama sesi login yang tersimpan sedang dipulihkan (setelah refresh/F5): tampilkan layar memuat, bukan halaman login */
   isRestoringSession: boolean;
+  /** Mode live: data workspace dari database sudah selesai dimuat (berhasil atau gagal). */
+  isWorkspaceLoaded: boolean;
   setIsPasswordRecoveryMode: (active: boolean) => void;
   enterOfflineDemoSimulation: () => void;
   exitOfflineDemoSimulation: () => Promise<void>;
@@ -479,6 +481,43 @@ const MtqContext = createContext<MtqContextType | undefined>(undefined);
 // Storage Prefix V3 with clean isolation and schema versioning
 const STORAGE_PREFIX = 'mtq_platform_data_v3_';
 
+/**
+ * Mode Demo aktif saat aplikasi dibuka? Data contoh (mockData) dan cache localStorage HANYA dipakai
+ * di Mode Demo. Di mode live, state awal kosong sampai data asli dari database selesai dimuat,
+ * sehingga pengguna tidak pernah melihat data contoh sekilas (mis. "LPTQ Provinsi Jawa Barat").
+ */
+const startsInDemoMode = (): boolean => {
+  try {
+    return localStorage.getItem('mtq_offline_demo_simulation_v4') === 'true';
+  } catch {
+    return false;
+  }
+};
+const demoInitial = <T,>(value: T[]): T[] => (startsInDemoMode() ? value : []);
+
+/**
+ * Pertahankan referensi state lama bila isi data baru identik. Muat ulang berkala/realtime yang tidak
+ * mengubah apa pun tidak lagi memicu render ulang seluruh layar (React melewati update dengan nilai sama).
+ */
+function keepIfSame<T>(prev: T, next: T): T {
+  if (prev === next) return prev;
+  try {
+    return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+  } catch {
+    return next;
+  }
+}
+
+/** Placeholder netral selama data penyelenggara belum termuat (mode live). */
+const EMPTY_TENANT: Tenant = {
+  id: 'platform',
+  name: '',
+  code: '',
+  eventName: '',
+  region: '',
+  status: 'Aktif'
+};
+
 let logIdSequence = 0;
 const generateUniqueLogId = (prefix: string = 'act') => {
   logIdSequence = (logIdSequence + 1) % 1000000;
@@ -496,10 +535,11 @@ const isLikelyNetworkFailure = (message?: string | null): boolean => {
 export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [tenants, setTenants] = useState<Tenant[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'tenants');
-      return saved ? JSON.parse(saved) : INITIAL_TENANTS;
+      return saved ? JSON.parse(saved) : demoInitial(INITIAL_TENANTS);
     } catch {
-      return INITIAL_TENANTS;
+      return demoInitial(INITIAL_TENANTS);
     }
   });
 
@@ -522,7 +562,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return [];
       }
       const saved = localStorage.getItem(STORAGE_PREFIX + 'users');
-      return saved ? JSON.parse(saved) : INITIAL_USERS;
+      return saved ? JSON.parse(saved) : demoInitial(INITIAL_USERS);
     } catch {
       return [];
     }
@@ -538,17 +578,19 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [kafilahs, setKafilahs] = useState<Kafilah[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'kafilahs');
-      return saved ? JSON.parse(saved) : INITIAL_KAFILAHS;
+      return saved ? JSON.parse(saved) : demoInitial(INITIAL_KAFILAHS);
     } catch {
-      return INITIAL_KAFILAHS;
+      return demoInitial(INITIAL_KAFILAHS);
     }
   });
 
   const [participants, setParticipants] = useState<Participant[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'participants');
-      const loaded: Participant[] = saved ? JSON.parse(saved) : INITIAL_PARTICIPANTS;
+      const loaded: Participant[] = saved ? JSON.parse(saved) : demoInitial(INITIAL_PARTICIPANTS);
       return loaded.map((p) => {
         if (!p.assignedQuestions || p.assignedQuestions.length === 0) {
           return {
@@ -565,14 +607,15 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return p;
       });
     } catch {
-      return INITIAL_PARTICIPANTS;
+      return demoInitial(INITIAL_PARTICIPANTS);
     }
   });
 
   const [stageParticipations, setStageParticipations] = useState<StageParticipation[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'stage_participations');
-      const loaded: StageParticipation[] = saved ? JSON.parse(saved) : INITIAL_STAGE_PARTICIPATIONS;
+      const loaded: StageParticipation[] = saved ? JSON.parse(saved) : demoInitial(INITIAL_STAGE_PARTICIPATIONS);
       return loaded.map((sp) => {
         if (!sp.assignedQuestions || sp.assignedQuestions.length === 0) {
           if (sp.questionId && sp.questionId.trim() !== '') {
@@ -592,21 +635,23 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return sp;
       });
     } catch {
-      return INITIAL_STAGE_PARTICIPATIONS;
+      return demoInitial(INITIAL_STAGE_PARTICIPATIONS);
     }
   });
 
   const [questions, setQuestions] = useState<Question[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'questions');
-      return saved ? JSON.parse(saved) : INITIAL_QUESTIONS;
+      return saved ? JSON.parse(saved) : demoInitial(INITIAL_QUESTIONS);
     } catch {
-      return INITIAL_QUESTIONS;
+      return demoInitial(INITIAL_QUESTIONS);
     }
   });
 
   const [errorCategories, setErrorCategories] = useState<ErrorCategory[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'categories');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -616,8 +661,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [assessments, setAssessments] = useState<JudgeAssessment[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'assessments');
-      const loaded: JudgeAssessment[] = saved ? JSON.parse(saved) : INITIAL_ASSESSMENTS;
+      const loaded: JudgeAssessment[] = saved ? JSON.parse(saved) : demoInitial(INITIAL_ASSESSMENTS);
       // Conservative, idempotent migration:
       // Ensure all assessments have tenantId, stageName, and questionId if unambiguously resolvable
       return loaded.map((a) => {
@@ -656,14 +702,15 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     } catch {
-      return INITIAL_ASSESSMENTS;
+      return demoInitial(INITIAL_ASSESSMENTS);
     }
   });
 
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'logs');
-      const rawLogs: ActivityLogItem[] = saved ? JSON.parse(saved) : INITIAL_ACTIVITY_LOGS;
+      const rawLogs: ActivityLogItem[] = saved ? JSON.parse(saved) : demoInitial(INITIAL_ACTIVITY_LOGS);
       const seenIds = new Set<string>();
       const sanitized: ActivityLogItem[] = [];
 
@@ -678,14 +725,15 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return sanitized;
     } catch {
-      return INITIAL_ACTIVITY_LOGS;
+      return demoInitial(INITIAL_ACTIVITY_LOGS);
     }
   });
 
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'audit_logs');
-      const rawLogs: AuditLogItem[] = saved ? JSON.parse(saved) : INITIAL_AUDIT_LOGS;
+      const rawLogs: AuditLogItem[] = saved ? JSON.parse(saved) : demoInitial(INITIAL_AUDIT_LOGS);
       const seenIds = new Set<string>();
       const sanitized: AuditLogItem[] = [];
 
@@ -700,7 +748,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return sanitized;
     } catch {
-      return INITIAL_AUDIT_LOGS;
+      return demoInitial(INITIAL_AUDIT_LOGS);
     }
   });
 
@@ -733,6 +781,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [stages, setStages] = useState<CompetitionStage[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'stages');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -742,6 +791,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [judgeAssignments, setJudgeAssignments] = useState<JudgeAssignment[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'judge_assignments');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -752,6 +802,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Master Data: Jenjang & Cabang (Persisted)
   const [jenjangList, setJenjangList] = useState<GenericMasterItem[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'jenjang_list');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -761,6 +812,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [cabangList, setCabangList] = useState<GenericMasterItem[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'cabang_list');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -771,6 +823,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Dynamic Competition Rules & Rubric Versions (P0)
   const [rubricVersions, setRubricVersions] = useState<RubricVersion[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'rubric_versions');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -780,6 +833,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [competitionRules, setCompetitionRules] = useState<CompetitionRuleConfig[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'competition_rules');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -896,6 +950,12 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : 'demo_local'
   );
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  // Mode live: data workspace dari database sudah selesai dimuat (berhasil atau gagal) untuk sesi ini.
+  // Selama false, aplikasi menampilkan layar memuat, bukan halaman berisi data kosong/contoh.
+  const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState<boolean>(false);
+  // Tenant yang datanya sedang termuat; dipakai agar perpindahan tenant memuat ulang data,
+  // tetapi penetapan tenant awal oleh proses muat itu sendiri tidak memicu muat ganda.
+  const hydratedTenantIdRef = useRef<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<string>(() =>
     supabaseDataService.isLive()
       ? supabaseDataService.getConnectionStatus().statusLabel
@@ -1050,6 +1110,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [stageSnapshots, setStageSnapshots] = useState<StageResultSnapshot[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'stage_snapshots');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -1059,6 +1120,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [lotteryDrawLogs, setLotteryDrawLogs] = useState<LotteryDrawLogItem[]>(() => {
     try {
+      if (!startsInDemoMode()) return [];
       const saved = localStorage.getItem(STORAGE_PREFIX + 'lottery_draw_logs');
       return saved ? JSON.parse(saved) : [];
     } catch {
@@ -1346,7 +1408,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearTimeout(t);
   }, [isRestoringSession]);
 
-  const currentTenant = tenants.find((t) => t.id === currentTenantId) || tenants[0];
+  // Sebelum data live termuat, daftar tenant kosong: pakai placeholder netral (bukan data contoh)
+  // agar komponen yang membaca currentTenant.name tidak error.
+  const currentTenant: Tenant = tenants.find((t) => t.id === currentTenantId) || tenants[0] || EMPTY_TENANT;
 
   // Dalam mode live Supabase, currentUser wajib berasal dari profil terautentikasi & membership aktif,
   // tidak pernah dari persona demo localStorage.
@@ -1590,38 +1654,39 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setWorkspaceError(null);
 
       if (hydrated.tenants && hydrated.tenants.length > 0) {
-        setTenants(hydrated.tenants);
+        setTenants((prev) => keepIfSame(prev, hydrated.tenants));
       }
       const dbUsers = hydrated.users || [];
       const hasCurrentAuthUser = dbUsers.some((u) => u.id === authUserId);
       const combinedUsers = hasCurrentAuthUser ? dbUsers : fallbackUser ? [fallbackUser, ...dbUsers] : dbUsers;
       const uniqueUsers = Array.from(new Map(combinedUsers.map((u) => [u.id, u])).values());
-      setUsers(uniqueUsers);
+      setUsers((prev) => keepIfSame(prev, uniqueUsers));
 
-      setCabangList(hydrated.cabangList || []);
-      setJenjangList(hydrated.jenjangList || []);
-      setKafilahs(hydrated.kafilahs || []);
-      setStages(hydrated.stages || []);
-      setQuestions(hydrated.questions || []);
+      setCabangList((prev) => keepIfSame(prev, hydrated.cabangList || []));
+      setJenjangList((prev) => keepIfSame(prev, hydrated.jenjangList || []));
+      setKafilahs((prev) => keepIfSame(prev, hydrated.kafilahs || []));
+      setStages((prev) => keepIfSame(prev, hydrated.stages || []));
+      setQuestions((prev) => keepIfSame(prev, hydrated.questions || []));
       const rawParticipants = hydrated.participants || [];
       const uniqueHydratedParticipants = Array.from(new Map(rawParticipants.map((p) => [p.id, p])).values());
-      setParticipants(uniqueHydratedParticipants);
-      setStageParticipations(hydrated.stageParticipations || []);
+      setParticipants((prev) => keepIfSame(prev, uniqueHydratedParticipants));
+      setStageParticipations((prev) => keepIfSame(prev, hydrated.stageParticipations || []));
       stageParticipationsRef.current = hydrated.stageParticipations || [];
-      setErrorCategories(hydrated.errorCategories || []);
-      setCompetitionRules(hydrated.competitionRules || []);
-      setJudgeAssignments(hydrated.judgeAssignments || []);
+      setErrorCategories((prev) => keepIfSame(prev, hydrated.errorCategories || []));
+      setCompetitionRules((prev) => keepIfSame(prev, hydrated.competitionRules || []));
+      setJudgeAssignments((prev) => keepIfSame(prev, hydrated.judgeAssignments || []));
       // Coretan mushaf tidak ikut muat penuh (hemat egress): bawa coretan yang sudah diunduh di perangkat ini
       const mergedAssessments = carryOverLoadedAnnotations(
         mergeUnsyncedLocalAssessments(hydrated.assessments || []),
         assessmentsRef.current
       );
-      setAssessments(mergedAssessments);
+      setAssessments((prev) => keepIfSame(prev, mergedAssessments));
       assessmentsRef.current = mergedAssessments;
       hasHydratedWorkspaceRef.current = true;
+      setIsWorkspaceLoaded(true);
       setStageSnapshots((prev) => carryOverSnapshotRankings(hydrated.stageSnapshots || [], prev));
-      setAuditLogs(hydrated.auditLogs || []);
-      setLotteryDrawLogs(hydrated.lotteryDrawLogs || []);
+      setAuditLogs((prev) => keepIfSame(prev, hydrated.auditLogs || []));
+      setLotteryDrawLogs((prev) => keepIfSame(prev, hydrated.lotteryDrawLogs || []));
       const hydratedRubrics = hydrated.rubricVersions || [];
       const deletedIds = (() => {
         try {
@@ -1633,7 +1698,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const filteredRubrics = hydratedRubrics.filter(
         (r) => !deletedIds.has(r.id) && !deletedIds.has(toDeterministicUuid(r.id))
       );
-      setRubricVersions(filteredRubrics);
+      setRubricVersions((prev) => keepIfSame(prev, filteredRubrics));
       // Sesi & data sudah pulih: kirim antrean yang tertunda (mis. koreksi saat offline)
       setTimeout(() => {
         void outboxSyncService.flushPendingQueue();
@@ -1653,6 +1718,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (lightGen !== authRequestGenRef.current || isOfflineDemoRef.current) return connectionInfo;
       if (lightHydration.success && lightHydration.payload) {
         const existingSelf = usersRef.current.find((u) => u.id === lightweightProfile.authUserId);
+        hydratedTenantIdRef.current = currentTenantId;
         applyHydratedWorkspace(lightHydration.payload, lightweightProfile.authUserId, existingSelf);
         setSyncStatus(connectionInfo.statusLabel);
         setLastSyncTime(getWibTime());
@@ -1695,6 +1761,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (!profile) {
         hasHydratedWorkspaceRef.current = false;
+        hydratedTenantIdRef.current = null;
+        setIsWorkspaceLoaded(false);
         activeSupervisionRef.current = null;
         if (currentTenantId !== 'platform') {
           setCurrentTenantId('platform');
@@ -1800,6 +1868,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (!profile.hasProfileRow || (profile.memberships.length === 0 && profile.globalRole !== 'superadmin')) {
         // Profil atau membership tidak memenuhi syarat: bersihkan workspace operasional
+        setIsWorkspaceLoaded(true);
         setUsers([mappedUser]);
         setKafilahs([]);
         setStages([]);
@@ -1819,12 +1888,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (hydration.success && hydration.payload) {
         const hydrated = hydration.payload;
+        hydratedTenantIdRef.current = targetTenantId;
         applyHydratedWorkspace(hydrated, profile.authUserId, mappedUser);
       } else if (hadAuthorizedSession) {
         // Workspace sudah pernah termuat: gagal muat ulang (mis. jaringan) tidak boleh mengosongkan layar.
         setSyncStatus('Gagal memuat ulang data dari server — menampilkan data terakhir');
       } else {
         setDataSourceMode('supabase_error');
+        setIsWorkspaceLoaded(true);
         setWorkspaceError(hydration.error || 'Gagal memuat workspace database.');
         setSyncStatus('Gagal Memuat Workspace Database');
         setUsers([mappedUser]);
@@ -1917,6 +1988,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     activeSupervisionRef.current = null;
     await supabaseDataService.signOut();
     hasHydratedWorkspaceRef.current = false;
+    hydratedTenantIdRef.current = null;
+    setIsWorkspaceLoaded(false);
+    setTenants([]);
     authenticatedProfileRef.current = null;
     setAuthenticatedProfile(null);
     setCurrentTenantId('platform');
@@ -1973,38 +2047,51 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: res.success, message: res.message };
   };
 
+  // Selalu menunjuk versi terbaru refreshSupabaseConnection (yang membaca currentTenantId terbaru),
+  // supaya langganan auth cukup dibuat sekali dan tidak dibuat ulang setiap tenant berganti.
+  const refreshConnectionRef = useRef(refreshSupabaseConnection);
+  refreshConnectionRef.current = refreshSupabaseConnection;
+
+  // Muat awal (sekali saat aplikasi dibuka) + langganan perubahan sesi Supabase Auth.
   useEffect(() => {
-    if (!isOfflineDemoSimulation) {
-      void refreshSupabaseConnection();
-    }
-    if (supabase && !isOfflineDemoSimulation) {
-      const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          setIsPasswordRecoveryMode(true);
+    if (isOfflineDemoSimulation) return;
+    void refreshConnectionRef.current();
+    if (!supabase) return;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecoveryMode(true);
+      }
+      // Hemat kuota: muat ulang seluruh workspace HANYA bila identitas sesi berubah.
+      // TOKEN_REFRESHED (tiap ±1 jam) dan SIGNED_IN ulang saat tab aktif kembali untuk pengguna yang sama
+      // tidak perlu memuat ulang ±25 tabel. INITIAL_SESSION diabaikan karena muat awal di atas sudah
+      // memulihkan sesi tersimpan (sebelumnya keduanya berjalan sehingga semua tabel dimuat dua kali).
+      const sessionUserId = session?.user?.id || null;
+      const loadedUserId = authenticatedProfileRef.current?.authUserId || null;
+      const identityChanged = sessionUserId !== loadedUserId;
+      const needsRefresh =
+        event === 'PASSWORD_RECOVERY' ||
+        event === 'USER_UPDATED' ||
+        event === 'SIGNED_OUT' ||
+        (event === 'SIGNED_IN' && identityChanged);
+      if (!needsRefresh || isOfflineDemoRef.current) return;
+      // Gunakan setTimeout(..., 0) agar tidak terjadi race condition / deadlock di dalam lock internal Supabase Auth
+      setTimeout(() => {
+        if (!isOfflineDemoRef.current) {
+          void refreshConnectionRef.current();
         }
-        // Hemat kuota: muat ulang seluruh workspace HANYA bila identitas sesi berubah.
-        // TOKEN_REFRESHED (tiap ±1 jam) dan SIGNED_IN ulang saat tab aktif kembali untuk pengguna yang sama
-        // tidak perlu memuat ulang ±25 tabel.
-        const sessionUserId = session?.user?.id || null;
-        const loadedUserId = authenticatedProfileRef.current?.authUserId || null;
-        const identityChanged = sessionUserId !== loadedUserId;
-        const needsRefresh =
-          event === 'PASSWORD_RECOVERY' ||
-          event === 'USER_UPDATED' ||
-          event === 'SIGNED_OUT' ||
-          ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && identityChanged);
-        if (!needsRefresh || isOfflineDemoRef.current) return;
-        // Gunakan setTimeout(..., 0) agar tidak terjadi race condition / deadlock di dalam lock internal Supabase Auth
-        setTimeout(() => {
-          if (!isOfflineDemoRef.current) {
-            void refreshSupabaseConnection();
-          }
-        }, 0);
-      });
-      return () => {
-        sub.subscription.unsubscribe();
-      };
-    }
+      }, 0);
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [isOfflineDemoSimulation]);
+
+  // Pindah tenant (mis. superadmin membuka penyelenggara lain): muat data tenant tersebut.
+  // Penetapan tenant awal oleh proses muat sendiri tidak memicu muat ulang (sudah tercatat di ref).
+  useEffect(() => {
+    if (isOfflineDemoSimulation || !hasHydratedWorkspaceRef.current) return;
+    if (currentTenantId === hydratedTenantIdRef.current) return;
+    void refreshConnectionRef.current();
   }, [currentTenantId, isOfflineDemoSimulation]);
 
   // ID unik tab ini: sinyal "data berubah" dari tab yang sama diabaikan, supaya tab yang sedang
@@ -8819,6 +8906,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         accessGateReason,
         isPasswordRecoveryMode,
         isRestoringSession,
+        isWorkspaceLoaded,
         setIsPasswordRecoveryMode,
         enterOfflineDemoSimulation,
         exitOfflineDemoSimulation,

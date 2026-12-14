@@ -728,7 +728,8 @@ export const KafilahPesertaView: React.FC = () => {
           </div>
           <button
             onClick={() => setFeedbackMessage(null)}
-            className="p-1 hover:opacity-75 cursor-pointer"
+            aria-label="Tutup pesan"
+            className="p-2 -m-1 hover:opacity-75 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -784,6 +785,7 @@ export const KafilahPesertaView: React.FC = () => {
                         setSearchQuery(e.target.value);
                         setCurrentPage(1);
                       }}
+                      aria-label="Cari nama, ID, nama ayah, atau instansi"
                       placeholder="Cari nama, ID, nama ayah, atau instansi"
                       className={`${ui.input} pl-9 pr-3`}
                     />
@@ -932,11 +934,12 @@ export const KafilahPesertaView: React.FC = () => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
+                aria-label="Cari kode, nama, atau wilayah"
                 placeholder="Cari kode, nama, atau wilayah"
                 className={`${ui.input} pl-9 pr-4`}
               />
             </div>
-            <select
+            <select aria-label="Filter cabang"
               value={filterGroupBranch}
               onChange={(e) => setFilterGroupBranch(e.target.value)}
               data-testid="filter-group-branch"
@@ -977,7 +980,7 @@ export const KafilahPesertaView: React.FC = () => {
                   <th className="py-2.5 px-4 text-right whitespace-nowrap">Peserta</th>
                   <th className="py-2.5 px-4">Penanggung jawab</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-5"><span className="sr-only">Aksi</span></th>
+                  <th className="relative py-2.5 px-5"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1148,7 +1151,7 @@ export const KafilahPesertaView: React.FC = () => {
                   <th className="py-2.5 px-4">{groupLabel.split('/')[0].trim() || 'Grup'}</th>
                   <th className="py-2.5 px-4">Cabang · Babak</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">Verifikasi</th>
-                  <th className="py-2.5 px-4"><span className="sr-only">Aksi</span></th>
+                  <th className="relative py-2.5 px-4"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">

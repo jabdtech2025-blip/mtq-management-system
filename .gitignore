@@ -37,3 +37,10 @@ coverage/
 # Internal workspace artifacts
 .aistudio/
 
+
+# PWA dev service worker (dibuat otomatis saat npm run dev)
+dev-dist/
+
+# Catatan & lampiran internal — jangan diletakkan di public/ (ikut ter-deploy)
+docs/internal/
+public/assets/aistudio/

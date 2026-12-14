@@ -211,6 +211,7 @@ export const SuperadminTenantsView: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari nama lembaga LPTQ, kode wilayah, atau nama acara"
             placeholder="Cari nama lembaga LPTQ, kode wilayah, atau nama acara..."
             className={`${ui.input} pl-9 pr-4`}
           />

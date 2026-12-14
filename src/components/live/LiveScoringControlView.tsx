@@ -29,7 +29,7 @@ import { LiveSettings } from '../../live/liveSettings';
 import { LiveDisplayCard } from '../../live/LiveDisplayCard';
 import { LiveFrame } from '../../live/LiveFrame';
 import { ageFromBirthDate } from '../../utils/birthDate';
-import { toDeterministicUuid } from '../../utils/uuid';
+import { isValidUuid, toDeterministicUuid } from '../../utils/uuid';
 import { Badge, Button, Card, PageHeader, Select } from '../ui';
 
 type ControlAction = 'start' | 'stop' | 'set' | 'next' | 'prev' | 'options' | 'refresh' | 'show_maqra' | 'hide_maqra';
@@ -128,10 +128,14 @@ export const LiveScoringControlView: React.FC = () => {
   const [copied, setCopied] = useState(false);
 
   const loadSessions = useCallback(async () => {
-    if (!isLive) return;
+    // Penyelenggara belum termuat (ID belum berupa UUID database): tunggu, jangan tampilkan galat.
+    if (!isLive || !isValidUuid(currentTenant.id)) return;
     const res = await supabaseDataService.fetchLiveSessions(currentTenant.id);
-    if (res.success) setServerSessions(res.sessions);
-    else setMessage({ type: 'error', text: res.message || 'Gagal memuat sesi live.' });
+    if (res.success) {
+      setServerSessions(res.sessions);
+      // Galat muat sebelumnya sudah tidak berlaku setelah muat berhasil
+      setMessage((prev) => (prev?.type === 'error' ? null : prev));
+    } else setMessage({ type: 'error', text: res.message || 'Gagal memuat sesi live.' });
   }, [isLive, currentTenant.id]);
 
   useEffect(() => {
