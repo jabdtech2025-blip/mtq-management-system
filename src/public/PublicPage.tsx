@@ -39,7 +39,7 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
   const year = new Date().getFullYear();
   const wa = whatsappLink(landingContent.contact);
   return (
-    <div className="flex min-h-screen flex-col bg-white font-['IBM_Plex_Sans',system-ui,sans-serif] text-[#111827] antialiased">
+    <div className="flex min-h-screen flex-col bg-white font-sans text-[#111827] antialiased">
       <a
         href="#konten"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#09403E] focus:shadow-md focus:outline focus:outline-2 focus:outline-[#159893]"
@@ -52,7 +52,7 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
             <LogoTile size={34} />
             <span className="flex flex-col leading-tight">
               <span className="text-[15px] font-bold tracking-[0.02em]">MANAJEMEN MTQ</span>
-              <span className="hidden text-xs text-[#A7C4C2] sm:block">E-Scoring Musabaqah</span>
+              <span className="hidden text-xs text-[#A7C4C2] sm:block">Musabaqah Digital</span>
             </span>
           </a>
           <nav aria-label="Navigasi" className="flex items-center gap-1 text-sm font-semibold sm:gap-5">

@@ -39,10 +39,16 @@ test.describe('E2E: Paket A — Nomor Undian Manual, Salin Kategori, Pembatas Pa
     await expect(page.getByTestId('manual-lottery-duplicate')).toBeVisible();
     await expect(page.getByTestId('manual-lottery-save')).toBeDisabled();
 
-    // Isi berurutan lalu simpan
-    await page.getByTestId('manual-lottery-sequential').click();
-    await expect(inputs.nth(0)).toHaveValue(/^0*1$/);
-    // Koreksi satu nomor agar ada perubahan yang disimpan
+    // Tombol "Batal" hanya muncul saat ada perubahan, dan mengembalikan nomor semula
+    await expect(page.getByTestId('manual-lottery-cancel')).toBeVisible();
+    await page.getByTestId('manual-lottery-cancel').click();
+    await expect(page.getByTestId('manual-lottery-cancel')).toHaveCount(0);
+    await expect(page.getByTestId('manual-lottery-duplicate')).toHaveCount(0);
+
+    // Tombol lama (isi berurutan, kosongkan semua) sudah tidak ada
+    await expect(page.getByRole('button', { name: /Isi Berurutan|Kosongkan Semua|Batalkan Perubahan/ })).toHaveCount(0);
+
+    // Ubah satu nomor lalu simpan
     await inputs.nth(0).fill('98');
     const save = page.getByTestId('manual-lottery-save');
     await save.click();

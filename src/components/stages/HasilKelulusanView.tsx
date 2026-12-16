@@ -1,3 +1,5 @@
+import { stageNamesForBranch } from '../../utils/stageOptions';
+import { TableScroll } from '../ui/TableScroll';
 import React, { useState, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
 import {
   Award,
@@ -201,6 +203,13 @@ export const HasilKelulusanView: React.FC = () => {
     if (branchOptions.length === 2) return branchOptions[1];
     return undefined;
   }, [selectedBranch, branchOptions]);
+
+  // Pilihan babak di dropdown mengikuti cabang terpilih (babak terpilih tetap ditampilkan agar tidak hilang)
+  const stageOptionsForBranch = useMemo(() => {
+    if (!effectiveBranchName) return uniqueStages;
+    const allowed = new Set(stageNamesForBranch(tenantStages, effectiveBranchName));
+    return uniqueStages.filter((stg) => allowed.has(stg.name) || stg.name === selectedStageName);
+  }, [uniqueStages, tenantStages, effectiveBranchName, selectedStageName]);
 
   // P0-02: Resolve currentStage and nextStage strictly scoped to the active branch
   // Prioritize stages that actually have participations or assessments over unused duplicate stage rows
@@ -759,6 +768,93 @@ export const HasilKelulusanView: React.FC = () => {
     }
   };
 
+
+  type HasilItem = (typeof filteredEvaluatedParticipants)[number];
+  const renderHasilScore = (item: HasilItem) => (<>
+                        {item.isFullyFinalized && item.averageFinalScore !== null ? (
+                          <span className="font-extrabold text-[15px] text-slate-900">{item.averageFinalScore.toFixed(2)}</span>
+                        ) : item.provisionalScore !== null ? (
+                          <div>
+                            <span className="font-semibold text-slate-500">{item.provisionalScore.toFixed(2)}</span>
+                            <span className="block text-xs font-semibold text-amber-700">Sementara</span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </>);
+  const renderHasilCompleteness = (item: HasilItem) => (<>
+                        {(() => {
+                          const useFields = (item.requiredFieldUnits ?? 0) > 0;
+                          const done = useFields ? item.coveredFieldUnits ?? 0 : item.finalizedJudgeCount;
+                          const total = useFields ? item.requiredFieldUnits ?? 0 : item.totalAssignedJudges;
+                          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                          return (
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${done >= total && total > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                                {done}/{total} {useFields ? 'bidang' : 'hakim'}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                      </>);
+  const renderHasilStatus = (item: HasilItem) => (<>
+                        {item.isOverridden ? (
+                          <StatusPill tone={item.isQualified ? 'green' : 'red'}>
+                            {item.isQualified ? 'Lolos (manual)' : 'Gugur (manual)'}
+                          </StatusPill>
+                        ) : !allAssessmentsFinalized ? (
+                          item.isQualified ? (
+                            <StatusPill tone="amber">Calon lolos</StatusPill>
+                          ) : (
+                            <StatusPill tone="gray">Menunggu penilaian</StatusPill>
+                          )
+                        ) : item.isQualified ? (
+                          <StatusPill tone="green">Lolos</StatusPill>
+                        ) : (
+                          <StatusPill tone="gray">Tidak lolos</StatusPill>
+                        )}
+                      </>);
+  const renderHasilActions = (item: HasilItem, p: HasilItem['participant']) => (<>
+                        <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedParticipantId(p.id);
+                            setCurrentView('penilaian_dual_panel');
+                          }}
+                          className={ui.iconBtn}
+                          title="Buka lembar penilaian"
+                          aria-label={`Buka lembar penilaian ${p.name}`}
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleOpenOverride(p, item.isQualified)}
+                        >
+                          {item.isQualified ? 'Gugurkan' : 'Loloskan'}
+                        </Button>
+                        {item.isOverridden && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetOverride(p.id)}
+                            aria-label="Reset override ke peringkat asli"
+                            className={ui.iconBtnDanger}
+                            title="Reset Override ke Peringkat Asli"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                          </button>
+                        )}
+                        </div>
+                      </>);
+
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
@@ -846,7 +942,7 @@ export const HasilKelulusanView: React.FC = () => {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari nama, nomor undian, atau grup"
+          placeholder="Cari nama, nomor undian, atau kafilah"
           leftIcon={<Search className="w-4 h-4" />}
           containerClassName="flex-[2] min-w-[240px]"
         />
@@ -855,7 +951,7 @@ export const HasilKelulusanView: React.FC = () => {
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
           aria-label="Pilih Cabang Lomba"
-          containerClassName="flex-1 min-w-[180px]"
+          containerClassName="flex-1 min-w-[240px]"
         >
           {branchOptions.map((br) => (
             <option key={br} value={br}>
@@ -873,7 +969,7 @@ export const HasilKelulusanView: React.FC = () => {
           aria-label="Pilih Babak"
           containerClassName="flex-1 min-w-[160px]"
         >
-          {uniqueStages.map((stg) => (
+          {stageOptionsForBranch.map((stg) => (
             <option key={stg.id} value={stg.name}>
               Babak {stg.name}
             </option>
@@ -1273,12 +1369,64 @@ export const HasilKelulusanView: React.FC = () => {
             )}
           </div>
         )}
-        <div className="overflow-x-auto">
+        {/* Ponsel: kartu per peserta */}
+        <div className="md:hidden divide-y divide-slate-100 border-t border-slate-100" data-testid="hasil-mobile-cards">
+          {filteredEvaluatedParticipants.length === 0 ? (
+            <p className="p-8 text-center text-slate-500 text-[13px]">
+              {searchQuery.trim()
+                ? 'Tidak ada peserta yang sesuai dengan pencarian.'
+                : `Belum ada peserta di babak ${selectedStageName}.`}
+            </p>
+          ) : (
+            filteredEvaluatedParticipants.map((item, idx) => {
+              const p = item.participant;
+              const rank = item.isFullyFinalized ? serverRankMap.get(p.id)?.rank ?? item.rank : null;
+              return (
+                <div key={`m-${p.id}-${idx}`} className="p-4 space-y-3 text-[13px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className="w-9 h-9 shrink-0 rounded-full bg-slate-100 inline-flex items-center justify-center text-base font-extrabold tabular-nums text-slate-900"
+                        title="Peringkat"
+                        aria-label={rank ? `Peringkat ${rank}` : 'Peringkat belum ada'}
+                      >
+                        {rank ?? '—'}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-slate-900">
+                          <span className={`${ui.lotteryNo} mr-1.5`}>{item.participation?.lotteryNumber || '—'}</span>
+                          {p.name}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">{[p.participantId, p.kafilahName].filter(Boolean).join(' · ')}</p>
+                        {item.isOverridden && <p className="text-xs text-slate-600 mt-0.5 italic">Diatur manual: {item.overrideReason}</p>}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {combinedScoring ? (
+                        <span className={`font-extrabold text-[15px] tabular-nums ${item.isFullyFinalized ? 'text-emerald-800' : 'text-slate-500'}`}>
+                          {item.displayScore !== null ? item.displayScore.toFixed(2) : '—'}
+                        </span>
+                      ) : (
+                        renderHasilScore(item)
+                      )}
+                    </div>
+                  </div>
+                  <div>{renderHasilCompleteness(item)}</div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>{renderHasilStatus(item)}</div>
+                    <div className="[&_button]:min-h-10 [&_button]:min-w-10">{renderHasilActions(item, p)}</div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+        <TableScroll className="hidden md:block">
           <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
                 <th className="px-5 py-2.5 w-20">Peringkat</th>
-                <th className="px-4 py-2.5 w-16">No.</th>
+                <th className="hidden xl:table-cell px-4 py-2.5 w-16">No.</th>
                 <th className="px-4 py-2.5">Peserta</th>
                 {combinedScoring?.sources.map((src) => (
                   <th key={src.stageId} className="px-3 py-2.5 text-right">
@@ -1291,7 +1439,7 @@ export const HasilKelulusanView: React.FC = () => {
                     : 'Nilai akhir'}
                 </th>
                 {combinedScoring && <th className="px-4 py-2.5 text-right">Nilai gabungan</th>}
-                <th className="px-4 py-2.5 w-[180px]">Kelengkapan</th>
+                <th className="hidden xl:table-cell px-4 py-2.5 w-[180px]">Kelengkapan</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
               </tr>
@@ -1300,8 +1448,8 @@ export const HasilKelulusanView: React.FC = () => {
               {filteredEvaluatedParticipants.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7 + (combinedScoring ? combinedScoring.sources.length + 1 : 0)}
-                    className="p-8 text-center text-slate-400 text-xs"
+                    colSpan={9 + (combinedScoring ? combinedScoring.sources.length + 1 : 0)}
+                    className="p-8 text-center text-slate-500 text-xs"
                   >
                     {searchQuery.trim()
                       ? 'Tidak ada peserta yang sesuai dengan pencarian.'
@@ -1330,13 +1478,16 @@ export const HasilKelulusanView: React.FC = () => {
                       </td>
 
                       {/* Lottery */}
-                      <td className="px-4 py-3">
+                      <td className="hidden xl:table-cell px-4 py-3">
                         <span className={`${ui.lotteryNo} text-[15px]`}>{item.participation?.lotteryNumber || '–'}</span>
                       </td>
 
                       {/* Participant identity */}
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">{p.name}</p>
+                      <td className="px-4 py-3 min-w-[200px]">
+                        <p className="font-semibold text-slate-900">
+                          <span className={`${ui.lotteryNo} mr-1.5 xl:hidden`}>{item.participation?.lotteryNumber || '—'}</span>
+                          {p.name}
+                        </p>
                         <p className="text-xs text-slate-500 mt-0.5">
                           {p.participantId} · {p.kafilahName}
                         </p>
@@ -1388,18 +1539,7 @@ export const HasilKelulusanView: React.FC = () => {
                       })}
 
                       {/* Score */}
-                      <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
-                        {item.isFullyFinalized && item.averageFinalScore !== null ? (
-                          <span className="font-extrabold text-[15px] text-slate-900">{item.averageFinalScore.toFixed(2)}</span>
-                        ) : item.provisionalScore !== null ? (
-                          <div>
-                            <span className="font-semibold text-slate-500">{item.provisionalScore.toFixed(2)}</span>
-                            <span className="block text-[11px] font-semibold text-amber-700">Sementara</span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-300">—</span>
-                        )}
-                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">{renderHasilScore(item)}</td>
 
                       {combinedScoring && (
                         <td className="px-4 py-3 text-right tabular-nums" data-testid="combined-score-cell">
@@ -1409,95 +1549,29 @@ export const HasilKelulusanView: React.FC = () => {
                             {item.displayScore !== null ? item.displayScore.toFixed(2) : '—'}
                           </span>
                           {!item.isFullyFinalized && (
-                            <span className="block text-[11px] font-semibold text-amber-700">Sementara</span>
+                            <span className="block text-xs font-semibold text-amber-700">Sementara</span>
                           )}
                         </td>
                       )}
 
                       {/* Completeness */}
-                      <td className="px-4 py-3">
-                        {(() => {
-                          const useFields = (item.requiredFieldUnits ?? 0) > 0;
-                          const done = useFields ? item.coveredFieldUnits ?? 0 : item.finalizedJudgeCount;
-                          const total = useFields ? item.requiredFieldUnits ?? 0 : item.totalAssignedJudges;
-                          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-                          return (
-                            <div className="flex items-center gap-2">
-                              <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${done >= total && total > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
-                              <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                                {done}/{total} {useFields ? 'bidang' : 'hakim'}
-                              </span>
-                            </div>
-                          );
-                        })()}
-                      </td>
+                      <td className="hidden xl:table-cell px-4 py-3">{renderHasilCompleteness(item)}</td>
 
                       {/* Qualification status with semantic Badge */}
-                      <td className="px-4 py-3">
-                        {item.isOverridden ? (
-                          <StatusPill tone={item.isQualified ? 'green' : 'red'}>
-                            {item.isQualified ? 'Lolos (manual)' : 'Gugur (manual)'}
-                          </StatusPill>
-                        ) : !allAssessmentsFinalized ? (
-                          item.isQualified ? (
-                            <StatusPill tone="amber">Calon lolos</StatusPill>
-                          ) : (
-                            <StatusPill tone="gray">Menunggu penilaian</StatusPill>
-                          )
-                        ) : item.isQualified ? (
-                          <StatusPill tone="green">Lolos</StatusPill>
-                        ) : (
-                          <StatusPill tone="gray">Tidak lolos</StatusPill>
-                        )}
+                      <td className="px-4 py-3 min-w-[180px]">
+                        {renderHasilStatus(item)}
+                        <div className="xl:hidden mt-1.5 w-[140px]">{renderHasilCompleteness(item)}</div>
                       </td>
 
                       {/* Manual Override Action */}
-                      <td className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedParticipantId(p.id);
-                            setCurrentView('penilaian_dual_panel');
-                          }}
-                          className={ui.iconBtn}
-                          title="Buka lembar penilaian"
-                          aria-label={`Buka lembar penilaian ${p.name}`}
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => handleOpenOverride(p, item.isQualified)}
-                        >
-                          {item.isQualified ? 'Gugurkan' : 'Loloskan'}
-                        </Button>
-                        {item.isOverridden && (
-                          <button
-                            type="button"
-                            onClick={() => handleResetOverride(p.id)}
-                            aria-label="Reset override ke peringkat asli"
-                            className={ui.iconBtnDanger}
-                            title="Reset Override ke Peringkat Asli"
-                          >
-                            <RefreshCw className="w-4 h-4" />
-                          </button>
-                        )}
-                        </div>
-                      </td>
+                      <td className="px-5 py-3">{renderHasilActions(item, p)}</td>
                     </tr>
                   );
                 })
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </div>
 
       {/* Kelulusan manual dengan alasan wajib */}

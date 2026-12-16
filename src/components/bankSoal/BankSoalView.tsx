@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { TableScroll } from '../ui/TableScroll';
 import {
   Plus,
   Search,
@@ -33,6 +34,7 @@ import { Badge, ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
 import { StatusPill } from '../ui/StatusPill';
 import { plainErrorMessage } from '../../utils/plainError';
+import { isSameBranch, stageNamesForBranch } from '../../utils/stageOptions';
 import { getKnownLocalMushafAvailability, getMushafPageSources } from '../../services/mushafSource';
 import { maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 import { StageLotteryManualPanel } from './StageLotteryManualPanel';
@@ -54,20 +56,16 @@ import {
   parseWorkbookToRows,
   QUESTION_IMPORT_HEADERS,
   validateQuestionImportRows,
+  validateLotteryImportRows,
+  downloadLotteryExcelTemplate,
+  LOTTERY_IMPORT_HEADERS,
+  LotteryImportValidationResult,
   downloadImportErrorReport,
   ImportValidationResult,
   ValidatedQuestionRow
 } from '../../utils/excelHelper';
 
 
-
-/** Cabang sama persis (abaikan huruf besar/kecil); toleran format lama "Cabang - Jenjang". */
-function isSameBranch(value: string | undefined, target: string): boolean {
-  const a = (value || '').trim().toLowerCase();
-  const b = (target || '').trim().toLowerCase();
-  if (!a || !b) return false;
-  return a === b || a.startsWith(`${b} - `);
-}
 
 /**
  * Data lama (lokal) hanya menyimpan label gabungan "Cabang Jenjang" atau "Cabang - Jenjang".
@@ -80,21 +78,7 @@ function isLegacyBranchLabelOf(label: string | undefined, branchName: string | u
   return l === b || l.startsWith(`${b} - `) || l.startsWith(`${b} `);
 }
 
-/** Nama babak unik milik cabang tertentu (plus babak umum), urut sesuai urutan babak. */
-function stageNamesForBranch(list: CompetitionStage[], branchName: string): string[] {
-  const allBranches = !branchName || branchName === 'Semua Cabang';
-  const names = list
-    .filter(
-      (s) =>
-        allBranches ||
-        !s.branchName ||
-        s.branchName === 'Semua Cabang' ||
-        isSameBranch(s.branchName, branchName)
-    )
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map((s) => s.name);
-  return Array.from(new Set(names));
-}
+
 
 /** Gambar halaman mushaf dengan sumber cadangan (R2 → lokal → pihak ketiga) dan pesan bila semuanya gagal. */
 const MushafPreviewImage: React.FC<{ page: number; zoom: number }> = ({ page, zoom }) => {
@@ -140,7 +124,8 @@ export const BankSoalView: React.FC = () => {
     importQuestionsBatch,
     stages,
     cabangList,
-    assessments
+    assessments,
+    importLotteryNumbersBatch
   } = useMtq();
   // Nomor undian yang tampil = nomor undian babak peserta saat ini
   const participants = useMemo(
@@ -204,6 +189,12 @@ export const BankSoalView: React.FC = () => {
   const [importFileName, setImportFileName] = useState('');
   const [isImporting, setIsImporting] = useState(false);
   const [isImportDropdownOpen, setIsImportDropdownOpen] = useState(false);
+  // Import Nomor Undian (pola & tampilan sama dengan Import Soal)
+  const [isLotteryImportOpen, setIsLotteryImportOpen] = useState(false);
+  const [lotteryImportValidation, setLotteryImportValidation] = useState<LotteryImportValidationResult | null>(null);
+  const [lotteryImportFileName, setLotteryImportFileName] = useState('');
+  const [isLotteryImporting, setIsLotteryImporting] = useState(false);
+  const [confirmLotteryStarted, setConfirmLotteryStarted] = useState(false);
   const importDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -575,7 +566,7 @@ export const BankSoalView: React.FC = () => {
     );
     if (unverifiedPart) {
       setLotteryFeedback(
-        `PARTICIPANT_NOT_VERIFIED: Peserta "${unverifiedPart.name}" (${unverifiedPart.participantId}) belum diverifikasi berkasnya (status: ${unverifiedPart.verificationStatus}). Verifikasi berkas terlebih dahulu di menu Grup & Peserta.`
+        `PARTICIPANT_NOT_VERIFIED: Peserta "${unverifiedPart.name}" (${unverifiedPart.participantId}) belum diverifikasi berkasnya (status: ${unverifiedPart.verificationStatus}). Verifikasi berkas terlebih dahulu di menu Kafilah & Peserta.`
       );
       return;
     }
@@ -831,6 +822,84 @@ export const BankSoalView: React.FC = () => {
     }
   };
 
+  // ---- Import Nomor Undian ----
+  const handleLotteryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLotteryImportFileName(file.name);
+    try {
+      const buffer = await file.arrayBuffer();
+      const rows = await parseWorkbookToRows(buffer, LOTTERY_IMPORT_HEADERS);
+      if (rows.length === 0) {
+        setLotteryImportValidation(null);
+        setFeedbackMessage({ type: 'error', text: 'Berkas tidak berisi baris data nomor undian.' });
+        return;
+      }
+      setLotteryImportValidation(
+        validateLotteryImportRows(rows, {
+          cabangList,
+          stages,
+          stageParticipations,
+          participants: rawParticipants,
+          tenantId: currentTenant.id
+        })
+      );
+    } catch (err) {
+      setFeedbackMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal membaca file Excel nomor undian.'
+      });
+    }
+  };
+
+  // Babak yang penilaiannya sudah berjalan (perubahan nomor undian = koreksi; perlu konfirmasi)
+  const lotteryImportStartedStages = useMemo(() => {
+    if (!lotteryImportValidation) return [] as string[];
+    const ids = Array.from(new Set(lotteryImportValidation.validRows.map((r) => r.stageId)));
+    return ids
+      .filter((stageId) => {
+        const spIds = new Set(
+          lotteryImportValidation.validRows.filter((r) => r.stageId === stageId).map((r) => r.stageParticipationId)
+        );
+        const st = stages.find((x) => x.id === stageId);
+        return assessments.some(
+          (a) =>
+            a.tenantId === currentTenant.id &&
+            (a.stageId === stageId ||
+              (st && a.stageName === st.name && stageParticipations.some((sp) => spIds.has(sp.id) && sp.participantId === a.participantId)))
+        );
+      })
+      .map((stageId) => {
+        const r = lotteryImportValidation.validRows.find((x) => x.stageId === stageId)!;
+        return `${r.stageName} (${r.branchName})`;
+      });
+  }, [lotteryImportValidation, stages, assessments, stageParticipations, currentTenant.id]);
+
+  const handleCommitLotteryImport = async () => {
+    if (!lotteryImportValidation || lotteryImportValidation.validRows.length === 0) return;
+    if (lotteryImportStartedStages.length > 0 && !confirmLotteryStarted) {
+      setConfirmLotteryStarted(true);
+      return;
+    }
+    setConfirmLotteryStarted(false);
+    setIsLotteryImporting(true);
+    try {
+      const res = await importLotteryNumbersBatch(lotteryImportValidation.validRows);
+      const errDetail = res.errors.length > 0 ? ` (${res.errors.slice(0, 2).join('; ')})` : '';
+      setFeedbackMessage({
+        type: res.succeeded > 0 && res.failed === 0 ? 'success' : 'error',
+        text: `Berhasil mengimpor ${res.succeeded} dari ${res.total} nomor undian.${res.failed > 0 ? ` Gagal: ${res.failed}${errDetail}` : ''}`
+      });
+      if (res.succeeded > 0 && res.failed === 0) {
+        setIsLotteryImportOpen(false);
+        setLotteryImportValidation(null);
+        setLotteryImportFileName('');
+      }
+    } finally {
+      setIsLotteryImporting(false);
+    }
+  };
+
   // Open Single Question Manual Assignment (P0-03: 3D relational filter for candidate participants)
   // Label lama "Cabang Jenjang": ambil cabang terdaftar dengan awalan terpanjang yang cocok
   const legacyBranchOf = (label?: string) => {
@@ -922,13 +991,14 @@ export const BankSoalView: React.FC = () => {
             >
               <Upload className="w-4 h-4" />
               <span>Import</span>
-              <ChevronDown className="w-4 h-4 text-slate-400" />
+              <ChevronDown className="w-4 h-4 text-slate-500" />
             </button>
 
             {isImportDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-md shadow-lg border border-slate-200 py-1.5 z-40">
+              <div className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-60 bg-white rounded-md shadow-lg border border-slate-200 py-1.5 z-40" role="menu">
                 <button
                   type="button"
+                  role="menuitem"
                   data-testid="open-question-import-btn"
                   onClick={() => {
                     setIsImportDropdownOpen(false);
@@ -939,10 +1009,11 @@ export const BankSoalView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Import Excel (.xlsx)</span>
+                  <span>Import Soal Excel (.xlsx)</span>
                 </button>
                 <button
                   type="button"
+                  role="menuitem"
                   data-testid="download-question-template-btn"
                   onClick={() => {
                     setIsImportDropdownOpen(false);
@@ -951,7 +1022,44 @@ export const BankSoalView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Download Template</span>
+                  <span>Download Template Soal</span>
+                </button>
+                <div className="my-1.5 border-t border-slate-100" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="open-lottery-import-btn"
+                  onClick={() => {
+                    setIsImportDropdownOpen(false);
+                    setLotteryImportValidation(null);
+                    setLotteryImportFileName('');
+                    setConfirmLotteryStarted(false);
+                    setIsLotteryImportOpen(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>Import Nomor Undian (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="download-lottery-template-btn"
+                  onClick={() => {
+                    setIsImportDropdownOpen(false);
+                    void downloadLotteryExcelTemplate({
+                      stages,
+                      stageParticipations,
+                      participants: rawParticipants,
+                      tenantId: currentTenant.id,
+                      branchName: selectedBranch !== 'Semua Cabang' ? selectedBranch : undefined,
+                      stageName: selectedStage !== 'Semua Babak' ? selectedStage : undefined
+                    });
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Download className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span>Download Template Undian</span>
                 </button>
               </div>
             )}
@@ -1025,7 +1133,7 @@ export const BankSoalView: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -1037,7 +1145,7 @@ export const BankSoalView: React.FC = () => {
                 : activeTab === 'penetapan_soal'
                 ? 'Cari peserta, nomor undian, atau kode maqra'
                 : activeTab === 'nomor_undian'
-                ? 'Cari peserta, kode, grup, atau nomor undian'
+                ? 'Cari peserta, kode, kafilah, atau nomor undian'
                 : 'Cari babak, cabang, atau peserta'
             }
             className={`${ui.input} pl-9 pr-4`}
@@ -1088,7 +1196,60 @@ export const BankSoalView: React.FC = () => {
       {/* Tab 1: Questions Table */}
       {activeTab === 'daftar_soal' && (
         <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Ponsel: kartu per maqra, aksi selalu terlihat */}
+          <div className="md:hidden divide-y divide-slate-100" data-testid="bank-soal-mobile-cards">
+            {filteredQuestions.length === 0 ? (
+              <p className="p-8 text-center text-slate-500 text-[13px]">Tidak ada maqra yang cocok.</p>
+            ) : (
+              filteredQuestions.map((q, idx) => {
+                const assignedCount = participants.filter(
+                  (p) => p.questionId === q.id || !!p.assignedQuestions?.some((aq) => aq.questionId === q.id)
+                ).length;
+                const customTitle =
+                  q.title && q.surahName && !q.title.toLowerCase().includes(q.surahName.toLowerCase()) ? q.title : '';
+                return (
+                  <div key={`m-${q.id}-${idx}`} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className={ui.codeChip}>{q.code}</span>
+                        <p className="font-semibold text-sm text-slate-900 mt-1.5">{maqraFullLabel(q)}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {[customTitle, maqraPageLabel(q), q.branchName || q.branchAndLevel, q.stageName].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {q.status === 'Perlu Verifikasi' ? (
+                          <StatusPill tone="amber">Perlu verifikasi</StatusPill>
+                        ) : assignedCount > 0 ? (
+                          <StatusPill tone="green">Ditetapkan</StatusPill>
+                        ) : (
+                          <StatusPill tone="gray">Belum ditetapkan</StatusPill>
+                        )}
+                        {assignedCount > 0 && <p className="text-xs text-slate-500 mt-1">{assignedCount} peserta</p>}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <button type="button" onClick={() => handleOpenManualAssign(q)} className={`${ui.btnSmall} !h-10`}>
+                        Tetapkan
+                      </button>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => setPreviewQuestion(q)} className={`${ui.iconBtn} !w-10 !h-10`} title="Pratinjau Mushaf" aria-label="Pratinjau Mushaf">
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => handleOpenEdit(q)} className={`${ui.iconBtn} !w-10 !h-10`} title="Edit Maqra" aria-label="Edit Maqra">
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => setDeletingQuestion(q)} className={`${ui.iconBtnDanger} !w-10 !h-10`} title="Hapus Maqra" aria-label="Hapus Maqra">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
                 <tr>
@@ -1102,7 +1263,7 @@ export const BankSoalView: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-[13px]">
                 {filteredQuestions.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                    <td colSpan={5} className="p-8 text-center text-slate-500">
                       Tidak ada maqra yang cocok.
                     </td>
                   </tr>
@@ -1187,14 +1348,63 @@ export const BankSoalView: React.FC = () => {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </div>
       )}
 
       {/* Tab 2: Penetapan Soal Table (Satu Maqra Satu Baris) */}
       {activeTab === 'penetapan_soal' && (
         <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Ponsel: kartu per penetapan */}
+          <div className="md:hidden divide-y divide-slate-100" data-testid="penetapan-mobile-cards">
+            {assignedMaqraRows.length === 0 ? (
+              <p className="p-8 text-center text-slate-500 text-[13px]">Belum ada maqra yang ditetapkan.</p>
+            ) : (
+              assignedMaqraRows.map((row) => (
+                <div key={`m-${row.rowKey}`} className="p-4 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <span className={`${ui.lotteryNo} text-[15px] leading-6`}>{row.participantNo || '—'}</span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900 leading-6">{row.participantName}</p>
+                      <p className="text-xs text-slate-500">{[row.kafilahName, row.branchName, row.stageName].filter(Boolean).join(' · ')}</p>
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 rounded-md px-3 py-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={ui.codeChip}>{row.questionCode}</span>
+                      <span className="font-semibold text-[13px] text-slate-900">
+                        {row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">{(row.questionObj && maqraPageLabel(row.questionObj)) || row.pageDisplay}</p>
+                  </div>
+                  <div className="flex items-center justify-end gap-1">
+                    {row.questionObj && (
+                      <button type="button" onClick={() => setPreviewQuestion(row.questionObj!)} className={`${ui.iconBtn} !w-10 !h-10`} title="Pratinjau Mushaf" aria-label="Pratinjau Mushaf">
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeQuestionFromParticipant(row.participantId, row.questionId);
+                        setFeedbackMessage({
+                          type: 'success',
+                          text: `Penetapan maqra ${row.questionCode} telah dilepaskan dari peserta ${row.participantName}.`
+                        });
+                      }}
+                      className={`${ui.iconBtnDanger} !w-10 !h-10`}
+                      title="Lepas penetapan maqra"
+                      aria-label="Lepas penetapan maqra"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
                 <tr>
@@ -1208,7 +1418,7 @@ export const BankSoalView: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-[13px]">
                 {assignedMaqraRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                    <td colSpan={5} className="p-8 text-center text-slate-500">
                       Belum ada maqra yang ditetapkan.
                     </td>
                   </tr>
@@ -1269,7 +1479,7 @@ export const BankSoalView: React.FC = () => {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </div>
       )}
 
@@ -1282,7 +1492,7 @@ export const BankSoalView: React.FC = () => {
       {activeTab === 'riwayat_undian' && (
         <div className="space-y-4">
           {lotteryDrawLogs.length === 0 ? (
-            <div className="bg-white rounded-lg border border-slate-200 p-10 text-center text-slate-400 text-xs">
+            <div className="bg-white rounded-lg border border-slate-200 p-10 text-center text-slate-500 text-xs">
               Belum ada riwayat eksekusi undian maqra pada penyelenggaraan ini.
             </div>
           ) : (
@@ -1374,7 +1584,7 @@ export const BankSoalView: React.FC = () => {
                             key={`${log.id}-${r.participantId}-${i}`}
                             className="hover:bg-slate-50/50 transition-colors"
                           >
-                            <td className="px-5 py-2.5 text-slate-400">
+                            <td className="px-5 py-2.5 text-slate-500">
                               {i + 1}
                             </td>
                             <td className="px-5 py-2.5 font-semibold text-slate-900">
@@ -1479,7 +1689,7 @@ export const BankSoalView: React.FC = () => {
               <div>
                 <div className={`${ui.sectionLabel} mb-2`}>Sudah memiliki maqra ini · {owners.length}</div>
                 {owners.length === 0 ? (
-                  <p className="text-[13px] text-slate-400 rounded-lg border border-dashed border-slate-200 px-4 py-3">
+                  <p className="text-[13px] text-slate-500 rounded-lg border border-dashed border-slate-200 px-4 py-3">
                     Belum ada peserta yang memegang maqra ini di babak {q.stageName}.
                   </p>
                 ) : (
@@ -1514,20 +1724,20 @@ export const BankSoalView: React.FC = () => {
                 <div className={`${ui.sectionLabel} mb-2`}>Tambahkan peserta</div>
                 <div className="rounded-lg border border-slate-300 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 overflow-hidden">
                   <div className="flex items-center gap-2.5 px-3 h-11 border-b border-slate-100">
-                    <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                    <Search className="w-4 h-4 text-slate-500 shrink-0" />
                     <input
                       type="text"
                       value={manualAssignSearch}
                       onChange={(e) => setManualAssignSearch(e.target.value)}
-                      placeholder="Cari nama, kode, nomor undian, atau grup"
+                      placeholder="Cari nama, kode, nomor undian, atau kafilah"
                       aria-label="Cari peserta"
                       className="flex-1 min-w-0 text-sm bg-transparent outline-none placeholder:text-slate-400"
                     />
-                    <span className="text-xs text-slate-400 whitespace-nowrap">{manualAssignCandidates.length} peserta</span>
+                    <span className="text-xs text-slate-500 whitespace-nowrap">{manualAssignCandidates.length} peserta</span>
                   </div>
                   <div className="max-h-56 overflow-y-auto" role="listbox" aria-label="Calon peserta">
                     {candidates.length === 0 ? (
-                      <p className="px-4 py-5 text-center text-[13px] text-slate-400">
+                      <p className="px-4 py-5 text-center text-[13px] text-slate-500">
                         {manualAssignCandidates.length === 0
                           ? 'Belum ada peserta di cabang & babak ini.'
                           : 'Tidak ada peserta yang cocok.'}
@@ -1557,7 +1767,7 @@ export const BankSoalView: React.FC = () => {
                               </div>
                             </div>
                             {count === 0 ? (
-                              <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-amber-50 text-amber-700 text-[11.5px] font-semibold whitespace-nowrap">
+                              <span className="inline-flex items-center h-[22px] px-2 rounded-sm bg-amber-50 text-amber-700 text-xs font-semibold whitespace-nowrap">
                                 Belum ada maqra
                               </span>
                             ) : (
@@ -2089,7 +2299,7 @@ export const BankSoalView: React.FC = () => {
                   </div>
                   <div className="px-4 pt-3 pb-1">
                     <div className="relative">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                      <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3 pointer-events-none" />
                       <input
                         value={lotteryPartSearch}
                         onChange={(e) => setLotteryPartSearch(e.target.value)}
@@ -2101,7 +2311,7 @@ export const BankSoalView: React.FC = () => {
                   </div>
                   <div className="divide-y divide-slate-100">
                     {shownParts.length === 0 ? (
-                      <div className="p-5 text-center text-[13px] text-slate-400">Tidak ada peserta sesuai filter ini.</div>
+                      <div className="p-5 text-center text-[13px] text-slate-500">Tidak ada peserta sesuai filter ini.</div>
                     ) : (
                       shownParts.map((p, idx) => {
                         const isSelected = selectedParticipantIds.includes(p.id);
@@ -2152,7 +2362,7 @@ export const BankSoalView: React.FC = () => {
                     {eligibleLotteryQuestions.length > 6 && (
                       <div className="px-4 pt-3 pb-1">
                         <div className="relative">
-                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3 pointer-events-none" />
                           <input
                             value={lotteryPoolSearch}
                             onChange={(e) => setLotteryPoolSearch(e.target.value)}
@@ -2165,7 +2375,7 @@ export const BankSoalView: React.FC = () => {
                     )}
                     <div data-testid="lottery-question-pool-list" className="divide-y divide-slate-100">
                       {shownPool.length === 0 ? (
-                        <div className="p-5 text-center text-[13px] text-slate-400">
+                        <div className="p-5 text-center text-[13px] text-slate-500">
                           {blockedLotteryQuestions.length > 0 && eligibleLotteryQuestions.length === 0
                             ? 'Tidak ada maqra yang bisa diundi. Lihat keterangan di bawah.'
                             : 'Tidak ada maqra aktif sesuai filter ini.'}
@@ -2687,6 +2897,207 @@ export const BankSoalView: React.FC = () => {
           </div>
         </AppModal>
       )}
+
+      {/* Modal Import Nomor Undian (pola sama dengan Import Soal) */}
+      {isLotteryImportOpen && (
+        <AppModal
+          isOpen={isLotteryImportOpen}
+          onClose={() => setIsLotteryImportOpen(false)}
+          isBusy={isLotteryImporting}
+          title="Import Nomor Undian dari Excel"
+          subtitle="Cabang, babak, peserta, dan nomor kembar diperiksa sebelum disimpan."
+          size="md"
+          footerStart={
+            lotteryImportValidation && lotteryImportValidation.errors.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadImportErrorReport(lotteryImportValidation.errors, 'Error_Import_Nomor_Undian_MTQ.xlsx')
+                }
+                className={`${ui.btnSmallDanger} text-rose-700`}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh Laporan Baris Error ({lotteryImportValidation.errors.length})</span>
+              </button>
+            ) : undefined
+          }
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setIsLotteryImportOpen(false)}
+                className={ui.btnSecondary}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!lotteryImportValidation || lotteryImportValidation.validRows.length === 0 || isLotteryImporting}
+                onClick={() => void handleCommitLotteryImport()}
+                data-testid="commit-lottery-import-btn"
+                className={ui.btnPrimary}
+              >
+                {isLotteryImporting
+                  ? 'Mengimpor…'
+                  : lotteryImportValidation && lotteryImportValidation.validRows.length > 0
+                  ? `Simpan ${lotteryImportValidation.validRows.length} Nomor Undian`
+                  : 'Simpan'}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="px-5 py-5 border-2 border-dashed border-slate-200 rounded-lg flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <div className="w-12 h-12 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-6 h-6" />
+              </div>
+              <div className="flex-1 min-w-0 text-[13px] text-slate-600">
+                <p className="text-sm font-semibold text-slate-900 break-words">{lotteryImportFileName || 'Pilih file .xlsx atau .csv'}</p>
+                <p>Gunakan Template Undian. Isi kolom Nomor_Undian; baris yang kosong tidak diubah.</p>
+              </div>
+              <label className={`${ui.btnSecondary} shrink-0`}>
+                <Upload className="w-4 h-4" />
+                Pilih File
+                <input
+                  type="file"
+                  accept=".xlsx,.csv"
+                  onChange={(e) => {
+                    void handleLotteryFileChange(e);
+                    e.target.value = '';
+                  }}
+                  data-testid="lottery-excel-file-input"
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {lotteryImportValidation && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-3 text-xs">
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500 block">Total Baris Dibaca</span>
+                    <span className="text-base font-extrabold text-slate-900" data-testid="lottery-import-total">
+                      {lotteryImportValidation.totalRows}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                    <span className="text-emerald-700 block">Siap Disimpan</span>
+                    <span className="text-base font-extrabold text-emerald-900" data-testid="lottery-import-valid">
+                      {lotteryImportValidation.validRows.length}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200">
+                    <span className="text-rose-700 block">Baris Ditolak / Error</span>
+                    <span className="text-base font-extrabold text-rose-900" data-testid="lottery-import-invalid">
+                      {lotteryImportValidation.errors.length}
+                    </span>
+                  </div>
+                </div>
+
+                {(lotteryImportValidation.unchangedCount > 0 || lotteryImportValidation.skippedBlankCount > 0) && (
+                  <p className="text-xs text-slate-500" data-testid="lottery-import-skipped">
+                    {[
+                      lotteryImportValidation.unchangedCount > 0
+                        ? `${lotteryImportValidation.unchangedCount} baris sama dengan nomor sekarang`
+                        : '',
+                      lotteryImportValidation.skippedBlankCount > 0
+                        ? `${lotteryImportValidation.skippedBlankCount} baris tanpa nomor dilewati`
+                        : ''
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    .
+                  </p>
+                )}
+
+                {lotteryImportStartedStages.length > 0 && (
+                  <div
+                    className="px-3 py-2.5 rounded-lg border bg-amber-50 border-amber-200 text-xs text-amber-800 flex items-start gap-2"
+                    data-testid="lottery-import-started-warning"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                    <span>
+                      Penilaian sudah berjalan di {lotteryImportStartedStages.join(', ')}. Ubah nomor undian hanya untuk koreksi.
+                    </span>
+                  </div>
+                )}
+
+                {lotteryImportValidation.errors.length > 0 && (
+                  <div className="border border-rose-200 rounded-lg overflow-hidden">
+                    <div className="bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900 border-b border-rose-200">
+                      Detail Baris Ditolak ({lotteryImportValidation.errors.length})
+                    </div>
+                    <div className="divide-y divide-rose-100 text-[13px]">
+                      {lotteryImportValidation.errors.map((err, i) => (
+                        <div key={i} className="px-3 py-2 flex items-start gap-2 text-rose-800">
+                          <span className="font-bold shrink-0">Baris #{err.rowNumber}:</span>
+                          <span>
+                            <strong>{err.identifier}</strong> — {err.reasons.join(' ')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {lotteryImportValidation.validRows.length > 0 && (
+                  <div className="border border-slate-200 rounded-lg overflow-hidden">
+                    <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
+                      Pratinjau Nomor Undian ({lotteryImportValidation.validRows.length})
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-[13px]">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                          <tr>
+                            <th className="py-1.5 px-3">Nomor</th>
+                            <th className="py-1.5 px-3">Peserta</th>
+                            <th className="py-1.5 px-3">Cabang</th>
+                            <th className="py-1.5 px-3">Babak</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {lotteryImportValidation.validRows.slice(0, 20).map((r, i) => (
+                            <tr key={i}>
+                              <td className="py-1.5 px-3 whitespace-nowrap">
+                                {r.previousNumber ? (
+                                  <span className="text-slate-500 line-through mr-1.5">{r.previousNumber}</span>
+                                ) : null}
+                                <span className="font-mono font-bold text-emerald-700">{r.lotteryNumber}</span>
+                              </td>
+                              <td className="py-1.5 px-3 font-semibold text-slate-900">
+                                {r.participantName}
+                                <span className="block text-xs font-normal text-slate-500">{r.participantCode}</span>
+                              </td>
+                              <td className="py-1.5 px-3">{r.branchName}</td>
+                              <td className="py-1.5 px-3">{r.stageName}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </AppModal>
+      )}
+
+      <ConfirmDialog
+        isOpen={confirmLotteryStarted}
+        onClose={() => setConfirmLotteryStarted(false)}
+        onConfirm={() => void handleCommitLotteryImport()}
+        title="Simpan Nomor Undian?"
+        description={
+          <>
+            Penilaian sudah berjalan di <strong>{lotteryImportStartedStages.join(', ')}</strong>. Nomor undian peserta
+            akan diganti dan tercatat di log aktivitas.
+          </>
+        }
+        confirmLabel="Ya, Simpan"
+        variant="warning"
+        isLoading={isLotteryImporting}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(deletingQuestion)}

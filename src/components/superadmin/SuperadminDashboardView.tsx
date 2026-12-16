@@ -133,7 +133,7 @@ export const SuperadminDashboardView: React.FC = () => {
                 </div>
                 <h3 className="font-extrabold text-base text-slate-900 mt-2.5">{t.name}</h3>
                 <p className="text-xs text-slate-500 mt-1">{t.eventName}</p>
-                <p className="text-xs text-slate-400 mt-2">
+                <p className="text-xs text-slate-500 mt-2">
                   Wilayah: {t.region} · Periode: {t.period}
                 </p>
               </div>
@@ -187,7 +187,7 @@ export const SuperadminDashboardView: React.FC = () => {
                 </p>
                 <p className="text-slate-500 mt-0.5">{log.summary}</p>
               </div>
-              <span className="text-xs tabular-nums text-slate-400 shrink-0">
+              <span className="text-xs tabular-nums text-slate-500 shrink-0">
                 {log.timestamp}
               </span>
             </div>

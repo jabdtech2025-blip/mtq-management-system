@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import { TableScroll } from '../ui/TableScroll';
+import { groupLabelOf } from '../../utils/groupLabel';
 import {
   History,
   Search,
@@ -38,7 +40,7 @@ export const ActivityLogView: React.FC = () => {
     refreshSupabaseConnection
   } = useMtq();
 
-  const groupLabel = currentTenant?.groupLabel || 'Grup';
+  const groupLabel = groupLabelOf(currentTenant);
   const formatOutcomeLabel = (outcome: NormalizedLogEntry['outcome']) =>
     outcome === 'Error' ? 'Gagal' : outcome === 'Warning' ? 'Peringatan' : 'Berhasil';
 
@@ -258,7 +260,7 @@ export const ActivityLogView: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Search */}
         <div className="relative flex-[2] min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -282,9 +284,9 @@ export const ActivityLogView: React.FC = () => {
           className={`${ui.control} flex-1 sm:flex-none min-w-[150px] cursor-pointer`}
         >
           <option value="ALL">Semua Status</option>
-          <option value="Success">Hanya Berhasil</option>
-          <option value="Warning">Hanya Peringatan</option>
-          <option value="Error">Hanya Error / Ditolak</option>
+          <option value="Success">Berhasil</option>
+          <option value="Warning">Peringatan</option>
+          <option value="Error">Gagal / ditolak</option>
         </select>
 
         {/* Module Filter */}
@@ -323,7 +325,37 @@ export const ActivityLogView: React.FC = () => {
 
       {/* Log Table with Clean Wrapping & Sticky Header */}
       <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Ponsel: kartu per catatan */}
+        <div className="md:hidden divide-y divide-slate-100" data-testid="log-mobile-cards">
+          {paginatedLogs.length === 0 ? (
+            <p className="py-10 text-center text-slate-500 text-[13px]">Belum ada catatan yang cocok.</p>
+          ) : (
+            paginatedLogs.map((log) => {
+              const isErr = log.outcome === 'Error';
+              const isWarn = log.outcome === 'Warning';
+              const t = formatTimestampDisplay(log.timestamp);
+              return (
+                <button
+                  type="button"
+                  key={`m-${log.id}`}
+                  onClick={() => setSelectedLog(log)}
+                  className="w-full text-left p-4 space-y-1.5 hover:bg-slate-50 cursor-pointer"
+                  aria-label={`Lihat detail: ${auditActionLabel(log.action)}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-semibold text-sm text-slate-900 leading-snug">{auditActionLabel(log.action)}</p>
+                    <Badge variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}>{formatOutcomeLabel(log.outcome)}</Badge>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {[t && t !== '-' ? t : '', log.actorName].filter(Boolean).join(' · ')}
+                  </p>
+                  {log.summary && <p className="text-[13px] text-slate-600 line-clamp-2 break-words">{log.summary}</p>}
+                </button>
+              );
+            })
+          )}
+        </div>
+        <TableScroll className="hidden md:block">
           <table className="w-full min-w-[840px] text-left border-collapse text-[13px]">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
@@ -338,7 +370,7 @@ export const ActivityLogView: React.FC = () => {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {paginatedLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                  <td colSpan={6} className="py-10 text-center text-slate-500">
                     Belum ada catatan yang cocok.
                   </td>
                 </tr>
@@ -405,13 +437,13 @@ export const ActivityLogView: React.FC = () => {
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
 
         {/* Pagination Footer */}
         {totalPages > 1 && (
           <div className="px-3 py-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 bg-slate-50/50">
             <span>
-              Menampilkan {(currentPage - 1) * pageSize + 1} -{' '}
+              Menampilkan {(currentPage - 1) * pageSize + 1}–
               {Math.min(currentPage * pageSize, filteredLogs.length)} dari {filteredLogs.length} entri
             </span>
             <div className="flex items-center gap-1">

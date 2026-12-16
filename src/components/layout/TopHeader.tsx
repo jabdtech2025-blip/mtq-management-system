@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { registrationTitleOf } from '../../utils/groupLabel';
 import {
   Menu,
   Bell,
@@ -116,7 +117,7 @@ export const TopHeader: React.FC = () => {
     master_data: { section: 'Persiapan', title: 'Master Data & Rubrik' },
     user_management: { section: 'Persiapan', title: 'Pengguna & Hakim' },
     bank_soal: { section: 'Persiapan', title: 'Bank Soal & Maqra' },
-    kafilah: { section: 'Pendaftaran', title: 'Grup & Peserta' },
+    kafilah: { section: 'Pendaftaran', title: registrationTitleOf(currentTenant) },
     stage_management: { section: 'Pelaksanaan', title: 'Manajemen Babak' },
     penilaian_hakim: {
       section: currentUser.role === 'judge' ? 'Pelaksanaan Penilaian' : 'Pelaksanaan',
@@ -161,7 +162,7 @@ export const TopHeader: React.FC = () => {
 
           {/* Dynamic Breadcrumb Route */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm">
-            <span className="text-slate-400 hidden sm:inline truncate">
+            <span className="text-slate-500 hidden sm:inline truncate">
               {currentTenant?.name || 'MTQ'}
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-300 hidden sm:inline shrink-0" />
@@ -328,7 +329,7 @@ export const TopHeader: React.FC = () => {
                               <p className="font-semibold text-slate-800 text-xs truncate">
                                 {item.title}
                               </p>
-                              <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                              <span className="text-xs text-slate-500 tabular-nums shrink-0">
                                 {formatTimestampDisplay(item.timestamp)}
                               </span>
                             </div>

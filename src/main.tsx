@@ -55,6 +55,14 @@ if (liveCode) {
   document.head.appendChild(liveFonts);
 }
 
+if (landing || publicSlug) {
+  // Beranda & halaman publik memakai huruf yang sama dengan aplikasi (Plus Jakarta Sans)
+  const publicFonts = document.createElement('link');
+  publicFonts.rel = 'stylesheet';
+  publicFonts.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+  document.head.appendChild(publicFonts);
+}
+
 const Fallback = () => (
   <div
     role="status"

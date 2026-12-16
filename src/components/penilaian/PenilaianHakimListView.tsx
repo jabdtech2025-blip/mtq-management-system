@@ -1,10 +1,12 @@
+import { stageNamesForBranch } from '../../utils/stageOptions';
+import { TableScroll } from '../ui/TableScroll';
 import { stageBelongsToBranch } from '../../services/stageResolver';
 import { buildStageOrderLookup, sortParticipantsForDisplay, applyStageLotteryNumbers } from '../../utils/participantSort';
 import { buildViewFilterKey, readViewFilters, writeViewFilters } from '../../utils/viewFilterStorage';
 import { resolveRequiredJudgeIdsForStage } from '../../services/completion';
 import { selectAssignedJudges } from '../../utils/judgeAssignmentLabels';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Eye, ArrowRight, Info } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { PageHeader, Card, Input, Select, EmptyState } from '../ui';
 import { StatusPill } from '../ui/StatusPill';
@@ -62,17 +64,6 @@ export const PenilaianHakimListView: React.FC = () => {
     return Array.from(new Set(names));
   }, [cabangList, currentTenant.id]);
 
-  const tenantStageNames = useMemo(() => {
-    const ordered = (stages || [])
-      .filter((s) => (!s.tenantId || s.tenantId === currentTenant.id) && s.name)
-      .slice()
-      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
-    const names: string[] = [];
-    ordered.forEach((s) => {
-      if (!names.includes(s.name)) names.push(s.name);
-    });
-    return names;
-  }, [stages, currentTenant.id]);
 
   const tenantJudges = useMemo(() => {
     return users.filter((u) => u.role === 'judge' && u.tenantId === currentTenant.id);
@@ -90,6 +81,15 @@ export const PenilaianHakimListView: React.FC = () => {
   );
   const [stageFilter, setStageFilter] = useState<string>(
     () => readViewFilters(filterKey, DEFAULT_PENILAIAN_FILTERS).stageFilter || 'Semua Babak'
+  );
+  // Babak mengikuti cabang terpilih; satu nama babak tampil sekali
+  const tenantStageNames = useMemo(
+    () =>
+      stageNamesForBranch(
+        (stages || []).filter((s) => !s.tenantId || s.tenantId === currentTenant.id),
+        branchFilter
+      ),
+    [stages, currentTenant.id, branchFilter]
   );
   const [adminSelectedJudgeId, setAdminSelectedJudgeId] = useState<string>(() => {
     if (currentUser.role === 'judge') return currentUser.id;
@@ -376,6 +376,59 @@ export const PenilaianHakimListView: React.FC = () => {
     setCurrentView('penilaian_dual_panel');
   };
 
+  const isJudgeUser = currentUser.role === 'judge';
+
+  /** Tombol aksi per peserta. Admin hanya dapat melihat lembar (tidak mengisi nilai). */
+  const renderAction = (p: (typeof filteredParticipants)[number], variant: 'table' | 'card') => {
+    const isFinal = p.judgeStatus === 'finalized';
+    const isInProgress = p.judgeStatus === 'in_progress';
+    const big = variant === 'card' ? ' w-full !h-12 !text-[15px] !rounded-md' : '';
+    if (!isJudgeUser) {
+      if (isFinal || isInProgress) {
+        return (
+          <button type="button" onClick={() => handleOpenScoring(p.id)} className={`${ui.btnSmall}${big}`}>
+            <Eye className="w-4 h-4" aria-hidden="true" />
+            Lihat Lembar
+          </button>
+        );
+      }
+      return <span className="text-xs text-slate-500 whitespace-nowrap">Belum ada nilai</span>;
+    }
+    if (p.totalQuestions === 0) {
+      return (
+        <button type="button" disabled className={`${ui.btnSmall}${big}`} title="Peserta belum memiliki maqra pada babak ini">
+          Mulai Menilai
+        </button>
+      );
+    }
+    if (isFinal) {
+      return (
+        <button type="button" onClick={() => handleOpenScoring(p.id)} className={`${ui.btnSmall}${big}`}>
+          Lihat Lembar
+        </button>
+      );
+    }
+    return (
+      <button type="button" onClick={() => handleOpenScoring(p.id)} className={`${ui.btnSmallPrimary}${big}`}>
+        {isInProgress ? 'Lanjut Menilai' : 'Mulai Menilai'}
+        {variant === 'card' && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
+      </button>
+    );
+  };
+
+  const renderStatus = (p: (typeof filteredParticipants)[number]) =>
+    p.judgeStatus === 'no_maqra' ? (
+      <StatusPill tone="gray">Menunggu maqra</StatusPill>
+    ) : p.judgeStatus === 'finalized' ? (
+      <StatusPill tone="green">Selesai</StatusPill>
+    ) : p.judgeStatus === 'in_progress' ? (
+      <StatusPill tone="amber">{isJudgeUser ? 'Sedang menilai' : 'Sedang dinilai'}</StatusPill>
+    ) : p.coveredByOthers ? (
+      <StatusPill tone="blue">Dinilai hakim lain</StatusPill>
+    ) : (
+      <StatusPill tone="gray">Belum dimulai</StatusPill>
+    );
+
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
@@ -388,6 +441,15 @@ export const PenilaianHakimListView: React.FC = () => {
           </>
         }
       />
+
+      {!isJudgeUser && (
+        <div className="flex items-start gap-2.5 rounded-md border border-sky-200 bg-sky-50 px-3.5 py-3 text-[13px] text-sky-900" data-testid="monitoring-view-only-note">
+          <Info className="w-4 h-4 mt-0.5 shrink-0 text-sky-700" aria-hidden="true" />
+          <p>
+            <span className="font-semibold">Hanya melihat.</span> Nilai hanya dapat diisi oleh hakim yang ditugaskan. Admin dapat membuka lembar untuk memeriksa.
+          </p>
+        </div>
+      )}
 
       {/* Ringkasan */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -402,7 +464,7 @@ export const PenilaianHakimListView: React.FC = () => {
           <div key={label} className="bg-white rounded-lg border border-slate-200 px-4 py-3.5">
             <div className="text-xs font-semibold text-slate-500">{label}</div>
             <div className={`text-2xl font-extrabold tabular-nums mt-0.5 ${tone}`}>{value}</div>
-            <div className="text-xs text-slate-400">{sub}</div>
+            <div className="text-xs text-slate-500">{sub}</div>
           </div>
         ))}
       </div>
@@ -413,7 +475,7 @@ export const PenilaianHakimListView: React.FC = () => {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari nomor undian, nama peserta, atau grup..."
+          placeholder="Cari nomor undian, nama peserta, atau kafilah..."
           leftIcon={<Search className="w-4 h-4" />}
           containerClassName="flex-[2] min-w-[220px]"
         />
@@ -432,7 +494,7 @@ export const PenilaianHakimListView: React.FC = () => {
             }}
             aria-label="Pilih Dewan Hakim"
             title="Pilih Dewan Hakim"
-            containerClassName="flex-1 min-w-[180px]"
+            containerClassName="flex-1 min-w-[260px]"
           >
             {assignedJudges.map((j) => (
               <option key={j.id} value={j.id} title={j.name}>
@@ -449,11 +511,11 @@ export const PenilaianHakimListView: React.FC = () => {
           containerClassName="flex-1 min-w-[150px]"
         >
           <option value="Semua Status">Semua Status</option>
-          <option value="Berlangsung">Berlangsung</option>
-          <option value="Final">Final/Terkunci</option>
-          <option value="Menunggu">Menunggu</option>
-          <option value="Belum Dinilai Siapa Pun">Belum Dinilai Siapa Pun</option>
-          <option value="Dinilai Juri Lain">Sudah Dinilai Hakim Lain</option>
+          <option value="Berlangsung">Sedang dinilai</option>
+          <option value="Final">Selesai</option>
+          <option value="Menunggu">Belum dimulai</option>
+          <option value="Belum Dinilai Siapa Pun">Belum dinilai hakim mana pun</option>
+          <option value="Dinilai Juri Lain">Sudah dinilai hakim lain</option>
         </Select>
 
         <Select
@@ -512,7 +574,50 @@ export const PenilaianHakimListView: React.FC = () => {
             className="border-0 rounded-none"
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Ponsel: satu kartu per peserta, tombol aksi selalu terlihat */}
+          <div className="md:hidden divide-y divide-slate-100" data-testid="penilaian-mobile-cards">
+            {filteredParticipants.map((p, pIdx) => (
+              <div key={`m-${p.id}-${pIdx}`} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex items-start gap-2.5">
+                    <span className="font-bold text-[15px] text-emerald-800 tabular-nums font-mono leading-6">{p.lotteryNumber || '—'}</span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900 leading-6">{p.name}</p>
+                      <p className="text-xs text-slate-500">{[p.participantId, p.kafilahName].filter(Boolean).join(' · ')}</p>
+                      {(branchFilter === 'Semua Cabang' || stageFilter === 'Semua Babak') && (
+                        <p className="text-xs text-slate-500">{p.branchName} · {p.stageName}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right space-y-1">
+                    {renderStatus(p)}
+                    {p.judgeScore !== '--' && <p className="text-sm font-extrabold tabular-nums text-slate-900">{p.judgeScore}</p>}
+                  </div>
+                </div>
+                {p.totalQuestions > 0 ? (
+                  <div className="bg-slate-50 rounded-md px-3 py-2.5 space-y-1.5">
+                    {p.stageQuestions.map((raw, qIdx) => {
+                      const q = enrichMaqra(raw, bankQuestions);
+                      return (
+                        <p key={`${q.id || q.questionId}-${qIdx}`} className="text-[13px]">
+                          <span className="font-semibold text-slate-800">{maqraFullLabel(q)}</span>
+                          {maqraPageLabel(q) && <span className="text-slate-500"> · {maqraPageLabel(q)}</span>}
+                        </p>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">Maqra belum ditetapkan</p>
+                )}
+                {p.otherJudgeNames.length > 0 && p.judgeStatus !== 'no_maqra' && (
+                  <p className="text-xs text-slate-500">Dinilai juga: {p.otherJudgeNames.join(', ')}</p>
+                )}
+                <div>{renderAction(p, 'card')}</div>
+              </div>
+            ))}
+          </div>
+          <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse text-[13px] min-w-[860px]">
               <thead className="bg-slate-50 text-[11px] text-slate-500 font-bold uppercase tracking-[0.05em]">
                 <tr>
@@ -526,8 +631,6 @@ export const PenilaianHakimListView: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800">
                 {filteredParticipants.map((p, pIdx) => {
-                  const isFinal = p.judgeStatus === 'finalized';
-                  const isInProgress = p.judgeStatus === 'in_progress';
                   const maqraCountLabel = p.totalQuestions > 0 ? `${p.finalizedCount}/${p.totalQuestions} maqra` : '';
                   return (
                     <tr key={`${p.id}-${pIdx}`} className="hover:bg-slate-50/70 transition-colors align-top">
@@ -540,14 +643,14 @@ export const PenilaianHakimListView: React.FC = () => {
                           {[p.participantId, p.kafilahName].filter(Boolean).join(' · ')}
                         </p>
                         {(branchFilter === 'Semua Cabang' || stageFilter === 'Semua Babak') && (
-                          <p className="text-xs text-slate-400 mt-0.5">
+                          <p className="text-xs text-slate-500 mt-0.5">
                             {p.branchName} · {p.stageName}
                           </p>
                         )}
                       </td>
                       <td className="py-3 px-4">
                         {p.totalQuestions === 0 ? (
-                          <span className="text-slate-400">Belum ditetapkan</span>
+                          <span className="text-slate-500">Belum ditetapkan</span>
                         ) : (
                           <div className="space-y-2">
                             {p.stageQuestions.map((raw, qIdx) => {
@@ -565,20 +668,10 @@ export const PenilaianHakimListView: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        {p.judgeStatus === 'no_maqra' ? (
-                          <StatusPill tone="gray">Menunggu maqra</StatusPill>
-                        ) : isFinal ? (
-                          <StatusPill tone="green">Selesai</StatusPill>
-                        ) : isInProgress ? (
-                          <StatusPill tone="amber">Sedang menilai</StatusPill>
-                        ) : p.coveredByOthers ? (
-                          <StatusPill tone="blue">Dinilai hakim lain</StatusPill>
-                        ) : (
-                          <StatusPill tone="gray">Belum dimulai</StatusPill>
-                        )}
+                        {renderStatus(p)}
                         {maqraCountLabel && <p className="text-xs text-slate-500 mt-1">{maqraCountLabel}</p>}
                         {p.otherJudgeNames.length > 0 && p.judgeStatus !== 'no_maqra' && (
-                          <p className="mt-1 text-[11px] text-slate-500" data-testid="other-judges-note">
+                          <p className="mt-1 text-xs text-slate-500" data-testid="other-judges-note">
                             Dinilai juga: {p.otherJudgeNames.join(', ')}
                           </p>
                         )}
@@ -586,31 +679,14 @@ export const PenilaianHakimListView: React.FC = () => {
                       <td className="py-3 px-4 text-right font-extrabold text-sm tabular-nums text-slate-900 whitespace-nowrap">
                         {p.judgeScore === '--' ? <span className="text-slate-300 font-normal">—</span> : p.judgeScore}
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        {p.totalQuestions === 0 ? (
-                          <button type="button" disabled className={ui.btnSmall} title="Peserta belum memiliki maqra pada babak ini">
-                            Mulai Menilai
-                          </button>
-                        ) : isInProgress ? (
-                          <button type="button" onClick={() => handleOpenScoring(p.id)} className={ui.btnSmallPrimary}>
-                            Lanjut Menilai
-                          </button>
-                        ) : isFinal ? (
-                          <button type="button" onClick={() => handleOpenScoring(p.id)} className={ui.btnSmall}>
-                            Lihat Lembar
-                          </button>
-                        ) : (
-                          <button type="button" onClick={() => handleOpenScoring(p.id)} className={ui.btnSmallPrimary}>
-                            Mulai Menilai
-                          </button>
-                        )}
-                      </td>
+                      <td className="py-3 px-4 text-right">{renderAction(p, 'table')}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
+          </>
         )}
       </Card>
     </div>

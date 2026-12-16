@@ -24,6 +24,7 @@ export const DemoAccountModal: React.FC = () => {
     setCurrentUserId,
     isDemoAccountModalOpen,
     setIsDemoAccountModalOpen,
+    setIsSidebarOpen,
     setCurrentView,
     setTenantId,
     currentTenant,
@@ -60,6 +61,8 @@ export const DemoAccountModal: React.FC = () => {
       setCurrentView(selected.role === 'judge' ? 'penilaian_hakim' : 'dashboard');
     }
 
+    // Di ponsel/tablet, menu samping (drawer) ditutup agar halaman akun baru langsung terlihat
+    setIsSidebarOpen(false);
     close();
   };
 

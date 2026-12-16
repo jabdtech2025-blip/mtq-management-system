@@ -178,7 +178,7 @@ export const StageManagementView: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono tabular-nums text-xs font-bold text-slate-400">
+                    <span className="font-mono tabular-nums text-xs font-bold text-slate-500">
                       TAHAP 0{stg.order}
                     </span>
                     <Badge

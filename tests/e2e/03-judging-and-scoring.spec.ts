@@ -14,9 +14,10 @@ test.describe('E2E: Lembar Penilaian Dewan Hakim, Dual Panel & Anotasi Mushaf', 
     // Verifikasi statistik penugasan penilaian
     await expect(page.getByText(/Ditugaskan/i).first()).toBeVisible();
 
-    // Verifikasi tombol buka penilaian untuk peserta
-    const openScoringBtns = page.getByRole('button', { name: /Mulai Menilai|Lanjut Menilai|Lihat Lembar/i });
-    await expect(openScoringBtns.first()).toBeVisible();
+    // Admin hanya memantau: tidak ada tombol mengisi nilai; lembar yang sudah ada nilainya dapat dilihat
+    await expect(page.getByTestId('monitoring-view-only-note')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Mulai Menilai|Lanjut Menilai/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Lihat Lembar/i }).or(page.locator('main table').getByText('Belum ada nilai')).first()).toBeVisible();
   });
 
   test('02. Antarmuka Dual Panel: Mushaf Digital & Lembar Penilaian Hakim', async ({ page }) => {
@@ -84,7 +85,11 @@ test.describe('E2E: Lembar Penilaian Dewan Hakim, Dual Panel & Anotasi Mushaf', 
   });
 
   test('04. Navigasi Kembali ke Rekap Nilai Babak', async ({ page }) => {
-    await page.getByRole('button', { name: /Monitoring Penilaian/i }).first().click();
+    // Lembar dibuka oleh hakim (admin hanya dapat melihat lembar yang sudah berisi nilai)
+    await page.getByRole('button', { name: /Ganti/i }).first().click();
+    const judgeBtn = page.locator('button:has-text("KH. Ahmad Dahlan")').first();
+    await judgeBtn.scrollIntoViewIfNeeded();
+    await judgeBtn.click({ force: true });
     await page.getByRole('button', { name: /Mulai Menilai|Lanjut Menilai|Lihat Lembar/i }).first().click();
 
     // Klik tombol navigasi ke Rekap Nilai

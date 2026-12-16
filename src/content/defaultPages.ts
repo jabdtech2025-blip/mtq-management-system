@@ -72,8 +72,8 @@ Butuh bantuan? Hubungi panitia penyelenggara atau ${CONTACT_EMAIL}.`
     bodyMd: `## Urutan kerja yang disarankan
 1. **Master Data & Rubrik** — siapkan cabang (golongan dan jenis kelamin menjadi bagian dari nama cabang, mis. Tilawah Anak Putra), babak, rubrik, dan kategori kesalahan sesuai juknis.
 2. **Pengguna & Hakim** — undang admin dan dewan hakim melalui email.
-3. **Grup & Peserta** — daftarkan peserta per kafilah/utusan (manual atau impor Excel), lalu verifikasi berkas.
-4. **Bank Soal & Maqra** — siapkan maqra dan lakukan undian; hasil undian tercatat permanen.
+3. **Kafilah & Peserta** — daftarkan peserta per kafilah/utusan (manual atau impor Excel), lalu verifikasi berkas.
+4. **Bank Soal & Maqra** — siapkan maqra dan atur nomor undian per babak (undian, isi manual, atau impor Excel); hasil undian tercatat permanen.
 5. **Manajemen Babak** — atur kuota kelulusan, jumlah juara babak final, dan **penugasan hakim per babak dan per bidang**.
 6. **Monitoring Penilaian** dan **Rekap Nilai Real-Time** — pantau kelengkapan penilaian. Rekap diperbarui otomatis.
 7. **Hasil & Kelulusan** — sahkan hasil babak. Seri yang menentukan (batas kuota atau posisi juara di final) wajib diputuskan dalam **sidang pleno**.

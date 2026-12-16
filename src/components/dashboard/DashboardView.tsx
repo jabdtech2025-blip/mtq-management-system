@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { groupLabelOf } from '../../utils/groupLabel';
 import { applyStageLotteryNumbers, filterParticipantsInActiveStages } from '../../utils/participantSort';
 import {
   Users,
@@ -14,6 +15,7 @@ import { formatTimestampDisplay } from '../../utils/dateTime';
 import { StatCard, Card, Button, Badge, PageHeader } from '../ui';
 import { requestMasterDataTab } from '../../utils/masterDataTab';
 import { ui } from '../ui/formStyles';
+import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -29,6 +31,7 @@ export const DashboardView: React.FC = () => {
     activityLogs,
     getParticipantProgress,
     questions,
+    getParticipantStageQuestions,
     stages
   } = useMtq();
   // Nomor undian yang tampil = hasil undian babak (bila sudah diundi)
@@ -45,7 +48,7 @@ export const DashboardView: React.FC = () => {
   const tenantStages = stages.filter((s) => s.tenantId === currentTenant.id);
   const finalizedStageCount = tenantStages.filter((s) => s.isFinalized).length;
 
-  const groupLabel = currentTenant?.groupLabel || 'Grup';
+  const groupLabel = groupLabelOf(currentTenant);
   const totalUniqueParticipants = tenantParticipants.length;
   const totalStageParticipations = tenantStageParticipations.length;
   const totalKafilah = tenantKafilahs.length;
@@ -105,6 +108,16 @@ export const DashboardView: React.FC = () => {
 
     return tenantParticipants[0] || null;
   }, [activeStageParticipants, assessments, currentTenant.id, getParticipantProgress, selectedParticipantId]);
+
+  // Maqra peserta yang sedang dinilai, format DESIGN.md: "QS. Maryam (19): 1–15 · Hal. 305–306"
+  const ongoingMaqraLabels = React.useMemo(() => {
+    if (!ongoingParticipant) return [] as string[];
+    const items = getParticipantStageQuestions(ongoingParticipant.id, ongoingParticipant.stageName) || [];
+    return items.map((raw) => {
+      const q = enrichMaqra(raw, questions);
+      return [maqraFullLabel(q), maqraPageLabel(q)].filter(Boolean).join(' · ');
+    });
+  }, [ongoingParticipant, getParticipantStageQuestions, questions]);
 
   const handleOpenActiveScoring = () => {
     if (ongoingParticipant) {
@@ -172,9 +185,16 @@ export const DashboardView: React.FC = () => {
                 <h3 className="text-2xl font-extrabold text-white">
                   {ongoingParticipant.name}
                 </h3>
-                <p className="text-xs text-emerald-200/90 pt-1">
-                  {ongoingParticipant.kafilahName} · {ongoingParticipant.branchName} · {ongoingParticipant.assignedMaqra}
+                <p className="text-[13px] text-emerald-100/90 pt-1">
+                  {[ongoingParticipant.kafilahName, ongoingParticipant.branchName].filter(Boolean).join(' · ')}
                 </p>
+                {ongoingMaqraLabels.length > 0 && (
+                  <div className="mt-3 inline-flex flex-col gap-1 rounded-md bg-white/10 border border-white/15 px-3 py-2">
+                    {ongoingMaqraLabels.map((label) => (
+                      <p key={label} className="text-sm font-semibold text-white tabular-nums">{label}</p>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-2">
@@ -225,7 +245,7 @@ export const DashboardView: React.FC = () => {
             <div className="space-y-2">
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
                 <span className="font-medium text-slate-700">Babak Aktif:</span>
-                <span className="font-bold text-emerald-800">{ongoingParticipant?.stageName || '-'}</span>
+                <span className="font-bold text-emerald-800">{ongoingParticipant?.stageName || '—'}</span>
               </div>
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs flex justify-between items-center">
                 <span className="font-medium text-slate-700">Babak Disahkan:</span>
@@ -262,7 +282,7 @@ export const DashboardView: React.FC = () => {
       <Card>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-slate-400" />
+            <Clock className="w-4 h-4 text-slate-500" />
             <h3 className="font-bold text-sm text-slate-900">
               Aktivitas Penilaian & Penyimpanan Terbaru
             </h3>
@@ -270,9 +290,10 @@ export const DashboardView: React.FC = () => {
           <button
             type="button"
             onClick={() => setCurrentView('log_aktivitas')}
-            className="text-xs font-bold text-emerald-800 hover:text-emerald-950 hover:underline cursor-pointer transition-colors"
+            className={ui.btnSmall}
           >
-            Lihat Semua Log Aktivitas →
+            Lihat Semua Log Aktivitas
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -290,7 +311,7 @@ export const DashboardView: React.FC = () => {
                 const statusLabel = a.status === 'finalized' ? 'Finalisasi Nilai Dewan Hakim' : 'Penyimpanan Lembar Penilaian';
                 const maqraCode = a.questionId ? questions.find((q) => q.id === a.questionId)?.code : undefined;
                 const contextLabel = [maqraCode, a.stageName].filter(Boolean).join(' · ');
-                const desc = `Hakim ${a.judgeName} (${a.judgeField}) - Nilai Akhir: ${a.finalScore.toFixed(2)} poin untuk ${partName}${contextLabel ? ` · ${contextLabel}` : ''}.`;
+                const desc = `Hakim ${a.judgeName} (${a.judgeField}) · Nilai Akhir: ${a.finalScore.toFixed(2)} poin untuk ${partName}${contextLabel ? ` · ${contextLabel}` : ''}.`;
                 const ts = a.finalizedAt || a.lastUpdated || 'Baru saja';
 
                 list.push({
@@ -332,7 +353,7 @@ export const DashboardView: React.FC = () => {
                   <p className="font-bold text-slate-800">{log.title}</p>
                   <p className="text-slate-600 mt-0.5">{log.description}</p>
                 </div>
-                <span className="text-xs tabular-nums text-slate-400 shrink-0">
+                <span className="text-xs tabular-nums text-slate-500 shrink-0">
                   {formatTimestampDisplay(log.timestamp)}
                 </span>
               </div>

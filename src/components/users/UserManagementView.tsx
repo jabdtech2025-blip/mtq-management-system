@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TableScroll } from '../ui/TableScroll';
 import {
   Users,
   UserPlus,
@@ -221,120 +222,10 @@ export const UserManagementView: React.FC = () => {
     });
   };
 
-  return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      <PageHeader
-        title="Pengguna & Hakim"
-        description={`${tenantUsers.length} akun · ${currentTenant.name}`}
-        actions={
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className={ui.btnPrimary}
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Tambah Pengguna</span>
-          </button>
-        }
-      />
 
-      {operationBanner && (
-        <div
-          className={`rounded-lg px-4 py-3 flex items-center justify-between gap-3 text-[13px] border ${
-            operationBanner.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : operationBanner.type === 'warning'
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
-              : 'bg-rose-50 border-rose-200 text-rose-900'
-          }`}
-        >
-          <span>{operationBanner.message}</span>
-          <button
-            type="button"
-            onClick={() => setOperationBanner(null)}
-            className="text-slate-500 hover:text-slate-800 font-bold px-2 py-0.5 cursor-pointer"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-[2] min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Cari nama, username, email, atau bidang"
-            placeholder="Cari nama, username, email, atau bidang"
-            className={`${ui.input} pl-9 pr-4`}
-          />
-        </div>
-
-        <select aria-label="Filter peran"
-          value={selectedRoleFilter}
-          onChange={(e) => setSelectedRoleFilter(e.target.value)}
-          className={`${ui.control} flex-1 sm:max-w-xs min-w-[180px] cursor-pointer`}
-        >
-          <option value="Semua Peran">Semua Peran</option>
-          <option value="Admin">Admin MTQ</option>
-          <option value="Hakim">Dewan Hakim</option>
-        </select>
-
-        {(searchQuery.trim() || selectedRoleFilter !== 'Semua Peran') && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedRoleFilter('Semua Peran');
-            }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
-          >
-            Reset
-          </button>
-        )}
-      </div>
-
-      {/* Users Table */}
-      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px] text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
-              <tr>
-                <th className="px-5 py-2.5">Nama</th>
-                <th className="px-4 py-2.5">Username</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Peran</th>
-                <th className="px-4 py-2.5">Penugasan</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredUsers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">
-                    Tidak ada akun yang sesuai.
-                  </td>
-                </tr>
-              ) : (
-                filteredUsers.map((u, idx) => {
-                  const provStatus =
-                    u.provisioningStatus || (u.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif');
-                  return (
-                    <tr key={`${u.id}-${idx}`} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3">
-                        <p className="font-semibold text-slate-900">{u.name}</p>
-                        {u.mimbarLocation && (
-                          <p className="text-xs text-slate-400 mt-0.5">{u.mimbarLocation}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        <p>{u.username}</p>
-                        {u.email && <p className="text-xs text-slate-500">{u.email}</p>}
-                      </td>
-                      <td className="px-4 py-3">
+  const userProvStatus = (u: (typeof filteredUsers)[number]) =>
+    u.provisioningStatus || (u.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif');
+  const renderUserRole = (u: (typeof filteredUsers)[number]) => (<>
                         <Badge
                           variant={
                             u.role === 'superadmin'
@@ -350,8 +241,8 @@ export const UserManagementView: React.FC = () => {
                             ? 'Admin MTQ'
                             : u.judgeCategory || 'Dewan Hakim'}
                         </Badge>
-                      </td>
-                      <td className="px-4 py-3">
+                      </>);
+  const renderUserAssignments = (u: (typeof filteredUsers)[number]) => (<>
                         {u.role === 'judge' ? (
                           (() => {
                             const labels = assignmentsByJudge.get(u.id) || [];
@@ -360,7 +251,7 @@ export const UserManagementView: React.FC = () => {
                                 <div>
                                   <Badge variant="warning">Belum ditugaskan</Badge>
                                   {u.judgeField && (
-                                    <p className="text-xs text-slate-400 mt-1">Bidang akun: {u.judgeField}</p>
+                                    <p className="text-xs text-slate-500 mt-1">Bidang akun: {u.judgeField}</p>
                                   )}
                                 </div>
                               );
@@ -391,8 +282,8 @@ export const UserManagementView: React.FC = () => {
                         ) : (
                           <span className="text-slate-300">—</span>
                         )}
-                      </td>
-                      <td className="px-4 py-3">
+                      </>);
+  const renderUserStatus = (u: (typeof filteredUsers)[number], provStatus: string) => (<>
                         <div className="space-y-1">
                           <Badge
                             variant={
@@ -414,8 +305,8 @@ export const UserManagementView: React.FC = () => {
                             </p>
                           )}
                         </div>
-                      </td>
-                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                      </>);
+  const renderUserActions = (u: (typeof filteredUsers)[number], provStatus: string) => (<>
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {provStatus === 'Gagal / Perlu Tindakan Admin' && (
                             <button
@@ -497,14 +388,159 @@ export const UserManagementView: React.FC = () => {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
+                      </>);
+
+  return (
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Pengguna & Hakim"
+        description={`${tenantUsers.length} akun · ${currentTenant.name}`}
+        actions={
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className={ui.btnPrimary}
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Tambah Pengguna</span>
+          </button>
+        }
+      />
+
+      {operationBanner && (
+        <div
+          className={`rounded-lg px-4 py-3 flex items-center justify-between gap-3 text-[13px] border ${
+            operationBanner.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : operationBanner.type === 'warning'
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
+          }`}
+        >
+          <span>{operationBanner.message}</span>
+          <button
+            type="button"
+            onClick={() => setOperationBanner(null)}
+            className="text-slate-500 hover:text-slate-800 font-bold px-2 py-0.5 cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-[2] min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari nama, username, email, atau bidang"
+            placeholder="Cari nama, username, email, atau bidang"
+            className={`${ui.input} pl-9 pr-4`}
+          />
+        </div>
+
+        <select aria-label="Filter peran"
+          value={selectedRoleFilter}
+          onChange={(e) => setSelectedRoleFilter(e.target.value)}
+          className={`${ui.control} flex-1 sm:max-w-xs min-w-[180px] cursor-pointer`}
+        >
+          <option value="Semua Peran">Semua Peran</option>
+          <option value="Admin">Admin MTQ</option>
+          <option value="Hakim">Dewan Hakim</option>
+        </select>
+
+        {(searchQuery.trim() || selectedRoleFilter !== 'Semua Peran') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedRoleFilter('Semua Peran');
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+
+      {/* Users Table */}
+      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+        {/* Ponsel: kartu per akun */}
+        <div className="md:hidden divide-y divide-slate-100" data-testid="users-mobile-cards">
+          {filteredUsers.length === 0 ? (
+            <p className="p-8 text-center text-slate-500 text-[13px]">Tidak ada akun yang sesuai.</p>
+          ) : (
+            filteredUsers.map((u, idx) => {
+              const provStatus = userProvStatus(u);
+              return (
+                <div key={`m-${u.id}-${idx}`} className="p-4 space-y-3 text-[13px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900">{u.name}</p>
+                      <p className="text-xs text-slate-500 mt-0.5 break-all">{[u.username, u.email].filter(Boolean).join(' · ')}</p>
+                      {u.mimbarLocation && <p className="text-xs text-slate-500">{u.mimbarLocation}</p>}
+                    </div>
+                    <div className="shrink-0">{renderUserRole(u)}</div>
+                  </div>
+                  {u.role === 'judge' && <div>{renderUserAssignments(u)}</div>}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>{renderUserStatus(u, provStatus)}</div>
+                    <div className="[&_button]:min-h-10 [&_button]:min-w-10">{renderUserActions(u, provStatus)}</div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+        <TableScroll className="hidden md:block">
+          <table className="w-full text-left border-collapse min-w-[780px] text-[13px]">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+              <tr>
+                <th className="px-5 py-2.5">Nama</th>
+                <th className="px-4 py-2.5">Username</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Peran</th>
+                <th className="px-4 py-2.5">Penugasan</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
+                <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-slate-500">
+                    Tidak ada akun yang sesuai.
+                  </td>
+                </tr>
+              ) : (
+                filteredUsers.map((u, idx) => {
+                  const provStatus =
+                    u.provisioningStatus || (u.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif');
+                  return (
+                    <tr key={`${u.id}-${idx}`} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3">
+                        <p className="font-semibold text-slate-900">{u.name}</p>
+                        {u.mimbarLocation && (
+                          <p className="text-xs text-slate-500 mt-0.5">{u.mimbarLocation}</p>
+                        )}
                       </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        <p>{u.username}</p>
+                        {u.email && <p className="text-xs text-slate-500">{u.email}</p>}
+                      </td>
+                      <td className="px-4 py-3">{renderUserRole(u)}</td>
+                      <td className="px-4 py-3">{renderUserAssignments(u)}</td>
+                      <td className="px-4 py-3">{renderUserStatus(u, provStatus)}</td>
+                      <td className="px-5 py-3 text-right whitespace-nowrap">{renderUserActions(u, provStatus)}</td>
                     </tr>
                   );
                 })
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </div>
 
       {/* Add / Edit User Modal */}

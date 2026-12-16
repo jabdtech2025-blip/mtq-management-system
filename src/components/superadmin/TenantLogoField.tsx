@@ -87,7 +87,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
               onError={() => setPreviewBroken(true)}
             />
           ) : (
-            <span className="text-xs text-slate-400 text-center px-1">
+            <span className="text-xs text-slate-500 text-center px-1">
               {previewBroken ? 'Gambar tidak dapat dimuat' : 'Belum ada logo'}
             </span>
           )}

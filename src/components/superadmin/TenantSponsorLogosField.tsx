@@ -71,7 +71,7 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
   return (
     <div data-testid="tenant-sponsor-logos">
       <label className={ui.label}>
-        Logo Pendukung (bawah layar Live) <span className="font-normal text-slate-400">· maks. {SPONSOR_LOGO_MAX}</span>
+        Logo Pendukung (bawah layar Live) <span className="font-normal text-slate-500">· maks. {SPONSOR_LOGO_MAX}</span>
       </label>
 
       {value.length > 0 && (

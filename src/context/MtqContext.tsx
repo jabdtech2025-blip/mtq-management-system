@@ -1,4 +1,5 @@
 import { validateStageLotteryEntries } from '../utils/stageLottery';
+import { nowWibLabel } from '../utils/dateTime';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { canSuperviseTenant, resolveSuperadminTargetTenant } from '../utils/superadminGuard';
 import {
@@ -91,7 +92,8 @@ import {
   fisherYatesShuffle,
   ParsedParticipantImportRow,
   ParsedQuestionImportRow,
-  ParsedKafilahImportRow
+  ParsedKafilahImportRow,
+  ParsedLotteryImportRow
 } from '../utils/excelHelper';
 
 export type ViewType =
@@ -307,6 +309,10 @@ interface MtqContextType {
   deleteQuestion: (id: string) => { success: boolean; message: string };
   importQuestionsBatch: (
     rows: ParsedQuestionImportRow[]
+  ) => Promise<{ total: number; succeeded: number; failed: number; errors: string[] }>;
+  /** Import Nomor Undian dari Excel: disimpan per babak lewat setStageLotteryNumbers (aturan & audit sama dengan atur manual). */
+  importLotteryNumbersBatch: (
+    rows: ParsedLotteryImportRow[]
   ) => Promise<{ total: number; succeeded: number; failed: number; errors: string[] }>;
   importKafilahsBatch: (
     rows: ParsedKafilahImportRow[]
@@ -1507,8 +1513,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await refreshSupabaseConnection();
   };
 
-  const getWibTime = () =>
-    new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+  // Selalu zona Asia/Jakarta (bukan zona perangkat) dan lengkap dengan tanggal
+  const getWibTime = () => nowWibLabel();
 
   // Superadmin Workspace Mode Flag
   const isSuperadminWorkspaceMode =
@@ -4530,7 +4536,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteKafilah = (id: string): { success: boolean; message: string } => {
     const existing = kafilahs.find((k) => k.id === id && k.tenantId === currentTenantId);
     if (!existing) {
-      return { success: false, message: 'Grup/Kafilah tidak ditemukan.' };
+      return { success: false, message: 'Kafilah tidak ditemukan.' };
     }
     const activeMembers = participants.filter(
       (p) => p.tenantId === currentTenantId && p.kafilahId === id
@@ -4538,7 +4544,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (activeMembers > 0) {
       return {
         success: false,
-        message: `Grup "${existing.name}" masih memiliki ${activeMembers} peserta terdaftar. Hapus atau pindahkan peserta terlebih dahulu sebelum menghapus grup.`
+        message: `Kafilah "${existing.name}" masih memiliki ${activeMembers} peserta terdaftar. Hapus atau pindahkan peserta terlebih dahulu sebelum menghapus kafilah.`
       };
     }
 
@@ -4561,7 +4567,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     return {
       success: true,
-      message: `Grup "${existing.name}" berhasil dihapus.`
+      message: `Kafilah "${existing.name}" berhasil dihapus.`
     };
   };
 
@@ -5314,7 +5320,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const codeKey = row.code.trim().toUpperCase();
       if (seen.has(codeKey)) {
         failed += 1;
-        errors.push(`${row.code}: Kode grup duplikat di dalam berkas.`);
+        errors.push(`${row.code}: Kode kafilah duplikat di dalam berkas.`);
         continue;
       }
       seen.add(codeKey);
@@ -6397,6 +6403,37 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       message: `${changedRows.length} nomor undian babak ${stage.name} tersimpan.`,
       changed: changedRows.length
     };
+  };
+
+  // Import Nomor Undian (Bank Soal & Maqra → Import). Bentuk hasil sama dengan import...Batch lainnya.
+  // Satu babak = satu panggilan setStageLotteryNumbers, sehingga cek nomor kembar, kunci babak yang sudah
+  // disahkan, dan log audit (LOTTERY_MANUAL_SET) sama persis dengan atur manual.
+  const importLotteryNumbersBatch = async (
+    rows: ParsedLotteryImportRow[]
+  ): Promise<{ total: number; succeeded: number; failed: number; errors: string[] }> => {
+    let succeeded = 0;
+    let failed = 0;
+    const errors: string[] = [];
+    const byStage = new Map<string, ParsedLotteryImportRow[]>();
+    rows.forEach((r) => byStage.set(r.stageId, [...(byStage.get(r.stageId) || []), r]));
+    for (const [stageId, stageRows] of byStage) {
+      const label = `${stageRows[0].stageName} (${stageRows[0].branchName})`;
+      try {
+        const res = await setStageLotteryNumbers(
+          stageId,
+          stageRows.map((r) => ({ stageParticipationId: r.stageParticipationId, lotteryNumber: r.lotteryNumber }))
+        );
+        if (res.success) succeeded += stageRows.length;
+        else {
+          failed += stageRows.length;
+          errors.push(`${label}: ${friendlySyncError(res.message)}`);
+        }
+      } catch (err) {
+        failed += stageRows.length;
+        errors.push(`${label}: ${err instanceof Error ? err.message : 'Gagal menyimpan ke database'}`);
+      }
+    }
+    return { total: rows.length, succeeded, failed, errors };
   };
 
   const drawLotteryServer = async (options: {
@@ -8870,6 +8907,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateQuestion,
         deleteQuestion,
         importQuestionsBatch,
+        importLotteryNumbersBatch,
         importKafilahsBatch,
         assignMaqraToParticipant,
         addQuestionToParticipant,

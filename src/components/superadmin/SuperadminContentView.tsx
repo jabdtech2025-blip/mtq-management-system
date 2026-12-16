@@ -370,7 +370,7 @@ const LandingEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
       <div className="sticky top-[61px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-sm">
         <p className="m-0 text-xs sm:text-sm text-slate-600">
           Kolom yang dikosongkan memakai teks/gambar <strong>bawaan</strong>. Gambar hanya lewat URL (https:// atau path situs).
-          {updatedAt && <span className="text-slate-400"> · Terakhir disimpan {new Date(updatedAt).toLocaleString('id-ID')}</span>}
+          {updatedAt && <span className="text-slate-500"> · Terakhir disimpan {new Date(updatedAt).toLocaleString('id-ID')}</span>}
         </p>
         <div className="flex flex-wrap gap-2">
           <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">

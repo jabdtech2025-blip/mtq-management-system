@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { formatDeduction } from '../../utils/numberFormat';
 import { applyStageLotteryNumbers } from '../../utils/participantSort';
 import {
   ArrowLeft,
@@ -599,7 +600,7 @@ export const PenilaianDualPanelView: React.FC = () => {
           onClick={() => setCurrentView('kafilah')}
           className={`${ui.btnPrimary} mt-4`}
         >
-          Ke Manajemen Grup & Peserta
+          Ke Manajemen Kafilah & Peserta
         </button>
       </div>
     );
@@ -646,7 +647,7 @@ export const PenilaianDualPanelView: React.FC = () => {
           }`}
         >
           {/* Mushaf Canvas Toolbar */}
-          <div className="h-12 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 z-20 overflow-x-auto">
+          <div className="h-12 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 z-20 overflow-x-auto overflow-y-hidden">
             {/* Left Tools Group: Page Navigation & Zoom */}
             <div className="flex items-center gap-2 shrink-0">
               <div className="flex items-center gap-0.5 bg-white border border-slate-200 rounded-md p-0.5 shadow-sm">
@@ -1082,7 +1083,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                 <span className="text-sm text-slate-500 tabular-nums font-semibold">/ 100</span>
               </div>
               <p className="text-xs text-slate-600 mt-1 tabular-nums">
-                Total Pengurangan: <span className="font-bold text-rose-700">-{totalDeductions.toFixed(2)} poin</span>
+                Total Pengurangan: <span className={`font-bold ${totalDeductions > 0 ? 'text-rose-700' : 'text-slate-600'}`}>{formatDeduction(totalDeductions)} poin</span>
               </p>
               {currentAssessment?.fieldScores && Object.keys(currentAssessment.fieldScores).length > 0 && (
                 <div className="grid grid-cols-2 gap-1.5 mt-2.5 pt-2 border-t border-slate-200">
@@ -1138,7 +1139,6 @@ export const PenilaianDualPanelView: React.FC = () => {
                       currentAssessment?.deductions?.[cat.id] ??
                       liveScoreCalc?.deductions?.[cat.id] ??
                       count * cat.defaultDeduction;
-                    const pts = exactDeduction.toFixed(2);
 
                     return (
                       <div
@@ -1151,7 +1151,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                               {cat.name}
                             </span>
                             <span className="text-xs font-medium text-slate-500 tabular-nums">
-                              (-{cat.defaultDeduction.toFixed(2)}/kesalahan)
+                              {formatDeduction(cat.defaultDeduction)}/kesalahan
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 leading-normal line-clamp-1 mt-0.5" title={cat.scope}>
@@ -1165,8 +1165,8 @@ export const PenilaianDualPanelView: React.FC = () => {
                             <span className="font-extrabold text-base text-slate-900 block tabular-nums">
                               {count}
                             </span>
-                            <span className="text-xs font-semibold text-rose-700 block tabular-nums">
-                              -{pts}
+                            <span className={`text-xs font-semibold block tabular-nums ${exactDeduction > 0 ? 'text-rose-700' : 'text-slate-500'}`}>
+                              {formatDeduction(exactDeduction)}
                             </span>
                           </div>
 
@@ -1221,8 +1221,8 @@ export const PenilaianDualPanelView: React.FC = () => {
             </div>
           </div>
 
-          {/* Bottom Panel Actions */}
-          <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-2.5">
+          {/* Bottom Panel Actions — menempel di bawah panel agar tombol Simpan selalu terlihat */}
+          <div className="sticky bottom-0 z-10 p-4 border-t border-slate-200 bg-slate-50 space-y-2.5 shadow-[0_-6px_12px_-8px_rgba(15,23,42,0.18)]">
             {isAdminMode ? (
               <div className="p-3 bg-slate-100 border border-slate-200 rounded-md text-center">
                 <ShieldCheck className="w-4 h-4 text-emerald-800 mx-auto mb-1" />
@@ -1346,7 +1346,7 @@ export const PenilaianDualPanelView: React.FC = () => {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Total Pengurangan:</span>
-              <span className="tabular-nums text-rose-600">-{totalDeductions.toFixed(2)}</span>
+              <span className={`tabular-nums ${totalDeductions > 0 ? 'text-rose-600' : 'text-slate-600'}`}>{formatDeduction(totalDeductions)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Goresan Anotasi Mushaf:</span>

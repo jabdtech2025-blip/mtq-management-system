@@ -154,7 +154,7 @@ export const Modal: React.FC<ModalProps> = ({
             }}
             disabled={isBusy}
             aria-label="Tutup modal"
-            className="text-slate-400 hover:text-slate-600 p-2 -mr-2 -mt-1 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+            className="text-slate-500 hover:text-slate-600 p-2 -mr-2 -mt-1 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

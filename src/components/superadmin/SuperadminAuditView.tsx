@@ -81,7 +81,7 @@ export const SuperadminAuditView: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -153,7 +153,7 @@ export const SuperadminAuditView: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
                     {isLoading
                       ? 'Memuat riwayat audit platform...'
                       : 'Tidak ada catatan audit yang sesuai dengan filter saat ini.'}
@@ -178,7 +178,7 @@ export const SuperadminAuditView: React.FC = () => {
                     <td className="px-5 py-3 text-slate-600 leading-relaxed max-w-sm break-words">
                       {log.summary}
                       {log.reason && (
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-xs text-slate-500">
                           <span className="font-semibold">Alasan:</span> {log.reason}
                         </p>
                       )}

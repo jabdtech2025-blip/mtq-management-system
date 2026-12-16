@@ -65,7 +65,7 @@ export interface LandingContent {
 export const landingContent: LandingContent = {
   brand: {
     name: 'Manajemen MTQ',
-    tagline: 'E-Scoring Musabaqah',
+    tagline: 'Musabaqah Digital',
     markCaption: 'MUSABAQAH · DIGITAL'
   },
   nav: [

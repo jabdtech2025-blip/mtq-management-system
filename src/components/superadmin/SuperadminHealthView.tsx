@@ -222,7 +222,7 @@ export const SuperadminHealthView: React.FC = () => {
         count: pendingVerifications.length,
         detail: pendingVerifications,
         how_to_fix:
-          'Buka modul Grup & Peserta lalu selesaikan verifikasi berkas dan keabsahan data peserta.'
+          'Buka modul Kafilah & Peserta lalu selesaikan verifikasi berkas dan keabsahan data peserta.'
       },
       {
         key: 'stalled_assessments',
@@ -397,7 +397,7 @@ export const SuperadminHealthView: React.FC = () => {
               </strong>
             </span>
           </div>
-          <span className="text-xs font-semibold text-slate-400">
+          <span className="text-xs font-semibold text-slate-500">
             {healthItems.length} pemeriksaan
           </span>
         </div>
@@ -480,7 +480,7 @@ export const SuperadminHealthView: React.FC = () => {
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Pemeriksaan otomatis
             </h2>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500">
               Klik baris untuk rincian
             </span>
           </div>
@@ -535,9 +535,9 @@ export const SuperadminHealthView: React.FC = () => {
                       </span>
                       <Badge variant={badgeVariant}>{statusLabel}</Badge>
                       {isExpanded ? (
-                        <ChevronUp className="w-4 h-4 text-slate-400" />
+                        <ChevronUp className="w-4 h-4 text-slate-500" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-400" />
+                        <ChevronDown className="w-4 h-4 text-slate-500" />
                       )}
                     </div>
                   </button>
@@ -580,7 +580,7 @@ export const SuperadminHealthView: React.FC = () => {
                             {item.detail.map((row, rIdx) => (
                               <div
                                 key={rIdx}
-                                className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700"
+                                className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"
                               >
                                 {Object.entries(row).map(([k, v]) => (
                                   <span key={k} className="mr-3">

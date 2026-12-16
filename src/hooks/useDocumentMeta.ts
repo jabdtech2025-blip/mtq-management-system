@@ -4,7 +4,7 @@ import { ViewType } from '../context/MtqContext';
 
 const VIEW_PAGE_TITLES: Record<ViewType, string> = {
   dashboard: 'Dashboard',
-  kafilah: 'Grup & Peserta MTQ',
+  kafilah: 'Kafilah & Peserta MTQ',
   bank_soal: 'Bank Soal & Maqra',
   master_data: 'Master Data & Rubrik',
   user_management: 'Pengguna & Hakim',

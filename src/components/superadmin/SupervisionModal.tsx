@@ -117,7 +117,7 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
             className={ui.input}
           />
           {cleanReason.length > 0 && cleanReason.length < MIN_REASON_LENGTH && (
-            <p className="text-[11px] text-slate-500">Alasan minimal {MIN_REASON_LENGTH} karakter.</p>
+            <p className="text-xs text-slate-500">Alasan minimal {MIN_REASON_LENGTH} karakter.</p>
           )}
         </div>
 

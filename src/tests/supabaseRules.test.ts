@@ -3709,6 +3709,41 @@ export async function runSupabaseTests(): Promise<{
       `foreign: ${k3Foreign.error}, own: ${k3Own.ok} ${k3Own.error}, score: ${k3OwnScore.rows[0]?.final_score}`
     );
 
+    // ---------- 82b. Admin hanya memantau: tidak dapat mengisi, mengubah, atau mengunci nilai hakim ----------
+    const adminSheet = await pg.query<{ id: string }>(
+      `SELECT id::text FROM judge_assessments WHERE stage_participation_id = '${k2a.spId}' AND judge_profile_id = '${igJudgeAllId}' LIMIT 1`
+    );
+    const adminSheetId = adminSheet.rows[0]?.id;
+    const adminInsertOwn = await runAs(
+      igAdminId,
+      `INSERT INTO judge_assessments (tenant_id, stage_participation_id, assigned_maqra_id, judge_profile_id, rubric_version_id, status, is_locked, error_counts)
+       VALUES ('${tenantJabarId}', '${k2b.spId}', '${k2b.amId}', '${igAdminId}', '${rubricSeniBacaId}', 'in_progress', false, '{}'::jsonb)`
+    );
+    const adminInsertAsJudge = await runAs(
+      igAdminId,
+      `INSERT INTO judge_assessments (tenant_id, stage_participation_id, assigned_maqra_id, judge_profile_id, rubric_version_id, status, is_locked, error_counts)
+       VALUES ('${tenantJabarId}', '${k2b.spId}', '${k2b.amId}', '${igJudgeAllId}', '${rubricSeniBacaId}', 'in_progress', false, '{}'::jsonb)`
+    );
+    const adminUpdate = await runAs(
+      igAdminId,
+      `UPDATE judge_assessments SET error_counts = '{"MKH": 9}'::jsonb WHERE id = '${adminSheetId}' RETURNING id`
+    );
+    const adminFinalize = await runAs(igAdminId, `SELECT finalize_judge_assessment('${adminSheetId}'::uuid) AS r`);
+    const adminView = await runAs(igAdminId, `SELECT id FROM judge_assessments WHERE id = '${adminSheetId}'`);
+    const sheetAfter = await pg.query<{ error_counts: unknown }>(`SELECT error_counts FROM judge_assessments WHERE id = '${adminSheetId}'`);
+    assert(
+      '82b. Admin Hanya Memantau: admin dapat melihat lembar hakim, tetapi tidak dapat membuat lembar (atas nama sendiri maupun hakim), mengubah, atau mengunci nilai',
+      !!adminSheetId &&
+        adminInsertOwn.ok === false &&
+        adminInsertAsJudge.ok === false &&
+        (adminUpdate.ok === false || (adminUpdate.rows?.length ?? 0) === 0) &&
+        adminFinalize.ok === false &&
+        adminView.ok === true &&
+        (adminView.rows?.length ?? 0) === 1 &&
+        JSON.stringify(sheetAfter.rows[0]?.error_counts || {}).indexOf('9') === -1,
+      `sheet: ${adminSheetId}, insOwn: ${adminInsertOwn.ok} ${adminInsertOwn.error}, insJudge: ${adminInsertAsJudge.ok} ${adminInsertAsJudge.error}, upd: ${adminUpdate.ok} ${adminUpdate.rows?.length}, fin: ${adminFinalize.ok} ${adminFinalize.error}, view: ${adminView.rows?.length}`
+    );
+
     // ---------- 83. K4: log undian append-only ----------
     const k4LogId = generateUuid();
     await asSuper(`INSERT INTO lottery_draw_logs (id, tenant_id, stage_name, branch_name, level_name, actor_id, actor_name, questions_per_participant, draw_results)
@@ -4684,6 +4719,16 @@ export async function runSupabaseTests(): Promise<{
         slClear.ok && slAfterClear === '' &&
         slAudit.rows.length === 2 && slAudit.rows[0].summary.includes('MF Peserta A: - → 02'),
       `next: ${JSON.stringify(slNextRows.rows)}; ok: ${slOk.error} ${JSON.stringify(slOk.rows[0]?.r?.changed)}; dup: ${slDup.error}; bad: ${slBad.error}; other: ${slOther.error}; judge: ${slJudge.error}; anon: ${slAnon.error}; locked: ${slLocked.error}; clear: ${slClear.error} ${slAfterClear}; audit: ${JSON.stringify(slAudit.rows)}`
+    );
+
+    // 97l2. Tukar nomor antar peserta dalam satu panggilan (dipakai Import Nomor Undian): A '' → 01, B 01 → 02
+    const slSwap = await slSet(igAdminId, mfNext, [{ id: slA?.id, n: '01' }, { id: slB?.id, n: '02' }]);
+    const slAfterSwap = await pg.query<{ id: string; l: string }>(`SELECT id, lottery_number AS l FROM stage_participations WHERE stage_id = '${mfNext}'`);
+    assert(
+      '97l2. Nomor Undian per Babak: nomor bisa dipindah/ditukar antar peserta dalam satu penyimpanan (impor Excel) tanpa dianggap kembar',
+      slSwap.ok && slSwap.rows[0]?.r?.changed === 2 &&
+        slAfterSwap.rows.find((r) => r.id === slA?.id)?.l === '01' && slAfterSwap.rows.find((r) => r.id === slB?.id)?.l === '02',
+      `swap: ${slSwap.error} ${JSON.stringify(slAfterSwap.rows)}`
     );
 
     // ---------- 97m. Logo pendukung & pengaturan layar Live (Konten Situs) ----------

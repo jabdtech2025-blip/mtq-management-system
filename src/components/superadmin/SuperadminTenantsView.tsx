@@ -206,7 +206,7 @@ export const SuperadminTenantsView: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -297,7 +297,7 @@ export const SuperadminTenantsView: React.FC = () => {
                         className={`px-2.5 py-1.5 text-xs font-semibold rounded-md inline-flex items-center gap-1 transition-colors ${
                           t.status === 'Aktif'
                             ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 cursor-pointer'
-                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            : 'bg-slate-100 text-slate-500 cursor-not-allowed'
                         }`}
                         title={
                           t.status === 'Aktif'

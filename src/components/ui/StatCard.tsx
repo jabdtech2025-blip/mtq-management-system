@@ -37,7 +37,7 @@ export const StatCard: React.FC<StatCardProps> = ({ label, value, subtitle, tone
       <p className={`text-2xl font-extrabold tabular-nums tracking-tight mt-0.5 ${(tone && valueToneClasses[tone]) || 'text-slate-900'}`}>
         {value}
       </p>
-      {subtitle && <p className="text-xs text-slate-400 mt-0.5 leading-snug">{subtitle}</p>}
+      {subtitle && <p className="text-xs text-slate-500 mt-0.5 leading-snug">{subtitle}</p>}
     </Tag>
   );
 };

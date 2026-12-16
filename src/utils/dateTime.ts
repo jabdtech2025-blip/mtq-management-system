@@ -44,10 +44,24 @@ export function formatDateTimeWIB(input: string | Date | null | undefined): stri
 }
 
 /**
- * Menampilkan stempel waktu apa pun secara aman: string ISO dari database diformat ke WIB,
- * sedangkan teks yang sudah terformat (mis. hasil getWibTime) ditampilkan apa adanya.
+ * Menampilkan stempel waktu apa pun secara aman:
+ * - ISO dari database ("2026-12-15T07:07:00Z") → "15 Des 2026, 14.07 WIB"
+ * - Teks lama "2026-12-15 14:07:00 WIB" (tanpa zona) dibaca sebagai waktu Jakarta (+07:00)
+ * - Teks yang sudah terformat (mis. "15 Des 2026, 14.07 WIB") ditampilkan apa adanya.
  */
 export function formatTimestampDisplay(value: string | null | undefined): string {
   if (!value) return '-';
-  return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value.trim()) ? formatDateTimeWIB(value.trim().replace(' ', 'T')) : value;
+  const v = value.trim();
+  const m = v.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(WIB)?$/i);
+  if (m) return formatDateTimeWIB(`${m[1]}T${m[2]}+07:00`);
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v)) {
+    const formatted = formatDateTimeWIB(v.replace(' ', 'T'));
+    return formatted === '-' ? v : formatted;
+  }
+  return v;
+}
+
+/** Waktu sekarang dalam format tampilan WIB lengkap dengan tanggal, mis. "15 Des 2026, 14.07 WIB". */
+export function nowWibLabel(): string {
+  return formatDateTimeWIB(new Date());
 }

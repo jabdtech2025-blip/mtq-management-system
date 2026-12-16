@@ -59,7 +59,7 @@ export const PWAUpdateToast: React.FC = () => {
           type="button"
           onClick={() => setNeedRefresh(false)}
           aria-label="Tutup pemberitahuan pembaruan"
-          className="w-8 h-8 inline-flex items-center justify-center rounded-sm text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className="w-8 h-8 inline-flex items-center justify-center rounded-sm text-slate-500 hover:text-slate-600 hover:bg-slate-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
         >
           <X className="w-4 h-4" />
         </button>

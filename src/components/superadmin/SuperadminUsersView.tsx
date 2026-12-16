@@ -251,7 +251,7 @@ export const SuperadminUsersView: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-[2] min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -334,11 +334,11 @@ export const SuperadminUsersView: React.FC = () => {
                     <tr key={`${u.id}-${u.tenantId || ''}-${idx}`} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3">
                         <p className="font-bold text-slate-900">{u.name}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">{u.judgeCategory || ''}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{u.judgeCategory || ''}</p>
                       </td>
                       <td className="px-4 py-3 text-slate-600">
                         <p>{u.username}</p>
-                        <p className="text-xs text-slate-400">{u.email || '-'}</p>
+                        <p className="text-xs text-slate-500">{u.email || '-'}</p>
                       </td>
                       <td className="px-4 py-3">
                         <Badge

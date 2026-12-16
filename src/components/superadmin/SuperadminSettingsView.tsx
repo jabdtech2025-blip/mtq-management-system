@@ -198,7 +198,7 @@ export const SuperadminSettingsView: React.FC = () => {
                   }}
                 />
                 <span className="font-semibold text-slate-800 truncate max-w-xs">{previewTabTitle}</span>
-                <span className="text-slate-400 font-bold ml-1">×</span>
+                <span className="text-slate-500 font-bold ml-1">×</span>
               </div>
             </div>
           </Card>

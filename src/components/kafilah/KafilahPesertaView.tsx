@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { TableScroll } from '../ui/TableScroll';
+import { groupLabelOf, registrationTitleOf } from '../../utils/groupLabel';
 import { resolveStageForBranch } from '../../services/stageResolver';
 import {
   Plus,
@@ -28,6 +30,7 @@ import { AppModal } from '../common/AppModal';
 import { ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
 import { StatusPill } from '../ui/StatusPill';
+import { stageNamesForBranch } from '../../utils/stageOptions';
 import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 import {
   downloadParticipantExcelTemplate,
@@ -71,7 +74,7 @@ export const KafilahPesertaView: React.FC = () => {
     questions: bankQuestions
   } = useMtq();
 
-  const groupLabel = currentTenant?.groupLabel || 'Kafilah / Utusan';
+  const groupLabel = groupLabelOf(currentTenant);
 
   // Nomor undian melekat pada BABAK (stage_participations): yang tampil adalah nomor undian babak
   // peserta saat ini. Babak yang belum diundi tampil "Belum diundi".
@@ -107,6 +110,19 @@ export const KafilahPesertaView: React.FC = () => {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 15;
+
+  // Pilihan babak mengikuti cabang terpilih; satu nama babak tampil sekali (sama dengan Bank Soal).
+  const filterStageOptions = useMemo(
+    () =>
+      stageNamesForBranch(
+        stages.filter((s) => !s.tenantId || s.tenantId === currentTenant?.id),
+        filterBranch
+      ),
+    [stages, filterBranch, currentTenant?.id]
+  );
+  useEffect(() => {
+    if (filterStage !== 'ALL' && !filterStageOptions.includes(filterStage)) setFilterStage('ALL');
+  }, [filterStageOptions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Modal states
   const [selectedKafilah, setSelectedKafilah] = useState<Kafilah | null>(null);
@@ -291,7 +307,7 @@ export const KafilahPesertaView: React.FC = () => {
     setPartFatherName('');
     setPartBirthDate('');
     setPartGender(defaultCabang.toLowerCase().includes('putri') ? 'Putri' : 'Putra');
-    setPartOriginCity(defaultKafilah?.name.replace(/^Grup\s+/i, '') || '');
+    setPartOriginCity(defaultKafilah?.name.replace(/^Kafilah\s+/i, '') || '');
     setPartOriginRegion(defaultKafilah?.region || 'Jawa Barat');
     setPartOriginInstitution('');
     setPartKafilahId(defaultKafilah?.id || '');
@@ -327,7 +343,7 @@ export const KafilahPesertaView: React.FC = () => {
 
     const targetKafilah = kafilahs.find((k) => k.id === partKafilahId);
     if (!targetKafilah) {
-      setPartFormError('Pilih Grup / Kafilah peserta terlebih dahulu.');
+      setPartFormError('Pilih Kafilah peserta terlebih dahulu.');
       return;
     }
     if (!partName.trim()) {
@@ -450,7 +466,7 @@ export const KafilahPesertaView: React.FC = () => {
       });
     }
     setEditingKafilah(null);
-    setFeedbackMessage({ type: 'success', text: `Grup "${editName}" berhasil diperbarui.` });
+    setFeedbackMessage({ type: 'success', text: `Kafilah "${editName}" berhasil diperbarui.` });
   };
 
   const handleSaveKafilah = (e: React.FormEvent) => {
@@ -470,7 +486,7 @@ export const KafilahPesertaView: React.FC = () => {
     setNewContact('');
     setNewPhone('');
     setIsAddKafilahOpen(false);
-    setFeedbackMessage({ type: 'success', text: `Grup "${newName}" berhasil ditambahkan.` });
+    setFeedbackMessage({ type: 'success', text: `Kafilah "${newName}" berhasil ditambahkan.` });
   };
 
   const [isExporting, setIsExporting] = useState(false);
@@ -555,7 +571,7 @@ export const KafilahPesertaView: React.FC = () => {
       const rows = await parseWorkbookToRows(await file.arrayBuffer(), KAFILAH_IMPORT_HEADERS);
       if (rows.length === 0) {
         setKafilahImportValidation(null);
-        setFeedbackMessage({ type: 'error', text: 'Berkas tidak berisi baris data grup.' });
+        setFeedbackMessage({ type: 'error', text: 'Berkas tidak berisi baris data kafilah.' });
         return;
       }
       setKafilahImportValidation(validateKafilahImportRows(rows, { existingKafilahs: kafilahs }));
@@ -563,7 +579,7 @@ export const KafilahPesertaView: React.FC = () => {
       setKafilahImportValidation(null);
       setFeedbackMessage({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal membaca file Excel grup.'
+        text: err instanceof Error ? err.message : 'Gagal membaca file Excel kafilah.'
       });
     }
   };
@@ -576,7 +592,7 @@ export const KafilahPesertaView: React.FC = () => {
       const errDetail = res.errors.length > 0 ? ` (${res.errors.slice(0, 2).join('; ')})` : '';
       setFeedbackMessage({
         type: res.failed === 0 ? 'success' : 'error',
-        text: `Impor grup: ${res.created} ditambahkan, ${res.updated} diperbarui.${res.failed > 0 ? ` Gagal: ${res.failed}${errDetail}` : ''}`
+        text: `Impor kafilah: ${res.created} ditambahkan, ${res.updated} diperbarui.${res.failed > 0 ? ` Gagal: ${res.failed}${errDetail}` : ''}`
       });
       if (res.failed === 0) {
         setIsKafilahImportOpen(false);
@@ -597,8 +613,8 @@ export const KafilahPesertaView: React.FC = () => {
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* 1. Top Header: Page Title on Left + Import & Tambah Buttons on Right */}
       <PageHeader
-        title="Grup & Peserta"
-        description="Data grup dan peserta, verifikasi berkas, impor dan ekspor Excel."
+        title={registrationTitleOf(currentTenant)}
+        description={`Data ${groupLabel.toLowerCase()} dan peserta, verifikasi berkas, impor dan ekspor Excel.`}
         actions={
           <>
           <button
@@ -622,7 +638,7 @@ export const KafilahPesertaView: React.FC = () => {
             >
               <Upload className="w-4 h-4" />
               <span>Import</span>
-              <ChevronDown className="w-4 h-4 text-slate-400" />
+              <ChevronDown className="w-4 h-4 text-slate-500" />
             </button>
 
             {isImportDropdownOpen && (
@@ -653,7 +669,7 @@ export const KafilahPesertaView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Import Grup (.xlsx)</span>
+                  <span>Import Kafilah (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -677,13 +693,13 @@ export const KafilahPesertaView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Template Grup</span>
+                  <span>Template Kafilah</span>
                 </button>
               </div>
             )}
           </div>
 
-          {/* Tambah Peserta / Tambah Grup Button */}
+          {/* Tambah Peserta / Tambah Kafilah Button */}
           {viewMode === 'peserta' ? (
             <button
               type="button"
@@ -702,7 +718,7 @@ export const KafilahPesertaView: React.FC = () => {
               className={ui.btnPrimary}
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Grup</span>
+              <span>Tambah Kafilah</span>
             </button>
           )}
           </>
@@ -736,7 +752,7 @@ export const KafilahPesertaView: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Switch Tab above Filter Bar: 1st = Tampilan Per Peserta, 2nd = Tampilan Grup */}
+      {/* 2. Switch Tab above Filter Bar: 1st = Tampilan Per Peserta, 2nd = Tampilan Kafilah */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200">
         <Tabs
           variant="underline"
@@ -746,14 +762,14 @@ export const KafilahPesertaView: React.FC = () => {
           onChange={(id) => setViewMode(id as 'peserta' | 'grup')}
           items={[
             { id: 'peserta', label: 'Peserta', testId: 'view-mode-peserta-btn' },
-            { id: 'grup', label: groupLabel.split('/')[0].trim() || 'Grup', testId: 'view-mode-grup-btn' }
+            { id: 'grup', label: groupLabel, testId: 'view-mode-grup-btn' }
           ]}
         />
 
         <span className="pb-2.5 text-xs text-slate-500">
           {viewMode === 'peserta'
             ? `${filteredParticipants.length} dari ${participants.length} peserta`
-            : `${filteredKafilahs.length} grup`}
+            : `${filteredKafilahs.length} kafilah`}
         </span>
       </div>
 
@@ -777,7 +793,7 @@ export const KafilahPesertaView: React.FC = () => {
                 {/* Baris 1 (Utama): Pencarian, Cabang, Babak, dan Toggle Filter Lanjutan */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div className="relative flex-[2] min-w-[220px]">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={searchQuery}
@@ -818,9 +834,9 @@ export const KafilahPesertaView: React.FC = () => {
                     className={`${ui.control} flex-1 sm:flex-none min-w-[140px] cursor-pointer`}
                   >
                     <option value="ALL">Semua Babak</option>
-                    {stages.map((s) => (
-                      <option key={s.id} value={s.name}>
-                        {s.name}
+                    {filterStageOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
                       </option>
                     ))}
                   </select>
@@ -868,7 +884,7 @@ export const KafilahPesertaView: React.FC = () => {
                   )}
                 </div>
 
-                {/* Baris 2 (Lanjutan): Grup, Verifikasi Berkas, dan Urutan */}
+                {/* Baris 2 (Lanjutan): Kafilah, Verifikasi Berkas, dan Urutan */}
                 {isAdvancedExpanded && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <select
@@ -877,10 +893,10 @@ export const KafilahPesertaView: React.FC = () => {
                         setFilterKafilahId(e.target.value);
                         setCurrentPage(1);
                       }}
-                      aria-label="Filter Grup"
+                      aria-label="Filter Kafilah"
                       className={`${ui.input} cursor-pointer`}
                     >
-                      <option value="ALL">Semua Grup</option>
+                      <option value="ALL">Semua Kafilah</option>
                       {kafilahs.map((k) => (
                         <option key={k.id} value={k.id}>
                           {k.name}
@@ -915,7 +931,7 @@ export const KafilahPesertaView: React.FC = () => {
                       <option value="adminSeq">Urut: No Urut</option>
                       <option value="lottery">Urut: No Undian</option>
                       <option value="name">Urut: Nama Peserta</option>
-                      <option value="kafilah">Urut: Grup</option>
+                      <option value="kafilah">Urut: Kafilah</option>
                     </select>
                   </div>
                 )}
@@ -926,7 +942,7 @@ export const KafilahPesertaView: React.FC = () => {
           /* Tampilan Grup: Search Bar & Filter Cabang */
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative flex-[2] min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
@@ -968,15 +984,57 @@ export const KafilahPesertaView: React.FC = () => {
         )}
       </div>
 
-      {/* MODE 1: Main Grup Table */}
+      {/* MODE 1: Main Kafilah Table */}
       {viewMode === 'grup' && (
         <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Ponsel: kartu per kafilah */}
+          <div className="md:hidden divide-y divide-slate-100" data-testid="kafilah-mobile-cards">
+            {filteredKafilahs.length === 0 && (
+              <p className="py-10 px-5 text-center text-slate-500 text-[13px]">
+                {filterGroupBranch === 'ALL'
+                  ? `Tidak ada ${groupLabel.toLowerCase()} yang sesuai pencarian.`
+                  : `Belum ada ${groupLabel.toLowerCase()} dengan peserta di cabang ${filterGroupBranch}.`}
+              </p>
+            )}
+            {filteredKafilahs.map((k, idx) => (
+              <div key={`m-${k.id}-${idx}`} className="p-4 space-y-2.5 text-[13px]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className={ui.codeChip}>{k.code}</span>
+                    <p className="font-semibold text-sm text-slate-900 mt-1.5">{k.name}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {[k.region, k.contactPerson, k.contactPhone].filter(Boolean).join(' · ') || '—'}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <StatusPill tone={k.status === 'Aktif' ? 'green' : 'gray'}>{k.status}</StatusPill>
+                    <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                      {filterGroupBranch === 'ALL' ? k.participantCount : groupBranchCounts.get(k.id) || 0} peserta
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <button type="button" onClick={() => setSelectedKafilah(k)} className={`${ui.btnSmall} !h-10`}>
+                    Detail
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => handleOpenEditKafilah(k)} className={`${ui.iconBtn} !w-10 !h-10`} title={`Edit data ${groupLabel.toLowerCase()}`} aria-label={`Edit data ${groupLabel.toLowerCase()}`}>
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button type="button" onClick={() => setDeletingKafilah(k)} className={`${ui.iconBtnDanger} !w-10 !h-10`} title={`Hapus ${groupLabel.toLowerCase()} ini`} aria-label={`Hapus ${groupLabel.toLowerCase()} ini`}>
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-[0.05em]">
                 <tr>
                   <th className="py-2.5 px-5 whitespace-nowrap">Kode</th>
-                  <th className="py-2.5 px-4">Grup</th>
+                  <th className="py-2.5 px-4">Kafilah</th>
                   <th className="py-2.5 px-4 text-right whitespace-nowrap">Peserta</th>
                   <th className="py-2.5 px-4">Penanggung jawab</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
@@ -986,10 +1044,10 @@ export const KafilahPesertaView: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredKafilahs.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-10 px-5 text-center text-slate-400">
+                    <td colSpan={6} className="py-10 px-5 text-center text-slate-500">
                       {filterGroupBranch === 'ALL'
-                        ? 'Tidak ada grup yang sesuai pencarian.'
-                        : `Belum ada grup dengan peserta di cabang ${filterGroupBranch}.`}
+                        ? 'Tidak ada kafilah yang sesuai pencarian.'
+                        : `Belum ada kafilah dengan peserta di cabang ${filterGroupBranch}.`}
                     </td>
                   </tr>
                 )}
@@ -1020,7 +1078,7 @@ export const KafilahPesertaView: React.FC = () => {
                           type="button"
                           onClick={() => setSelectedKafilah(k)}
                           className={ui.btnSmall}
-                          title="Lihat daftar peserta grup ini"
+                          title="Lihat daftar peserta kafilah ini"
                         >
                           <span>Detail</span>
                         </button>
@@ -1028,14 +1086,14 @@ export const KafilahPesertaView: React.FC = () => {
                           type="button"
                           onClick={() => handleOpenEditKafilah(k)}
                           className={ui.iconBtn}
-                          title="Edit data grup" aria-label="Edit data grup">
+                          title="Edit data kafilah" aria-label="Edit data kafilah">
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeletingKafilah(k)}
                           className={ui.iconBtnDanger}
-                          title="Hapus grup ini" aria-label="Hapus grup ini">
+                          title="Hapus kafilah ini" aria-label="Hapus kafilah ini">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -1044,7 +1102,7 @@ export const KafilahPesertaView: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </div>
       )}
 
@@ -1054,7 +1112,7 @@ export const KafilahPesertaView: React.FC = () => {
           {/* Mobile Card Layout (md:hidden) */}
           <div className="md:hidden divide-y divide-slate-100">
             {paginatedParticipants.length === 0 ? (
-              <div className="py-10 px-4 text-center text-xs text-slate-400">
+              <div className="py-10 px-4 text-center text-xs text-slate-500">
                 Tidak ada data peserta yang sesuai dengan filter pencarian.
               </div>
             ) : (
@@ -1080,11 +1138,11 @@ export const KafilahPesertaView: React.FC = () => {
 
                     <div className="text-xs text-slate-600 grid grid-cols-2 gap-1.5 bg-slate-50 p-2.5 rounded-lg">
                       <div>
-                        <span className="text-xs text-slate-400 block">{groupLabel}</span>
+                        <span className="text-xs text-slate-500 block">{groupLabel}</span>
                         <span className="font-semibold text-slate-800">{p.kafilahName}</span>
                       </div>
                       <div>
-                        <span className="text-xs text-slate-400 block">Instansi / Asal</span>
+                        <span className="text-xs text-slate-500 block">Instansi / Asal</span>
                         <span className="font-medium text-slate-800">
                           {p.originInstitution || p.originCity || '-'}
                         </span>
@@ -1095,7 +1153,7 @@ export const KafilahPesertaView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDetailParticipant(p)}
-                        className={ui.btnSmall}
+                        className={`${ui.btnSmall} !h-10`}
                       >
                         <span>Detail</span>
                       </button>
@@ -1112,7 +1170,7 @@ export const KafilahPesertaView: React.FC = () => {
                                   text: res.message
                                 });
                               }}
-                              className={ui.btnSmallPrimary}
+                              className={`${ui.btnSmallPrimary} !h-10`}
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                               <span>Verifikasi</span>
@@ -1126,9 +1184,8 @@ export const KafilahPesertaView: React.FC = () => {
                                 setRejectNote(p.verificationNote || '');
                                 setRejectError('');
                               }}
-                              className={`${ui.btnSmallDanger} text-rose-700`}
+                              className={`${ui.btnSmallDanger} !h-10`}
                             >
-                              <X className="w-3.5 h-3.5" />
                               <span>Tolak</span>
                             </button>
                           )}
@@ -1142,13 +1199,15 @@ export const KafilahPesertaView: React.FC = () => {
           </div>
 
           {/* Desktop Table (hidden md:block) */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[860px] text-[13px]">
+          <TableScroll className="hidden md:block">
+            <table className="w-full text-left border-collapse min-w-[680px] text-[13px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-[0.05em]">
                 <tr>
                   <th className="py-2.5 px-4 w-20 whitespace-nowrap">No.</th>
-                  <th className="py-2.5 px-4">Peserta</th>
-                  <th className="py-2.5 px-4">{groupLabel.split('/')[0].trim() || 'Grup'}</th>
+                  <th className="py-2.5 px-4">
+                    Peserta<span className="xl:hidden"> · {groupLabel}</span>
+                  </th>
+                  <th className="hidden xl:table-cell py-2.5 px-4">{groupLabel}</th>
                   <th className="py-2.5 px-4">Cabang · Babak</th>
                   <th className="py-2.5 px-4 whitespace-nowrap">Verifikasi</th>
                   <th className="relative py-2.5 px-4"><span className="sr-only">Aksi</span></th>
@@ -1157,7 +1216,7 @@ export const KafilahPesertaView: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {paginatedParticipants.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-slate-400">
+                    <td colSpan={6} className="py-10 text-center text-slate-500">
                       Tidak ada data peserta yang sesuai dengan filter pencarian.
                     </td>
                   </tr>
@@ -1180,8 +1239,9 @@ export const KafilahPesertaView: React.FC = () => {
                           <div className="text-xs text-slate-500 mt-0.5">
                             {[p.participantId, p.originInstitution].filter(Boolean).join(' · ')}
                           </div>
+                          {p.kafilahName && <div className="xl:hidden text-xs text-slate-600 mt-0.5">{p.kafilahName}</div>}
                         </td>
-                        <td className="py-3 px-4 text-slate-800">{p.kafilahName}</td>
+                        <td className="hidden xl:table-cell py-3 px-4 text-slate-800">{p.kafilahName}</td>
                         <td className="py-3 px-4">
                           <p className="text-slate-800">{p.branchName}</p>
                           <p className="text-xs text-slate-500 mt-0.5">{p.stageName}</p>
@@ -1242,9 +1302,9 @@ export const KafilahPesertaView: React.FC = () => {
                                   setRejectNote(p.verificationNote || '');
                                   setRejectError('');
                                 }}
-                                className={ui.iconBtnDanger}
+                                className={ui.btnSmallDanger}
                                 title="Tolak berkas peserta dengan catatan" aria-label="Tolak berkas peserta dengan catatan">
-                                <X className="w-4 h-4" />
+                                Tolak
                               </button>
                             )}
                           </div>
@@ -1255,7 +1315,7 @@ export const KafilahPesertaView: React.FC = () => {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
 
           {totalPages > 1 && (
             <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs">
@@ -1283,12 +1343,12 @@ export const KafilahPesertaView: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Detail Grup & Anggota Peserta */}
+      {/* Modal Detail Kafilah & Anggota Peserta */}
       {selectedKafilah && (
         <AppModal
           isOpen={Boolean(selectedKafilah)}
           onClose={() => setSelectedKafilah(null)}
-          title={`Grup ${selectedKafilah.name}`}
+          title={`Kafilah ${selectedKafilah.name}`}
           subtitle={[
             selectedKafilah.region,
             selectedKafilah.contactPerson
@@ -1302,7 +1362,7 @@ export const KafilahPesertaView: React.FC = () => {
             <>
               <button type="button" onClick={() => handleOpenEditKafilah(selectedKafilah)} className={ui.btnSecondary}>
                 <Edit3 className="w-4 h-4" />
-                <span>Edit Grup</span>
+                <span>Edit Kafilah</span>
               </button>
               <button type="button" onClick={() => openAddParticipantModal(selectedKafilah)} className={ui.btnPrimary}>
                 <UserPlus className="w-4 h-4" />
@@ -1337,7 +1397,7 @@ export const KafilahPesertaView: React.FC = () => {
                               {no ? (
                                 <span className={ui.lotteryNo}>#{no}</span>
                               ) : (
-                                <span className="text-xs text-slate-400">Belum diundi</span>
+                                <span className="text-xs text-slate-500">Belum diundi</span>
                               )}
                             </td>
                             <td className="py-3 px-4">
@@ -1429,7 +1489,7 @@ export const KafilahPesertaView: React.FC = () => {
                 </div>
               </>
             ) : (
-              <p className="text-[13px] text-slate-500 py-6 text-center">Belum ada peserta terdaftar untuk grup ini.</p>
+              <p className="text-[13px] text-slate-500 py-6 text-center">Belum ada peserta terdaftar untuk kafilah ini.</p>
             )}
           </div>
         </AppModal>
@@ -1527,7 +1587,7 @@ export const KafilahPesertaView: React.FC = () => {
                       {h.number ? (
                         <div className="font-bold text-base text-emerald-800 mt-0.5">#{h.number}</div>
                       ) : (
-                        <div className="text-[13px] font-semibold text-slate-400 mt-0.5">Belum diundi</div>
+                        <div className="text-[13px] font-semibold text-slate-500 mt-0.5">Belum diundi</div>
                       )}
                     </div>
                   ))}
@@ -1536,7 +1596,7 @@ export const KafilahPesertaView: React.FC = () => {
               <section>
                 <h4 className={`${ui.sectionLabel} mb-2`}>Maqra babak {dp.stageName}</h4>
                 {maqras.length === 0 ? (
-                  <p className="text-[13px] text-slate-400 rounded-lg border border-dashed border-slate-200 px-4 py-3">
+                  <p className="text-[13px] text-slate-500 rounded-lg border border-dashed border-slate-200 px-4 py-3">
                     {dp.assignedMaqra || 'Belum ditetapkan.'}
                   </p>
                 ) : (
@@ -1571,7 +1631,7 @@ export const KafilahPesertaView: React.FC = () => {
           subtitle={
             editingParticipant
               ? `${editingParticipant.name} · ${editingParticipant.participantId}`
-              : 'Grup, cabang, dan babak diambil dari Master Data.'
+              : 'Kafilah, cabang, dan babak diambil dari Master Data.'
           }
           size="md"
           footerStart={
@@ -1721,9 +1781,9 @@ export const KafilahPesertaView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block min-w-0">
                   <span className={ui.label}>
-                    {groupLabel.split('/')[0].trim() || 'Grup'} <span className={ui.required}>*</span>
+                    {groupLabel} <span className={ui.required}>*</span>
                   </span>
-                  <select value={partKafilahId} onChange={(e) => setPartKafilahId(e.target.value)} aria-label="Grup / Kafilah" className={ui.input}>
+                  <select value={partKafilahId} onChange={(e) => setPartKafilahId(e.target.value)} aria-label="Kafilah" className={ui.input}>
                     {activeKafilahs.map((k) => (
                       <option key={k.id} value={k.id}>
                         {k.name} ({k.code})
@@ -1831,7 +1891,7 @@ export const KafilahPesertaView: React.FC = () => {
           onClose={() => setIsImportModalOpen(false)}
           isBusy={isImporting}
           title="Import Peserta dari Excel"
-          subtitle="Grup, cabang, dan babak diperiksa sebelum disimpan."
+          subtitle="Kafilah, cabang, dan babak diperiksa sebelum disimpan."
           size="md"
           footerStart={
             importValidation && importValidation.errors.length > 0 ? (
@@ -1879,7 +1939,7 @@ export const KafilahPesertaView: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0 text-[13px] text-slate-600">
                 <p className="text-sm font-semibold text-slate-900 break-words">{importFileName || 'Pilih file .xlsx atau .csv'}</p>
-                <p>Gunakan Template Peserta. Nama grup, cabang, dan babak harus sama dengan Master Data. Golongan dan jenis kelamin ikut nama cabang (mis. Tilawah Anak Putra).</p>
+                <p>Gunakan Template Peserta. Nama kafilah, cabang, dan babak harus sama dengan Master Data. Golongan dan jenis kelamin ikut nama cabang (mis. Tilawah Anak Putra).</p>
               </div>
               <label className={`${ui.btnSecondary} shrink-0`}>
                 <Upload className="w-4 h-4" />
@@ -1908,7 +1968,7 @@ export const KafilahPesertaView: React.FC = () => {
                     >
                       <b>{sum.created}</b> peserta baru, <b>{sum.updated}</b> diperbarui, <b>{sum.unchanged}</b> tanpa perubahan.
                       <span className="block text-slate-500 mt-0.5">
-                        Peserta lama dicocokkan lewat Kode Peserta (atau Nama + Grup + Cabang). Sel kosong tidak menghapus data lama,
+                        Peserta lama dicocokkan lewat Kode Peserta (atau Nama + Kafilah + Cabang). Sel kosong tidak menghapus data lama,
                         dan nomor hasil undian babak tidak diubah.
                       </span>
                     </div>
@@ -1964,7 +2024,7 @@ export const KafilahPesertaView: React.FC = () => {
                           <tr>
                             <th className="py-1.5 px-3">ID</th>
                             <th className="py-1.5 px-3">Nama Peserta</th>
-                            <th className="py-1.5 px-3">Grup</th>
+                            <th className="py-1.5 px-3">Kafilah</th>
                             <th className="py-1.5 px-3">Cabang</th>
                             <th className="py-1.5 px-3">Babak</th>
                             <th className="py-1.5 px-3">Tgl Lahir</th>
@@ -2006,14 +2066,14 @@ export const KafilahPesertaView: React.FC = () => {
         </AppModal>
       )}
 
-      {/* Modal Impor Grup / Kafilah */}
+      {/* Modal Impor Kafilah */}
       {isKafilahImportOpen && (
         <AppModal
           isOpen={isKafilahImportOpen}
           onClose={() => setIsKafilahImportOpen(false)}
           isBusy={isImportingKafilah}
-          title="Import Grup dari Excel"
-          subtitle="Impor grup lebih dulu, lalu impor peserta. Kode grup yang sudah ada diperbarui, bukan digandakan."
+          title="Import Kafilah dari Excel"
+          subtitle="Impor kafilah lebih dulu, lalu impor peserta. Kode kafilah yang sudah ada diperbarui, bukan digandakan."
           size="md"
           footerStart={
             kafilahImportValidation && kafilahImportValidation.errors.length > 0 ? (
@@ -2046,7 +2106,7 @@ export const KafilahPesertaView: React.FC = () => {
                 {isImportingKafilah
                   ? 'Mengimpor…'
                   : kafilahImportValidation && kafilahImportValidation.validRows.length > 0
-                  ? `Simpan ${kafilahImportValidation.validRows.length} Grup`
+                  ? `Simpan ${kafilahImportValidation.validRows.length} Kafilah`
                   : 'Simpan'}
               </button>
             </>
@@ -2059,7 +2119,7 @@ export const KafilahPesertaView: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0 text-[13px] text-slate-600">
                 <p className="text-sm font-semibold text-slate-900 break-words">{kafilahImportFileName || 'Pilih file .xlsx atau .csv'}</p>
-                <p>Gunakan Template Grup. Kolom wajib: Kode_Grup dan Nama_Grup. Kolom lain boleh kosong.</p>
+                <p>Gunakan Template Kafilah. Kolom wajib: Kode_Grup dan Nama_Grup. Kolom lain boleh kosong.</p>
               </div>
               <label className={`${ui.btnSecondary} shrink-0`}>
                 <Upload className="w-4 h-4" />
@@ -2112,14 +2172,14 @@ export const KafilahPesertaView: React.FC = () => {
                 {kafilahImportValidation.validRows.length > 0 && (
                   <div className="border border-slate-200 rounded-lg overflow-hidden">
                     <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 border-b border-slate-200">
-                      Pratinjau Grup Valid ({kafilahImportValidation.validRows.length})
+                      Pratinjau Kafilah Valid ({kafilahImportValidation.validRows.length})
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-[13px]">
                         <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                           <tr>
                             <th className="py-1.5 px-3">Kode</th>
-                            <th className="py-1.5 px-3">Nama Grup</th>
+                            <th className="py-1.5 px-3">Nama Kafilah</th>
                             <th className="py-1.5 px-3">Wilayah</th>
                             <th className="py-1.5 px-3">Penanggung Jawab</th>
                             <th className="py-1.5 px-3">Aksi</th>
@@ -2146,12 +2206,12 @@ export const KafilahPesertaView: React.FC = () => {
         </AppModal>
       )}
 
-      {/* Modal Edit Grup */}
+      {/* Modal Edit Kafilah */}
       {editingKafilah && (
         <AppModal
           isOpen={Boolean(editingKafilah)}
           onClose={() => setEditingKafilah(null)}
-          title="Edit Data Grup"
+          title="Edit Data Kafilah"
           size="md"
           footer={
             <>
@@ -2167,7 +2227,7 @@ export const KafilahPesertaView: React.FC = () => {
           <form id="form-edit-grup" onSubmit={handleSaveEditKafilah} className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
             <label className="block">
               <span className={ui.label}>
-                Kode grup <span className={ui.required}>*</span>
+                Kode kafilah <span className={ui.required}>*</span>
               </span>
               <input
                 type="text"
@@ -2180,7 +2240,7 @@ export const KafilahPesertaView: React.FC = () => {
             </label>
             <label className="block">
               <span className={ui.label}>
-                Nama grup <span className={ui.required}>*</span>
+                Nama kafilah <span className={ui.required}>*</span>
               </span>
               <input
                 type="text"
@@ -2235,12 +2295,12 @@ export const KafilahPesertaView: React.FC = () => {
         </AppModal>
       )}
 
-      {/* Modal Tambah Grup */}
+      {/* Modal Tambah Kafilah */}
       {isAddKafilahOpen && (
         <AppModal
           isOpen={isAddKafilahOpen}
           onClose={() => setIsAddKafilahOpen(false)}
-          title="Tambah Grup Baru"
+          title="Tambah Kafilah Baru"
           size="md"
           footer={
             <>
@@ -2248,7 +2308,7 @@ export const KafilahPesertaView: React.FC = () => {
                 Batal
               </button>
               <button type="submit" form="form-tambah-grup" className={ui.btnPrimary}>
-                Simpan Grup
+                Simpan Kafilah
               </button>
             </>
           }
@@ -2256,7 +2316,7 @@ export const KafilahPesertaView: React.FC = () => {
           <form id="form-tambah-grup" onSubmit={handleSaveKafilah} className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
             <label className="block">
               <span className={ui.label}>
-                Kode grup <span className={ui.required}>*</span>
+                Kode kafilah <span className={ui.required}>*</span>
               </span>
               <input
                 type="text"
@@ -2269,7 +2329,7 @@ export const KafilahPesertaView: React.FC = () => {
             </label>
             <label className="block">
               <span className={ui.label}>
-                Nama grup <span className={ui.required}>*</span>
+                Nama kafilah <span className={ui.required}>*</span>
               </span>
               <input
                 type="text"
@@ -2403,13 +2463,13 @@ export const KafilahPesertaView: React.FC = () => {
         description={
           deletingKafilah ? (
             <>
-              Data grup <strong>{deletingKafilah.name}</strong>{' '}
+              Data kafilah <strong>{deletingKafilah.name}</strong>{' '}
               <span className="font-mono text-xs text-slate-500">({deletingKafilah.code})</span> akan dihapus.
               Tindakan ini tidak dapat dibatalkan.
             </>
           ) : null
         }
-        confirmLabel="Ya, Hapus Grup"
+        confirmLabel="Ya, Hapus Kafilah"
         variant="danger"
       />
 

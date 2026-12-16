@@ -3333,7 +3333,7 @@ export const supabaseDataService = {
         return {
           success: false,
           mode: 'supabase_live',
-          message: 'Grup/Kafilah tidak dapat dihapus karena masih memiliki peserta terdaftar.'
+          message: 'Kafilah tidak dapat dihapus karena masih memiliki peserta terdaftar.'
         };
       }
       return { success: false, mode: 'supabase_live', message: error.message };

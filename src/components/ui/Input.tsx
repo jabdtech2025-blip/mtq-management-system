@@ -49,7 +49,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
         <div className="relative flex items-center">
           {leftIcon && (
-            <span className="absolute left-3 text-slate-400 pointer-events-none flex items-center [&_svg]:w-4 [&_svg]:h-4">
+            <span className="absolute left-3 text-slate-500 pointer-events-none flex items-center [&_svg]:w-4 [&_svg]:h-4">
               {leftIcon}
             </span>
           )}
@@ -71,7 +71,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             {...rest}
           />
           {rightElement && (
-            <div className="absolute right-2.5 flex items-center text-slate-400">
+            <div className="absolute right-2.5 flex items-center text-slate-500">
               {rightElement}
             </div>
           )}

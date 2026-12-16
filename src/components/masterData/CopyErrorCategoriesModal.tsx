@@ -207,7 +207,7 @@ export const CopyErrorCategoriesModal: React.FC<{
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {plan.map((item) => (
-                    <tr key={item.source.id} className={item.status !== 'copy' ? 'text-slate-400' : ''}>
+                    <tr key={item.source.id} className={item.status !== 'copy' ? 'text-slate-500' : ''}>
                       <td className="py-2 px-3">
                         <input
                           type="checkbox"

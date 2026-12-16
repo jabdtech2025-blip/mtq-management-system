@@ -23,9 +23,9 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await expect(page.getByText(/(Grup|Kafilah)/i).first()).toBeVisible();
     await expect(page.getByText(/Dewan Hakim/i).first()).toBeVisible();
 
-    // 2. Navigasi ke Grup & Peserta
-    await page.getByRole('button', { name: /Grup & Peserta/i }).first().click();
-    await expect(page.getByRole('heading', { name: 'Grup & Peserta' })).toBeVisible();
+    // 2. Navigasi ke Kafilah & Peserta
+    await page.getByRole('button', { name: /Kafilah & Peserta/i }).first().click();
+    await expect(page.getByRole('heading', { name: 'Kafilah & Peserta' })).toBeVisible();
 
     // 3. Navigasi ke Bank Soal & Maqra
     await page.getByRole('button', { name: /Bank Soal & Maqra/i }).first().click();
@@ -207,7 +207,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await sidebarNav.getByRole('button', { name: 'Dashboard Platform' }).click();
     await expect(page.getByRole('button', { name: 'Master Data & Rubrik' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Bank Soal & Maqra' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Grup & Peserta' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Kafilah & Peserta' })).toHaveCount(0);
 
     // Buka daftar Penyelenggara MTQ lalu masuk workspace salah satu penyelenggara dalam mode supervisi
     await sidebarNav.getByRole('button', { name: /Penyelenggara MTQ/i }).click();

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { registrationTitleOf } from '../../utils/groupLabel';
 import {
   LayoutDashboard,
   Users,
@@ -40,6 +41,28 @@ export const Sidebar: React.FC = () => {
   } = useMtq();
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+
+  // Lembar penilaian di layar 1024–1279px: menu samping otomatis diciutkan jadi ikon agar mushaf
+  // lebih lebar; kembali seperti semula saat keluar dari lembar penilaian.
+  const collapseBeforeSheetRef = React.useRef<boolean | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px) and (max-width: 1279px)');
+    const apply = () => {
+      const onSheet = currentView === 'penilaian_dual_panel';
+      if (onSheet && mq.matches) {
+        if (collapseBeforeSheetRef.current === null) collapseBeforeSheetRef.current = isCollapsed;
+        setIsCollapsed(true);
+      } else if (collapseBeforeSheetRef.current !== null) {
+        setIsCollapsed(collapseBeforeSheetRef.current);
+        collapseBeforeSheetRef.current = null;
+      }
+    };
+    apply();
+    mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentView]);
 
   const isSuperadmin = currentUser.role === 'superadmin';
 
@@ -120,7 +143,7 @@ export const Sidebar: React.FC = () => {
       items: [
         {
           id: 'kafilah',
-          label: 'Grup & Peserta',
+          label: registrationTitleOf(currentTenant),
           icon: <Users className="w-4 h-4 shrink-0" />
         }
       ]
@@ -264,7 +287,7 @@ export const Sidebar: React.FC = () => {
             onClick={() => setIsCollapsed(!collapsed)}
             aria-label={collapsed ? 'Tampilkan sidebar' : 'Sembunyikan sidebar'}
             title={collapsed ? 'Tampilkan Sidebar' : 'Sembunyikan Sidebar'}
-            className={`hidden lg:inline-flex w-8 h-8 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors cursor-pointer shrink-0 ${
+            className={`hidden lg:inline-flex w-8 h-8 items-center justify-center rounded-md border border-transparent text-slate-500 transition-colors cursor-pointer shrink-0 ${
               isSuperadmin
                 ? 'hover:text-emerald-800 hover:bg-emerald-50 hover:border-emerald-200/70'
                 : 'hover:text-emerald-800 hover:bg-emerald-50 hover:border-emerald-200/70'
@@ -282,7 +305,7 @@ export const Sidebar: React.FC = () => {
             type="button"
             onClick={() => setIsSidebarOpen(false)}
             aria-label="Tutup menu navigasi"
-            className="w-10 h-10 inline-flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 lg:hidden cursor-pointer shrink-0"
+            className="w-10 h-10 inline-flex items-center justify-center text-slate-500 hover:text-slate-600 rounded-md hover:bg-slate-100 lg:hidden cursor-pointer shrink-0"
             title="Tutup Menu"
           >
             <X className="w-5 h-5" />
@@ -297,7 +320,7 @@ export const Sidebar: React.FC = () => {
                 groupIdx > 0 && <div className="h-px bg-slate-100 my-1.5 mx-1" />
               ) : (
                 <div className="px-3 py-1">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     {group.groupLabel}
                   </span>
                 </div>
@@ -324,7 +347,7 @@ export const Sidebar: React.FC = () => {
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
                     }`}
                   >
-                    <span className={isActive ? activeIconClass : 'text-slate-400'}>
+                    <span className={isActive ? activeIconClass : 'text-slate-500'}>
                       {item.icon}
                     </span>
                     {!collapsed && <span className="truncate">{item.label}</span>}

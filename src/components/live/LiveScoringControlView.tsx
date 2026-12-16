@@ -285,28 +285,28 @@ export const LiveScoringControlView: React.FC = () => {
           <code className="flex-1 min-w-0 truncate rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800" data-testid="live-public-url">
             {publicUrl}
           </code>
-          <div className="flex gap-2">
-            <Button size="sm" variant="secondary" leftIcon={<Copy />} onClick={() => void copyLink()}>
+          <div className="grid grid-cols-2 sm:flex gap-2">
+            <Button size="sm" variant="secondary" leftIcon={<Copy />} onClick={() => void copyLink()} className="max-sm:h-10">
               {copied ? 'Tersalin' : 'Salin tautan'}
             </Button>
             <a
               href={publicUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-8 px-3 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Buka</span>
             </a>
           </div>
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Tautan proyektor publik untuk seluruh sesi aktif penyelenggara.
         </p>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="space-y-6 min-w-0">
           <Card noPadding className="p-4 sm:p-5 space-y-4">
             <Select
               label="Cabang & Babak"
@@ -327,7 +327,7 @@ export const LiveScoringControlView: React.FC = () => {
               })}
             </Select>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 [&>button]:max-sm:w-full">
               {isActive ? (
                 <Button variant="danger" leftIcon={<Square />} loading={busy} disabled={!canControl} onClick={() => void runAction('stop')} data-testid="live-stop">
                   Hentikan Sesi
@@ -348,7 +348,7 @@ export const LiveScoringControlView: React.FC = () => {
                   Muat ulang
                 </Button>
               )}
-              <label className="ml-auto inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <label className="sm:ml-auto inline-flex items-center gap-2 min-h-10 text-[13px] sm:text-xs font-semibold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={hideNames}
@@ -363,10 +363,11 @@ export const LiveScoringControlView: React.FC = () => {
               <p className="text-xs text-slate-500">Belum ada peserta terdaftar di babak ini.</p>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
               <Button
                 variant="secondary"
                 size="lg"
+                className="max-sm:px-3"
                 leftIcon={<ChevronLeft />}
                 disabled={!isActive || busy || currentIndex === 0}
                 onClick={() => void runAction('prev')}
@@ -374,12 +375,16 @@ export const LiveScoringControlView: React.FC = () => {
               >
                 Sebelumnya
               </Button>
-              <div className="flex-1 text-center text-xs text-slate-600">
+              <div className="col-span-2 order-last sm:order-none sm:flex-1 text-center text-xs text-slate-600">
                 {isActive && currentIndex >= 0 ? `Peserta ke-${currentIndex + 1} dari ${entries.length}` : 'Sesi belum berjalan'}
-                <div className="text-[11px] text-slate-400">Pintasan: panah kiri / kanan</div>
+                {/* Pintasan papan ketik hanya relevan di perangkat dengan tetikus/papan ketik */}
+                <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:block text-xs text-slate-500" data-testid="live-keyboard-hint">
+                  Pintasan: panah kiri / kanan
+                </div>
               </div>
               <Button
                 size="lg"
+                className="max-sm:px-3"
                 rightIcon={<ChevronRight />}
                 disabled={!isActive || busy || currentIndex === entries.length - 1}
                 onClick={() => void runAction('next')}
@@ -392,7 +397,7 @@ export const LiveScoringControlView: React.FC = () => {
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2" data-testid="live-maqra-controls">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-700">Maqra peserta ini</span>
-                  <span className={`text-[11px] font-semibold ${shownMaqraIndex ? 'text-emerald-700' : 'text-slate-500'}`}>
+                  <span className={`text-xs font-semibold ${shownMaqraIndex ? 'text-emerald-700' : 'text-slate-500'}`}>
                     {shownMaqraIndex ? `Maqra ${shownMaqraIndex} tampil di layar publik` : 'Tersembunyi dari publik'}
                   </span>
                 </div>
@@ -404,8 +409,8 @@ export const LiveScoringControlView: React.FC = () => {
                       const idx = i + 1;
                       const shown = shownMaqraIndex === idx;
                       return (
-                        <li key={idx} className="flex items-center gap-2">
-                          <span className="flex-1 min-w-0 text-xs text-slate-700 truncate">
+                        <li key={idx} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                          <span className="flex-1 min-w-0 text-xs text-slate-700 sm:truncate">
                             <span className="font-bold">Maqra {idx}:</span> {formatLiveMaqra(m)}
                           </span>
                           {shown ? (
@@ -447,9 +452,9 @@ export const LiveScoringControlView: React.FC = () => {
               {entries.map((e, i) => {
                 const isCurrent = isActive && sameId(e.id, currentId || '');
                 return (
-                  <li key={e.id} className={`flex items-center gap-3 px-4 py-2 text-sm ${isCurrent ? 'bg-emerald-50' : ''}`}>
-                    <span className="w-6 text-right text-xs text-slate-400 tabular-nums">{i + 1}</span>
-                    <span className="w-12 font-bold tabular-nums text-slate-900">#{e.lotteryNumber}</span>
+                  <li key={e.id} className={`flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 text-sm ${isCurrent ? 'bg-emerald-50' : ''}`}>
+                    <span className="hidden sm:inline w-6 text-right text-xs text-slate-500 tabular-nums">{i + 1}</span>
+                    <span className="w-10 sm:w-12 shrink-0 font-bold font-mono tabular-nums text-emerald-800">#{e.lotteryNumber}</span>
                     <span className="flex-1 min-w-0">
                       <span className="block font-semibold text-slate-900 truncate">{e.name}</span>
                       <span className="block text-xs text-slate-500 truncate">{e.origin}</span>
@@ -459,7 +464,8 @@ export const LiveScoringControlView: React.FC = () => {
                     ) : (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
+                        className="shrink-0 max-sm:h-10"
                         disabled={!isActive || busy || !canControl}
                         onClick={() => void runAction('set', { stageParticipationId: e.id })}
                       >
@@ -490,7 +496,7 @@ export const LiveScoringControlView: React.FC = () => {
               {isActive ? 'Memuat pratinjau…' : 'Layar publik kosong. Mulai sesi untuk menampilkan peserta.'}
             </div>
           )}
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-xs text-slate-500 leading-relaxed">
             Aktifkan "Sembunyikan nama peserta" jika perlu menjaga privasi. Data otomatis hilang saat sesi dihentikan.
           </p>
         </div>

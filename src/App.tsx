@@ -206,7 +206,7 @@ const MainLayout: React.FC = () => {
             <button
               type="button"
               onClick={exitOfflineDemoSimulation}
-              className="bg-white hover:bg-amber-50 text-amber-950 px-3 py-1 rounded-sm text-xs font-bold cursor-pointer transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+              className="inline-flex items-center min-h-8 bg-white hover:bg-amber-50 text-amber-950 px-3 py-1 rounded-sm text-xs font-bold cursor-pointer transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
             >
               Keluar dari Demo
             </button>

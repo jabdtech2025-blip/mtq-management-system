@@ -114,6 +114,9 @@
   .sticky-col-divider {
     border-right: 1px solid var(--border-default);
   }
+  .sticky-col-divider-left {
+    box-shadow: inset 1px 0 0 var(--border-default), -10px 0 10px -10px rgb(15 23 42 / 0.18);
+  }
 }
 
 /* Fallback warna solid bila backdrop-filter tidak didukung atau pengguna memilih kurangi transparansi */
@@ -201,5 +204,92 @@
   th:has(> .sr-only),
   td:has(> .sr-only) {
     position: relative;
+  }
+}
+
+/*
+ * Tabel lebar (TableScroll): kolom aksi menempel di kanan & kolom identitas di kiri,
+ * sehingga tombol tidak pernah terpotong di tablet/laptop kecil (DESIGN.md §4.6).
+ */
+.table-scroll[data-sticky-last='true'] > table > thead > tr > th:last-child,
+.table-scroll[data-sticky-last='true'] > table > tbody > tr > td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background-color: #fff;
+}
+.table-scroll[data-sticky-last='true'] > table > thead > tr > th:last-child {
+  background-color: var(--color-slate-50, #f8fafc);
+}
+.table-scroll[data-sticky-first='true'] > table > thead > tr > th:first-child,
+.table-scroll[data-sticky-first='true'] > table > tbody > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background-color: #fff;
+}
+.table-scroll[data-sticky-first='true'] > table > thead > tr > th:first-child {
+  background-color: var(--color-slate-50, #f8fafc);
+}
+.table-scroll[data-overflow='true'][data-sticky-last='true'] > table > thead > tr > th:last-child,
+.table-scroll[data-overflow='true'][data-sticky-last='true'] > table > tbody > tr > td:last-child {
+  box-shadow: -10px 0 10px -10px rgb(15 23 42 / 0.22);
+}
+.table-scroll[data-overflow='true'][data-sticky-first='true'] > table > thead > tr > th:first-child,
+.table-scroll[data-overflow='true'][data-sticky-first='true'] > table > tbody > tr > td:first-child {
+  box-shadow: 10px 0 10px -10px rgb(15 23 42 / 0.22);
+}
+
+/*
+ * Tabel bertumpuk (TableScroll stack) untuk ponsel < 768px: setiap baris menjadi kartu,
+ * sel tersusun ke bawah, dan tombol aksi rata kanan dengan area sentuh 40px.
+ */
+@media (max-width: 767.98px) {
+  .table-scroll.table-stack > table {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .table-scroll.table-stack > table > thead {
+    display: none;
+  }
+  .table-scroll.table-stack > table > tbody,
+  .table-scroll.table-stack > table > tbody > tr {
+    display: block;
+  }
+  .table-scroll.table-stack > table > tbody > tr {
+    padding: 14px 16px;
+  }
+  .table-scroll.table-stack > table > tbody > tr + tr {
+    border-top: 1px solid var(--color-slate-100, #f1f5f9);
+  }
+  .table-scroll.table-stack > table > tbody > tr > td {
+    display: block;
+    padding: 2px 0 !important;
+    text-align: left !important;
+    position: static !important;
+    box-shadow: none !important;
+    width: auto !important;
+  }
+  .table-scroll.table-stack > table > tbody > tr > td[colspan] {
+    padding: 24px 0 !important;
+    text-align: center !important;
+  }
+  .table-scroll.table-stack > table > tbody > tr > td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-size: 12px;
+    color: var(--color-slate-500, #64748b);
+  }
+  .table-scroll.table-stack > table > tbody > tr > td:last-child:not([colspan]) {
+    padding-top: 8px !important;
+  }
+  .table-scroll.table-stack > table > tbody > tr > td:last-child:not([colspan]) > div {
+    justify-content: flex-end;
+  }
+  .table-scroll.table-stack > table > tbody > tr > td button.w-8 {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .table-scroll.table-stack > table > tbody > tr > td button.h-8 {
+    height: 2.5rem;
   }
 }

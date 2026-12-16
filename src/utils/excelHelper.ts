@@ -8,6 +8,7 @@ async function loadExcelJS(): Promise<typeof ExcelJS> {
 import {
   CabangItem,
   StageItem,
+  StageParticipation,
   Kafilah,
   Participant,
   Question,
@@ -15,6 +16,7 @@ import {
 import { resolveStageForBranch } from '../services/stageResolver';
 import { validateMaqraRange } from '../services/quranIndex';
 import { parseBirthDate, validateBirthDate } from './birthDate';
+import { lotteryNumberError } from './stageLottery';
 
 export const MAX_EXCEL_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_EXCEL_ROWS = 5000;
@@ -292,6 +294,15 @@ export const KAFILAH_IMPORT_HEADERS = [
   'penanggung_jawab', 'kontak', 'nama_kontak', 'contact_person', 'ketua', 'ketua_kafilah',
   'telepon', 'no_telepon', 'nomor_telepon', 'no_hp', 'hp', 'whatsapp', 'contact_phone',
   'status'
+];
+
+export const LOTTERY_IMPORT_HEADERS = [
+  'cabang', 'cabang_lomba', 'nama_cabang', 'kode_cabang', 'branch',
+  'babak', 'babak_aktif', 'babak_musabaqah', 'stage',
+  'id_peserta', 'kode_peserta', 'participant_id', 'participant_code', 'nomor_peserta',
+  'nama_lengkap', 'nama_peserta', 'nama', 'name',
+  'grup', 'kafilah', 'grup_kafilah', 'nama_grup', 'nama_kafilah',
+  'nomor_undian', 'no_undian', 'nomor_undian_babak', 'nomor_tampil', 'no_tampil', 'undian', 'lottery_number'
 ];
 
 /** Pembagi CSV sederhana (RFC 4180): kutip ganda, koma atau titik koma, baris baru di dalam kutipan. */
@@ -635,7 +646,7 @@ export function validateParticipantImportRows(
         existing = candidates[0];
       } else if (candidates.length > 1) {
         errors.push(
-          `Ada ${candidates.length} peserta bernama "${nameRaw}"${kafilahRef ? '' : ' (grup tidak diisi)'}. Isi Kode Peserta agar tidak salah peserta.`
+          `Ada ${candidates.length} peserta bernama "${nameRaw}"${kafilahRef ? '' : ' (kafilah tidak diisi)'}. Isi Kode Peserta agar tidak salah peserta.`
         );
       }
     }
@@ -679,7 +690,7 @@ export function validateParticipantImportRows(
       ? context.kafilahs.find((k) => k.id === existing!.kafilahId)
       : undefined;
     if (!matchedKafilah) {
-      errors.push(`Kafilah/Grup "${kafilahRef || '-'}" tidak ditemukan pada Master Data Kafilah Aktif.`);
+      errors.push(`Kafilah "${kafilahRef || '-'}" tidak ditemukan pada Master Data Kafilah Aktif.`);
     }
 
     const matchedBranch = branchRef
@@ -784,7 +795,7 @@ export function validateParticipantImportRows(
       diff('Kota Asal', existing.originCity, data.originCity);
       diff('Provinsi Asal', existing.originRegion, data.originRegion);
       diff('Lembaga Asal', existing.originInstitution, data.originInstitution);
-      if (existing.kafilahId !== data.kafilahId && lower(existing.kafilahName) !== lower(data.kafilahName)) changes.push('Grup');
+      if (existing.kafilahId !== data.kafilahId && lower(existing.kafilahName) !== lower(data.kafilahName)) changes.push('Kafilah');
       if (branchChanged) changes.push('Cabang');
       diff('Babak', existing.stageName, data.stageName);
       diff('Status', existing.status, data.status);
@@ -1027,6 +1038,342 @@ export function validateQuestionImportRows(
   };
 }
 
+export interface ParsedLotteryImportRow {
+  /** Baris Excel asal (untuk pesan) */
+  rowNumber: number;
+  stageId: string;
+  stageName: string;
+  branchName: string;
+  stageParticipationId: string;
+  participantCode: string;
+  participantName: string;
+  /** Nomor undian baru (sudah dirapikan) */
+  lotteryNumber: string;
+  /** Nomor undian sebelum impor (kosong = belum diundi) */
+  previousNumber: string;
+}
+
+export type LotteryImportValidationResult = ImportBatchValidationSummary<ParsedLotteryImportRow> & {
+  /** Baris dengan kolom Nomor_Undian kosong: dilewati, nomor peserta tidak diubah */
+  skippedBlankCount: number;
+  /** Baris yang nomornya sama dengan nomor sekarang: tidak perlu disimpan */
+  unchangedCount: number;
+};
+
+const LOTTERY_CODE_ALIASES = ['id_peserta', 'kode_peserta', 'participant_id', 'participant_code', 'nomor_peserta'];
+const LOTTERY_NAME_ALIASES = ['nama_lengkap', 'nama_peserta', 'nama', 'name'];
+const LOTTERY_NUMBER_ALIASES = ['nomor_undian', 'no_undian', 'nomor_undian_babak', 'nomor_tampil', 'no_tampil', 'undian', 'lottery_number'];
+const BRANCH_ALIASES = ['cabang', 'cabang_lomba', 'nama_cabang', 'kode_cabang', 'branch'];
+const STAGE_ALIASES = ['babak', 'babak_aktif', 'babak_musabaqah', 'stage'];
+
+/**
+ * Validasi impor Nomor Undian per babak (Bank Soal & Maqra → Import → Import Nomor Undian).
+ *
+ * Aturan sama dengan atur manual (set_stage_lottery_numbers):
+ * - Cabang & babak harus ada di Master Data; babak yang sudah disahkan terkunci.
+ * - Peserta dicocokkan lewat ID_Peserta; bila kosong lewat nama persis (harus satu-satunya di babak itu).
+ * - Nomor maks. 10 karakter (angka, huruf, tanda -) dan tidak boleh kembar dalam satu babak,
+ *   termasuk dengan nomor lama peserta yang tidak ada di berkas.
+ * - Nomor kosong = baris dilewati (nomor peserta tidak diubah).
+ * - Bila semua nomor di berkas untuk satu babak berupa angka, lebarnya disamakan (1 → 01),
+ *   sama seperti tombol "Isi Berurutan", karena Excel sering menghapus nol di depan.
+ */
+export function validateLotteryImportRows(
+  rawRows: Record<string, unknown>[],
+  context: {
+    cabangList: CabangItem[];
+    stages: StageItem[];
+    stageParticipations: StageParticipation[];
+    participants: Participant[];
+    tenantId?: string;
+  }
+): LotteryImportValidationResult {
+  const tenantId = context.tenantId || '';
+  const participantById = new Map(context.participants.map((p) => [p.id, p]));
+
+  type Draft = {
+    rowNumber: number;
+    rawRow: Record<string, string>;
+    errors: string[];
+    blank: boolean;
+    data?: Omit<ParsedLotteryImportRow, 'lotteryNumber'> & { rawNumber: string };
+  };
+
+  const drafts: Draft[] = rawRows.map((raw, idx) => {
+    const rowNumber = getImportRowNumber(raw, idx);
+    const errors: string[] = [];
+    const rawRow: Record<string, string> = {};
+    Object.entries(raw).forEach(([k, v]) => {
+      if (!FORBIDDEN_OBJECT_KEYS.has(k) && k !== '__excelRow') rawRow[k] = v === null || v === undefined ? '' : String(v);
+    });
+
+    const branchRef = findCellValue(raw, BRANCH_ALIASES);
+    const stageRef = findCellValue(raw, STAGE_ALIASES);
+    const code = findCellValue(raw, LOTTERY_CODE_ALIASES);
+    const name = findCellValue(raw, LOTTERY_NAME_ALIASES);
+    const rawNumber = findCellValue(raw, LOTTERY_NUMBER_ALIASES).trim();
+
+    if (!rawNumber) return { rowNumber, rawRow, errors, blank: true };
+
+    if (!branchRef) errors.push('Cabang wajib diisi.');
+    if (!stageRef) errors.push('Babak wajib diisi.');
+    if (!code && !name) errors.push('ID_Peserta atau Nama_Lengkap wajib diisi.');
+
+    const branch = branchRef
+      ? context.cabangList.find(
+          (c) =>
+            c.name.toLowerCase() === branchRef.toLowerCase() ||
+            (c.code || '').toLowerCase() === branchRef.toLowerCase() ||
+            c.id === branchRef
+        )
+      : undefined;
+    if (branchRef && !branch) errors.push(`Cabang "${branchRef}" tidak ditemukan di Master Data.`);
+
+    const stageNameExact =
+      context.stages.find((st) => st.name.trim().toLowerCase() === stageRef.trim().toLowerCase())?.name || stageRef;
+    const stage =
+      branch && stageRef
+        ? resolveStageForBranch(context.stages, {
+            tenantId,
+            stageName: stageNameExact,
+            branchId: branch.id,
+            branchName: branch.name
+          })
+        : undefined;
+    if (branch && stageRef && !stage) errors.push(`Cabang "${branch.name}" tidak memiliki babak "${stageRef}".`);
+    if (stage?.isFinalized) errors.push(`Babak ${stage.name} (${branch?.name}) sudah disahkan; nomor undian terkunci.`);
+
+    const formatError = lotteryNumberError(rawNumber);
+    if (formatError) errors.push(`Nomor undian "${rawNumber}" tidak valid: ${formatError}`);
+
+    let sp: StageParticipation | undefined;
+    if (stage && errors.length === 0) {
+      const inStage = context.stageParticipations.filter(
+        (x) => x.stageId === stage.id && (!tenantId || x.tenantId === tenantId)
+      );
+      if (code) {
+        sp = inStage.find(
+          (x) => (participantById.get(x.participantId)?.participantId || '').trim().toLowerCase() === code.toLowerCase()
+        );
+        if (!sp) errors.push(`Peserta dengan ID "${code}" tidak terdaftar di babak ${stage.name} (${branch?.name}).`);
+      } else {
+        const matches = inStage.filter(
+          (x) => (participantById.get(x.participantId)?.name || '').trim().toLowerCase() === name.toLowerCase()
+        );
+        if (matches.length === 0) errors.push(`Peserta "${name}" tidak terdaftar di babak ${stage.name} (${branch?.name}).`);
+        else if (matches.length > 1) errors.push(`Nama "${name}" dimiliki lebih dari satu peserta di babak ini. Isi ID_Peserta.`);
+        else sp = matches[0];
+      }
+    }
+
+    if (errors.length > 0 || !stage || !sp) return { rowNumber, rawRow, errors, blank: false };
+    const p = participantById.get(sp.participantId);
+    return {
+      rowNumber,
+      rawRow,
+      errors,
+      blank: false,
+      data: {
+        rowNumber,
+        stageId: stage.id,
+        stageName: stage.name,
+        branchName: branch?.name || stage.branchName || '',
+        stageParticipationId: sp.id,
+        participantCode: p?.participantId || code,
+        participantName: p?.name || name,
+        previousNumber: (sp.lotteryNumber || '').trim(),
+        rawNumber
+      }
+    };
+  });
+
+  // Peserta yang sama muncul dua kali di berkas
+  const seenSp = new Map<string, number>();
+  drafts.forEach((d) => {
+    if (!d.data) return;
+    const first = seenSp.get(d.data.stageParticipationId);
+    if (first !== undefined) {
+      d.errors.push(`Peserta ${d.data.participantName} sudah ada di baris #${first}.`);
+      d.data = undefined;
+    } else {
+      seenSp.set(d.data.stageParticipationId, d.rowNumber);
+    }
+  });
+
+  // Rapikan nomor per babak: semua angka → lebar disamakan (min. 2 digit, seperti "Isi Berurutan")
+  const byStage = new Map<string, Draft[]>();
+  drafts.forEach((d) => {
+    if (!d.data) return;
+    const list = byStage.get(d.data.stageId) || [];
+    list.push(d);
+    byStage.set(d.data.stageId, list);
+  });
+  const finalNumber = new Map<Draft, string>();
+  byStage.forEach((list, stageId) => {
+    const allDigits = list.every((d) => /^[0-9]+$/.test(d.data!.rawNumber));
+    const stageCount = context.stageParticipations.filter((x) => x.stageId === stageId).length;
+    const width = allDigits
+      ? Math.max(2, String(stageCount).length, ...list.map((d) => String(Number(d.data!.rawNumber)).length))
+      : 0;
+    list.forEach((d) => {
+      const n = d.data!.rawNumber;
+      finalNumber.set(d, allDigits ? String(Number(n)).padStart(width, '0') : n);
+    });
+
+    // Nomor kembar dalam babak: nomor baru di berkas + nomor lama peserta yang tidak ada di berkas
+    const inFile = new Set(list.map((d) => d.data!.stageParticipationId));
+    const owners = new Map<string, string[]>();
+    context.stageParticipations
+      .filter((x) => x.stageId === stageId && !inFile.has(x.id) && (x.lotteryNumber || '').trim())
+      .forEach((x) => {
+        const key = (x.lotteryNumber || '').trim().toLowerCase();
+        owners.set(key, [...(owners.get(key) || []), participantById.get(x.participantId)?.name || 'peserta lain']);
+      });
+    const fileCount = new Map<string, Draft[]>();
+    list.forEach((d) => {
+      const key = finalNumber.get(d)!.toLowerCase();
+      fileCount.set(key, [...(fileCount.get(key) || []), d]);
+    });
+    list.forEach((d) => {
+      const num = finalNumber.get(d)!;
+      const key = num.toLowerCase();
+      const others = (fileCount.get(key) || []).filter((x) => x !== d);
+      if (others.length > 0) {
+        d.errors.push(`Nomor ${num} dipakai lebih dari satu peserta di berkas (baris #${others.map((o) => o.rowNumber).join(', #')}).`);
+      } else if (owners.has(key)) {
+        d.errors.push(`Nomor ${num} sudah dipakai ${owners.get(key)!.join(', ')} di babak ini.`);
+      }
+    });
+  });
+
+  let unchangedCount = 0;
+  const results: ImportRowValidationResult<ParsedLotteryImportRow>[] = [];
+  let skippedBlankCount = 0;
+  drafts.forEach((d) => {
+    if (d.blank) {
+      skippedBlankCount++;
+      return;
+    }
+    const isValid = d.errors.length === 0 && Boolean(d.data);
+    if (isValid) {
+      const lotteryNumber = finalNumber.get(d)!;
+      const { rawNumber: _raw, ...rest } = d.data!;
+      if (lotteryNumber === d.data!.previousNumber) {
+        unchangedCount++;
+        return;
+      }
+      results.push({ rowNumber: d.rowNumber, rawRow: d.rawRow, isValid: true, errors: [], warnings: [], data: { ...rest, lotteryNumber } });
+    } else {
+      results.push({ rowNumber: d.rowNumber, rawRow: d.rawRow, isValid: false, errors: d.errors, warnings: [] });
+    }
+  });
+
+  const validRows = results.filter((r) => r.isValid && r.data).map((r) => r.data!);
+  const errorSummaries: ImportRowErrorSummary[] = results
+    .filter((r) => !r.isValid)
+    .map((r) => ({
+      rowNumber: r.rowNumber,
+      identifier:
+        findCellValue(r.rawRow, LOTTERY_CODE_ALIASES) || findCellValue(r.rawRow, LOTTERY_NAME_ALIASES) || `Baris ${r.rowNumber}`,
+      reasons: r.errors,
+      rawRow: r.rawRow
+    }));
+
+  return {
+    totalRows: rawRows.length,
+    validCount: validRows.length,
+    invalidCount: errorSummaries.length,
+    rows: results,
+    validRows,
+    errors: errorSummaries,
+    skippedBlankCount,
+    unchangedCount
+  };
+}
+
+/** Baris template Nomor Undian: peserta per babak yang belum disahkan (nomor sekarang ikut terisi). */
+export function buildLotteryTemplateRows(context: {
+  stages: StageItem[];
+  stageParticipations: StageParticipation[];
+  participants: Participant[];
+  kafilahNameOf?: (p: Participant) => string;
+  tenantId?: string;
+  /** Batasi ke cabang/babak tertentu (sesuai penyaring halaman) */
+  branchName?: string;
+  stageName?: string;
+}): Array<{ Cabang: string; Babak: string; ID_Peserta: string; Nama_Lengkap: string; Kafilah: string; Nomor_Undian: string }> {
+  const participantById = new Map(context.participants.map((p) => [p.id, p]));
+  const stageById = new Map(context.stages.map((st) => [st.id, st]));
+  const rows = context.stageParticipations
+    .filter((sp) => !context.tenantId || sp.tenantId === context.tenantId)
+    .map((sp) => ({ sp, stage: stageById.get(sp.stageId), p: participantById.get(sp.participantId) }))
+    .filter(({ stage, p }) => stage && p && !stage.isFinalized)
+    .filter(({ sp, stage }) => !context.branchName || (stage!.branchName || sp.branchName) === context.branchName)
+    .filter(({ stage }) => !context.stageName || stage!.name === context.stageName)
+    .map(({ sp, stage, p }) => ({
+      Cabang: stage!.branchName || sp.branchName || '',
+      Babak: stage!.name,
+      ID_Peserta: p!.participantId || '',
+      Nama_Lengkap: p!.name,
+      Kafilah: context.kafilahNameOf ? context.kafilahNameOf(p!) : p!.kafilahName || '',
+      Nomor_Undian: (sp.lotteryNumber || '').trim()
+    }));
+  const num = (v: string) => (/^[0-9]+$/.test(v) ? Number(v) : Number.POSITIVE_INFINITY);
+  return rows.sort(
+    (a, b) =>
+      a.Cabang.localeCompare(b.Cabang, 'id') ||
+      a.Babak.localeCompare(b.Babak, 'id') ||
+      num(a.Nomor_Undian) - num(b.Nomor_Undian) ||
+      a.Nomor_Undian.localeCompare(b.Nomor_Undian, 'id') ||
+      a.Nama_Lengkap.localeCompare(b.Nama_Lengkap, 'id')
+  );
+}
+
+/**
+ * Mengunduh Template Nomor Undian (.xlsx): daftar peserta per babak yang belum disahkan,
+ * plus sheet referensi cabang & babak. Kolom Nomor_Undian berformat teks agar "01" tidak menjadi "1".
+ */
+export async function downloadLotteryExcelTemplate(context: {
+  stages: StageItem[];
+  stageParticipations: StageParticipation[];
+  participants: Participant[];
+  tenantId?: string;
+  branchName?: string;
+  stageName?: string;
+}): Promise<number> {
+  const rows = buildLotteryTemplateRows(context);
+  const ExcelLib = await loadExcelJS();
+  const wb = new ExcelLib.Workbook();
+  const sheet = wb.addWorksheet('Template_Nomor_Undian');
+  const headers = ['Cabang', 'Babak', 'ID_Peserta', 'Nama_Lengkap', 'Kafilah', 'Nomor_Undian'] as const;
+  sheet.columns = headers.map((h) => ({
+    header: h,
+    key: h,
+    width: h === 'Nama_Lengkap' ? 32 : h === 'Nomor_Undian' ? 16 : 22
+  }));
+  sheet.getColumn('Nomor_Undian').numFmt = '@';
+  rows.forEach((r) => sheet.addRow(r));
+  if (rows.length === 0) {
+    sheet.addRow({ Cabang: 'Tilawah Dewasa Putra', Babak: 'Penyisihan', ID_Peserta: 'PST-001', Nama_Lengkap: 'Contoh Nama Peserta', Kafilah: 'Contoh Kafilah', Nomor_Undian: '01' });
+  }
+
+  const activeStages = context.stages
+    .filter((st) => !context.tenantId || st.tenantId === context.tenantId)
+    .filter((st) => !st.isFinalized);
+  if (activeStages.length > 0) {
+    appendObjectsToWorksheet(
+      wb,
+      'Referensi_Cabang_Babak',
+      activeStages.map((st) => ({ Cabang: st.branchName || 'Semua Cabang', Babak: st.name }))
+    );
+  }
+
+  const safe = (v?: string) => (v || '').replace(/[^0-9A-Za-z]+/g, '_').replace(/^_+|_+$/g, '');
+  const suffix = [safe(context.stageName), safe(context.branchName)].filter(Boolean).join('_');
+  await triggerWorkbookDownload(wb, `Template_Nomor_Undian${suffix ? `_${suffix}` : ''}_MTQ.xlsx`);
+  return rows.length;
+}
+
 export interface ParsedKafilahImportRow {
   code: string;
   name: string;
@@ -1066,33 +1413,33 @@ export function validateKafilahImportRows(
     ]);
     const statusRaw = findCellValue(raw, ['status']) || 'Aktif';
 
-    if (!code) errors.push('Kode grup wajib diisi.');
-    if (!name) errors.push('Nama grup wajib diisi.');
-    if (code && code.length > 30) errors.push('Kode grup maksimal 30 karakter.');
-    if (name && name.length > 150) errors.push('Nama grup maksimal 150 karakter.');
+    if (!code) errors.push('Kode kafilah wajib diisi.');
+    if (!name) errors.push('Nama kafilah wajib diisi.');
+    if (code && code.length > 30) errors.push('Kode kafilah maksimal 30 karakter.');
+    if (name && name.length > 150) errors.push('Nama kafilah maksimal 150 karakter.');
     if (contactPhone && !/^[0-9+()\-\s.]{5,25}$/.test(contactPhone)) {
       errors.push(`Nomor telepon "${contactPhone}" tidak valid (hanya angka, spasi, +, -, titik, kurung).`);
     }
 
     if (code) {
-      if (seenCodes.has(code)) errors.push(`Duplikasi kode grup "${code}" di dalam berkas.`);
+      if (seenCodes.has(code)) errors.push(`Duplikasi kode kafilah "${code}" di dalam berkas.`);
       seenCodes.add(code);
     }
     if (name) {
       const nameKey = name.trim().toLowerCase();
-      if (seenNames.has(nameKey)) errors.push(`Duplikasi nama grup "${name}" di dalam berkas.`);
+      if (seenNames.has(nameKey)) errors.push(`Duplikasi nama kafilah "${name}" di dalam berkas.`);
       seenNames.add(nameKey);
       const sameNameOtherCode = context.existingKafilahs.find(
         (k) => k.name.trim().toLowerCase() === nameKey && k.code.trim().toUpperCase() !== code
       );
       if (sameNameOtherCode) {
         errors.push(
-          `Nama grup "${name}" sudah dipakai grup lain berkode "${sameNameOtherCode.code}". Pakai kode yang sama untuk memperbarui grup itu.`
+          `Nama kafilah "${name}" sudah dipakai kafilah lain berkode "${sameNameOtherCode.code}". Pakai kode yang sama untuk memperbarui kafilah itu.`
         );
       }
     }
     const existing = code ? existingByCode.get(code) : undefined;
-    if (existing) warnings.push(`Grup berkode "${code}" sudah ada dan akan diperbarui.`);
+    if (existing) warnings.push(`Kafilah berkode "${code}" sudah ada dan akan diperbarui.`);
 
     const status: 'Aktif' | 'Nonaktif' = statusRaw.toLowerCase() === 'nonaktif' ? 'Nonaktif' : 'Aktif';
 
@@ -1219,7 +1566,7 @@ export async function downloadParticipantExcelTemplate(context: {
       .map((c) => ({ Kategori: 'Cabang Aktif', Kode: c.code, Nama: c.name })),
     ...context.kafilahs
       .filter((k) => k.status === 'Aktif')
-      .map((k) => ({ Kategori: 'Grup / Kafilah Aktif', Kode: k.code, Nama: k.name })),
+      .map((k) => ({ Kategori: 'Kafilah Aktif', Kode: k.code, Nama: k.name })),
     ...context.stages.map((s) => ({
       Kategori: `Babak (${s.branchName || 'Semua Cabang'})`,
       Kode: s.name,
@@ -1312,7 +1659,7 @@ export async function exportParticipantsExcel(params: {
     })
     .sort((a, b) => String(a.Nama_Grup).localeCompare(String(b.Nama_Grup), 'id'));
   if (groupRows.length > 0) {
-    appendObjectsToWorksheet(wb, (params.groupLabel || 'Grup').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31), groupRows);
+    appendObjectsToWorksheet(wb, (params.groupLabel || 'Kafilah').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31), groupRows);
   }
 
   await triggerWorkbookDownload(wb, params.filename || 'Data_Peserta_MTQ.xlsx');
@@ -1395,9 +1742,9 @@ export async function downloadKafilahExcelTemplate(context: { groupLabel?: strin
   appendObjectsToWorksheet(wb, 'Template_Grup', templateData);
   appendObjectsToWorksheet(wb, 'Petunjuk', [
     { Kolom: 'Kode_Grup', Keterangan: 'Wajib, unik. Kode yang sudah ada akan diperbarui, bukan digandakan.' },
-    { Kolom: 'Nama_Grup', Keterangan: `Wajib. Nama ${context.groupLabel || 'grup / kafilah'}.` },
+    { Kolom: 'Nama_Grup', Keterangan: `Wajib. Nama ${context.groupLabel || 'kafilah'}.` },
     { Kolom: 'Wilayah', Keterangan: 'Opsional. Kota/kabupaten atau provinsi asal.' },
-    { Kolom: 'Penanggung_Jawab', Keterangan: 'Opsional. Nama ketua atau kontak grup.' },
+    { Kolom: 'Penanggung_Jawab', Keterangan: 'Opsional. Nama ketua atau kontak kafilah.' },
     { Kolom: 'Telepon', Keterangan: 'Opsional. Angka, spasi, +, -, titik, kurung.' },
     { Kolom: 'Status', Keterangan: 'Aktif atau Nonaktif (bawaan Aktif).' }
   ]);

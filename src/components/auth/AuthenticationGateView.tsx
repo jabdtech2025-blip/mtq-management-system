@@ -780,7 +780,7 @@ export const AuthenticationGateView: React.FC = () => {
           <LogoTile size={40} />
           <span className="flex flex-col leading-tight">
             <span className="text-base font-bold tracking-[0.02em]">MANAJEMEN MTQ</span>
-            <span className="text-xs text-emerald-200/90">E-Scoring Musabaqah</span>
+            <span className="text-xs text-emerald-200/90">Musabaqah Digital</span>
           </span>
         </a>
         <div className="relative flex max-w-[520px] flex-col gap-4">

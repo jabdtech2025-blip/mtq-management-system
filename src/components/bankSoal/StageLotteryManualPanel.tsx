@@ -3,11 +3,7 @@ import { AlertTriangle, Lock, Save } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { resolveStageForBranch } from '../../services/stageResolver';
 import { compareByLotteryNumber, compareByName } from '../../utils/participantSort';
-import {
-  findDuplicateLotteryNumbers,
-  lotteryNumberError,
-  sequentialLotteryNumbers
-} from '../../utils/stageLottery';
+import { findDuplicateLotteryNumbers, lotteryNumberError } from '../../utils/stageLottery';
 import { ui } from '../ui/formStyles';
 
 /**
@@ -113,43 +109,22 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
   return (
     <div className="bg-white rounded-lg border border-slate-200 overflow-hidden" data-testid="manual-lottery-panel">
       <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-extrabold text-slate-900">
-            Nomor Undian · Babak {stage.name} · {branchName}
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Nomor undian melekat pada babak. Isi atau ubah manual, lalu simpan. Nomor tidak boleh kembar dalam satu babak.
-          </p>
-        </div>
+        <h3 className="text-sm font-extrabold text-slate-900">
+          Nomor Undian · Babak {stage.name} · {branchName}
+        </h3>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={locked || busy || rows.length === 0}
-            onClick={() => {
-              const nums = sequentialLotteryNumbers(rows.length);
-              setDraft(Object.fromEntries(rows.map((r, i) => [r.spId, nums[i]])));
-            }}
-            data-testid="manual-lottery-sequential"
-            className={ui.btnSmall}
-          >
-            Isi Berurutan
-          </button>
-          <button
-            type="button"
-            disabled={locked || busy || rows.length === 0}
-            onClick={() => setDraft(Object.fromEntries(rows.map((r) => [r.spId, ''])))}
-            className={ui.btnSmall}
-          >
-            Kosongkan Semua
-          </button>
-          <button
-            type="button"
-            disabled={locked || busy || changedCount === 0}
-            onClick={() => setDraft(Object.fromEntries(rows.map((r) => [r.spId, r.lotteryNumber])))}
-            className={ui.btnSmall}
-          >
-            Batalkan Perubahan
-          </button>
+          {/* "Batal" hanya muncul bila ada perubahan yang belum disimpan */}
+          {changedCount > 0 && !locked && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setDraft(Object.fromEntries(rows.map((r) => [r.spId, r.lotteryNumber])))}
+              data-testid="manual-lottery-cancel"
+              className={ui.btnSmall}
+            >
+              Batal
+            </button>
+          )}
           <button
             type="button"
             disabled={locked || busy || changedCount === 0 || duplicates.size > 0 || invalidCount > 0}
@@ -209,7 +184,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
               <tr>
                 <th className="py-2.5 px-4 w-32 whitespace-nowrap">Nomor Undian</th>
                 <th className="py-2.5 px-4">Peserta</th>
-                <th className="py-2.5 px-4">Grup</th>
+                <th className="py-2.5 px-4">Kafilah</th>
                 <th className="py-2.5 px-4 whitespace-nowrap">Sebelumnya</th>
               </tr>
             </thead>
@@ -234,7 +209,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
                           err || isDup ? 'border-rose-400 bg-rose-50 focus:ring-rose-500' : 'border-slate-200 focus:ring-emerald-700'
                         }`}
                       />
-                      {err && <span className="block text-[11px] text-rose-700 mt-0.5">{err}</span>}
+                      {err && <span className="block text-xs text-rose-700 mt-0.5">{err}</span>}
                     </td>
                     <td className="py-2 px-4">
                       <span className="font-semibold text-slate-900">{r.name}</span>
