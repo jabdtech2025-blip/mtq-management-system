@@ -100,8 +100,19 @@ export async function runUiConsistencyTests(): Promise<{ passed: number; failed:
   // UI-07: admin hanya melihat di Monitoring
   const mon = read('src/components/penilaian/PenilaianHakimListView.tsx');
   assert(
-    'UI-07. Monitoring: admin hanya mendapat "Lihat Lembar" / "Belum ada nilai" (tanpa Mulai/Lanjut Menilai) + keterangan hanya melihat',
-    /if \(!isJudgeUser\) \{[\s\S]*?Lihat Lembar[\s\S]*?Belum ada nilai[\s\S]*?\n {4}\}/.test(mon) && mon.includes('monitoring-view-only-note')
+    'UI-07. Monitoring: admin dapat "Lihat Lembar" untuk semua peserta bermaqra (termasuk belum dinilai), tanpa Mulai/Lanjut Menilai, + keterangan hanya melihat',
+    (() => {
+      const m = mon.match(/if \(!isJudgeUser\) \{([\s\S]*?)\n {4}\}/);
+      const adminBranch = m ? m[1] : '';
+      return (
+        adminBranch.includes('Lihat Lembar') &&
+        adminBranch.includes('Maqra belum ditetapkan') &&
+        !adminBranch.includes('Belum ada nilai') &&
+        !adminBranch.includes('isFinal || isInProgress) {') &&
+        !/Mulai Menilai|Lanjut Menilai/.test(adminBranch) &&
+        mon.includes('monitoring-view-only-note')
+      );
+    })()
   );
 
   // UI-08: tabel lebar memakai pembungkus dengan kolom aksi menempel

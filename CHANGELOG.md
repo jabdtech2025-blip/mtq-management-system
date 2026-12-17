@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.2.3 — 17 Desember 2026 (Monitoring: admin bisa melihat semua lembar)
+
+- **Monitoring Penilaian:** tombol **Lihat Lembar** kembali tersedia untuk semua peserta yang sudah punya maqra, termasuk yang **belum dimulai** (sebelumnya hanya bertuliskan "Belum ada nilai"). Admin bisa memeriksa mushaf, maqra, dan rubrik sebelum hakim mulai menilai.
+- Lembar tetap **hanya lihat** untuk admin (Mode Pemantauan Admin); database tetap menolak nilai dari admin.
+- Peserta yang belum punya maqra bertuliskan "Maqra belum ditetapkan".
+- Tes UI-07 disesuaikan.
+
+## 1.2.2 — 17 Desember 2026 (Rekap Nilai & swipe halaman mushaf)
+
+### Rekap Nilai
+- **Kolom hakim tidak lagi tertutup di tablet.** Kolom Nilai akhir, Status, dan Rincian tidak lagi menempel di kanan; letaknya tetap di akhir tabel. Yang menempel hanya No. dan Peserta di kiri, jadi saat tabel digeser nilai tiap hakim tetap terlihat. Bila tabel lebih lebar dari layar, muncul petunjuk "Geser tabel ke kanan…".
+- **Lebar penuh di layar besar.** Batas lebar 1280 px untuk judul dan filter dihapus, sehingga filter dan tabel sama lebar.
+- **Status jujur.** Peserta yang cabang/babaknya belum punya penugasan hakim kini berstatus "Hakim belum ditugaskan" (sebelumnya bisa tampil "Lengkap" dengan Nilai akhir "—"), lengkap dengan peringatan dan tombol Buka Penugasan Hakim.
+- **Babak yang sudah disahkan** tetapi penugasan hakimnya sudah dicabut kini tetap menampilkan Nilai akhir dari lembar yang dikunci hakim, sama dengan Hasil & Kelulusan. Kelengkapan di Master Data → Babak untuk babak disahkan dihitung dengan cara yang sama (tidak lagi "0/N"). Babak yang masih berjalan tetap wajib memakai penugasan resmi.
+- Kotak cari lebih pendek ("Cari nama atau nomor undian"); nama maqra dan nama peserta tidak lagi terpotong.
+
+### Lembar penilaian hakim: ganti halaman dengan swipe
+- Saat alat **Geser** aktif, halaman mushaf bisa dibalik dengan menggeser jari ke samping. Arah mengikuti mushaf: **geser ke kanan = halaman berikutnya**. Pena, stabilo, dan penghapus tidak terpengaruh.
+- Geseran tegak (scroll), geseran pendek/lambat, dan cubit dua jari tidak membalik halaman. Saat diperbesar, gambar digeser dulu; halaman baru berganti setelah mentok di tepi.
+- Tombol halaman ikut arah mushaf: **‹ = halaman berikutnya, › = halaman sebelumnya**. Di laptop: tombol panah **←** berikutnya, **→** sebelumnya.
+- Bilah bawah menampilkan "Hal. maqra 1 dari 2" untuk maqra lebih dari satu halaman. Perangkat sentuh menampilkan petunjuk singkat sekali saja.
+
+### Tes
+- RS-01 s.d. RS-05: arah swipe & batasnya, tombol keyboard, kelengkapan babak disahkan, struktur Rekap, dan urutan tombol halaman.
+
+## 1.2.1 — 16 Desember 2026 (perbaikan mendesak Nomor Undian)
+
+### Perbaikan
+- **Simpan nomor undian gagal di server: "DELETE requires a WHERE clause".** Fungsi database `set_stage_lottery_numbers` mengosongkan tabel sementara dengan `DELETE` tanpa `WHERE`; Supabase memasang pengaman `pg_safeupdate` untuk setiap panggilan API sehingga perintah itu selalu ditolak. Berdampak pada **Import Nomor Undian** dan tombol **Simpan** manual di panel Nomor Undian. Diperbaiki lewat migrasi baru `20261216_fix_lottery_manual_safeupdate.sql` (fungsi sama persis, hanya `DELETE … WHERE true`). **Wajib dijalankan di SQL Editor Supabase.**
+- **Berkas Excel buatan program lain tidak terbaca: "Cannot read properties of undefined (reading 'sheets')".** Berkas .xlsx yang ditulis dengan awalan namespace (`<x:workbook>`, `<x:row>`, gaya OpenXML SDK/skrip/konverter) kini dinormalkan dulu sebelum dibaca. Berlaku untuk keempat impor (Peserta, Kafilah, Soal, Nomor Undian).
+- Bila migrasi belum dijalankan, pesan error kini menjelaskan migrasi yang perlu dijalankan (bukan pesan teknis mentah).
+
+### Tes
+- LI-12: berkas .xlsx berawalan namespace terbaca & tervalidasi.
+- LI-13: semua fungsi database (definisi terakhir) bebas `DELETE`/`UPDATE` tanpa `WHERE`, sehingga masalah serupa tertangkap otomatis sebelum rilis.
+
 ## 1.2.0 — 15 Desember 2026 (audit UI/UX menyeluruh)
 
 ### Perbaikan bug

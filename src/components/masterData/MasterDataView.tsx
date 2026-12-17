@@ -1256,7 +1256,8 @@ export const MasterDataView: React.FC = () => {
                             assessments,
                             judgeAssignments,
                             stageQuestionsGetter: getParticipantStageQuestions,
-                            resolveFieldCoverage: getFieldCoverageForStage
+                            resolveFieldCoverage: getFieldCoverageForStage,
+                            stageFinalized: Boolean(stg.isFinalized)
                           });
                           const total = completion.totalParticipantsCount;
                           const done = completion.completedParticipantsCount;

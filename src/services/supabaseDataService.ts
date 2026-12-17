@@ -2305,6 +2305,8 @@ export const supabaseDataService = {
         success: false,
         message: /set_stage_lottery_numbers/.test(msg) && /function|not find|does not exist/i.test(msg)
           ? 'Fitur nomor undian manual belum aktif di database. Jalankan migrasi 20261201_stage_lottery_manual.sql di SQL Editor Supabase.'
+          : /requires a WHERE clause/i.test(msg)
+          ? 'Fungsi penyimpanan nomor undian di database perlu diperbarui. Jalankan migrasi 20261216_fix_lottery_manual_safeupdate.sql di SQL Editor Supabase.'
           : msg.replace(/^[A-Z_]+:\s*/, '')
       };
     }

@@ -138,6 +138,34 @@ export function resolveRequiredJudgeIdsForStage(params: {
 }
 
 /**
+ * Hakim yang benar-benar mengunci lembar penilaian pada satu babak (opsional: satu peserta).
+ *
+ * Dipakai HANYA untuk babak yang sudah disahkan: penugasan hakimnya sering sudah dicabut setelah
+ * babak selesai, padahal lembar yang terkunci tetap menjadi dasar hasil resmi. Tanpa ini, Rekap dan
+ * Master Data menganggap babak itu "belum ada hakim" (Nilai Akhir kosong, kelengkapan 0/N), berbeda
+ * dengan Hasil & Kelulusan. Babak yang masih berjalan tetap wajib memakai penugasan resmi.
+ */
+export function resolveFinalizedStageJudgeIds(params: {
+  tenantId: string;
+  stageId?: string;
+  stageName: string;
+  participantId?: string;
+  assessments: JudgeAssessment[];
+}): string[] {
+  const { tenantId, stageId, stageName, participantId, assessments } = params;
+  const ids = assessments
+    .filter((a) => {
+      if (a.tenantId !== tenantId || a.status !== 'finalized') return false;
+      if (participantId && a.participantId !== participantId) return false;
+      if (stageId && a.stageId) return a.stageId === stageId;
+      return a.stageName === stageName;
+    })
+    .map((a) => a.judgeId)
+    .filter(Boolean);
+  return Array.from(new Set(ids));
+}
+
+/**
  * Resolves the assigned maqras for a participant on a specific stage.
  */
 export function resolveParticipantAssignedMaqras(params: {
@@ -384,6 +412,11 @@ export function getStageCompletion(params: {
   assessments: JudgeAssessment[];
   judgeAssignments: JudgeAssignment[];
   stageQuestionsGetter?: (participantId: string, stageName: string) => AssignedMaqraItem[];
+  /**
+   * Babak sudah disahkan: bila penugasan hakimnya sudah tidak ada, kelengkapan dihitung dari
+   * hakim yang mengunci lembar (lihat resolveFinalizedStageJudgeIds).
+   */
+  stageFinalized?: boolean;
   /** Kelengkapan per bidang (lihat FieldCoverageSpec). Tanpa ini: semua hakim wajib menilai. */
   resolveFieldCoverage?: (args: {
     stageId?: string;
@@ -405,6 +438,7 @@ export function getStageCompletion(params: {
     assessments,
     judgeAssignments,
     stageQuestionsGetter,
+    stageFinalized,
   } = params;
 
   const hasExplicitBranchFilter = Boolean(
@@ -620,8 +654,18 @@ export function getStageCompletion(params: {
         stageQuestionsGetter,
       });
 
-      const effectiveRequiredJudges =
+      const assignedJudges =
         partRequiredJudges.length > 0 ? partRequiredJudges : stageLevelRequiredJudgeIds;
+      const effectiveRequiredJudges =
+        assignedJudges.length > 0 || !stageFinalized
+          ? assignedJudges
+          : resolveFinalizedStageJudgeIds({
+              tenantId,
+              stageId: sp.stageId || stageId,
+              stageName,
+              participantId: sp.participantId,
+              assessments: tenantAssessments,
+            });
       return getParticipantStageCompletion({
         tenantId,
         participant: partObj,

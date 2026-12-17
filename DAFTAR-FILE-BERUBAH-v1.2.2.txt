@@ -1,0 +1,25 @@
+Manajemen MTQ v1.2.2 — daftar file yang berubah (dibanding origin/main = v1.2.0, commit 71a33e5)
+Timpa file-file ini ke repo dengan struktur folder yang sama.
+
+Baru di v1.2.2 (Rekap Nilai & swipe halaman mushaf):
+  src/components/rekap/RekapNilaiView.tsx
+  src/components/penilaian/PenilaianDualPanelView.tsx
+  src/components/masterData/MasterDataView.tsx
+  src/components/ui/StatusPill.tsx
+  src/services/completion.ts
+  src/utils/mushafPageTurn.ts            (file baru)
+  src/tests/rekapSwipe.test.ts           (file baru)
+  src/tests/runAllTests.ts
+  CHANGELOG.md, package.json, package-lock.json (versi 1.2.2)
+
+Ikut disertakan dari v1.2.1 (perbaikan Nomor Undian), karena belum ada di GitHub origin/main.
+Bila v1.2.1 sudah Anda pasang, file ini sama persis dan aman ditimpa lagi:
+  src/utils/excelHelper.ts
+  src/services/supabaseDataService.ts
+  src/tests/lotteryImport.test.ts
+  src/tests/supabaseRules.test.ts
+  supabase/migrations/20261216_fix_lottery_manual_safeupdate.sql
+  vite.config.ts, README.md
+
+Database: v1.2.2 TIDAK memerlukan migrasi baru.
+(Migrasi 20261216 milik v1.2.1 hanya perlu dijalankan bila belum pernah dijalankan.)

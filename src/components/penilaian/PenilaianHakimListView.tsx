@@ -384,15 +384,23 @@ export const PenilaianHakimListView: React.FC = () => {
     const isInProgress = p.judgeStatus === 'in_progress';
     const big = variant === 'card' ? ' w-full !h-12 !text-[15px] !rounded-md' : '';
     if (!isJudgeUser) {
-      if (isFinal || isInProgress) {
-        return (
-          <button type="button" onClick={() => handleOpenScoring(p.id)} className={`${ui.btnSmall}${big}`}>
-            <Eye className="w-4 h-4" aria-hidden="true" />
-            Lihat Lembar
-          </button>
-        );
+      // Admin boleh membuka lembar semua peserta yang sudah punya maqra (termasuk yang belum dinilai)
+      // untuk memeriksa mushaf, maqra, dan rubrik. Lembar tetap hanya-lihat (database juga menolak
+      // nilai dari admin).
+      if (p.totalQuestions === 0) {
+        return <span className="text-xs text-slate-500 whitespace-nowrap">Maqra belum ditetapkan</span>;
       }
-      return <span className="text-xs text-slate-500 whitespace-nowrap">Belum ada nilai</span>;
+      return (
+        <button
+          type="button"
+          onClick={() => handleOpenScoring(p.id)}
+          className={`${ui.btnSmall}${big}`}
+          title={isFinal || isInProgress ? undefined : 'Hakim belum mulai menilai; lembar tampil kosong'}
+        >
+          <Eye className="w-4 h-4" aria-hidden="true" />
+          Lihat Lembar
+        </button>
+      );
     }
     if (p.totalQuestions === 0) {
       return (

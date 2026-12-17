@@ -46,6 +46,7 @@ import {
   prefetchMushafPages
 } from '../../services/mushafSource';
 import { ui } from '../ui/formStyles';
+import { decideMushafSwipe, mushafKeyToPageTurn, turnMushafPage, type MushafPageTurn } from '../../utils/mushafPageTurn';
 
 /** Label maqra lengkap: "QS. At-Taghabun (64): 1–9 · Hal. 556" */
 const formatMaqraLabel = (q: AssignedMaqraItem): string => {
@@ -194,6 +195,30 @@ export const PenilaianDualPanelView: React.FC = () => {
     activeQuestionObj?.pageStart || activeQuestionObj?.pageNumber || currentParticipant?.pageNumber || 305
   );
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const pageSheetRef = useRef<HTMLDivElement | null>(null);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
+
+  /** Balik halaman mushaf (arah mushaf: berikutnya ada di kiri) dengan animasi geser singkat. */
+  const turnPage = useCallback((turn: MushafPageTurn) => {
+    setCurrentPage((p) => {
+      const next = turnMushafPage(p, turn);
+      if (next !== p && pageSheetRef.current?.animate) {
+        const reduce =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!reduce) {
+          pageSheetRef.current.animate(
+            [
+              { transform: `translateX(${turn === 'next' ? -28 : 28}px)`, opacity: 0.55 },
+              { transform: 'translateX(0)', opacity: 1 }
+            ],
+            { duration: 180, easing: 'ease-out' }
+          );
+        }
+      }
+      return next;
+    });
+  }, []);
 
   // High-Res Scanned Mushaf Madinah state
   const [imageLoaded, setImageLoaded] = useState<boolean>(false);
@@ -546,6 +571,120 @@ export const PenilaianDualPanelView: React.FC = () => {
   const totalDeductions = currentAssessment?.totalDeductions ?? liveScoreCalc?.totalDeductions ?? 0;
   const currentScore = currentAssessment ? currentAssessment.finalScore : (liveScoreCalc?.finalScore ?? startingScore);
   const pageAnnotationCount = strokes.filter((s) => s.page === currentPage).length;
+
+  // Posisi halaman di dalam maqra aktif (mis. "Hal. maqra 1 dari 2"), hanya bila maqra > 1 halaman
+  const maqraPageIndex = useMemo(() => {
+    if (!activeQuestionObj) return null;
+    const start = activeQuestionObj.pageStart || activeQuestionObj.pageNumber;
+    const end = activeQuestionObj.pageEnd || start;
+    if (!start || !end || end <= start) return null;
+    if (currentPage < start || currentPage > end) return null;
+    return { index: currentPage - start + 1, total: end - start + 1 };
+  }, [activeQuestionObj, currentPage]);
+
+  // Swipe ke samping untuk membalik halaman (hanya saat alat Geser aktif; pena/stabilo tetap mencoret).
+  // Arah mushaf: geser jari ke kanan = halaman berikutnya.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || activeTool !== 'scroll') return;
+    let start: { x: number; y: number; t: number; scrollLeft: number; maxScrollLeft: number } | null = null;
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        start = null;
+        return;
+      }
+      const t = e.touches[0];
+      start = {
+        x: t.clientX,
+        y: t.clientY,
+        t: Date.now(),
+        scrollLeft: el.scrollLeft,
+        maxScrollLeft: Math.max(0, el.scrollWidth - el.clientWidth)
+      };
+    };
+    const onMove = (e: TouchEvent) => {
+      // Dua jari = cubit/zoom, bukan membalik halaman
+      if (e.touches.length > 1) start = null;
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!start) return;
+      const t = e.changedTouches[0];
+      const turn = t
+        ? decideMushafSwipe({
+            dx: t.clientX - start.x,
+            dy: t.clientY - start.y,
+            durationMs: Date.now() - start.t,
+            scrollLeft: start.scrollLeft,
+            maxScrollLeft: start.maxScrollLeft
+          })
+        : null;
+      start = null;
+      if (turn) turnPage(turn);
+    };
+    const onCancel = () => {
+      start = null;
+    };
+
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: true });
+    el.addEventListener('touchend', onEnd, { passive: true });
+    el.addEventListener('touchcancel', onCancel, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onCancel);
+    };
+  }, [activeTool, turnPage, currentParticipant?.id]);
+
+  // Tombol panah keyboard (laptop): ← halaman berikutnya, → halaman sebelumnya
+  useEffect(() => {
+    if (!currentParticipant) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const turn = mushafKeyToPageTurn(e.key);
+      if (!turn) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+          target.getAttribute('role') === 'separator' ||
+          target.getAttribute('role') === 'slider')
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      e.preventDefault();
+      turnPage(turn);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [currentParticipant, turnPage]);
+
+  // Petunjuk swipe sekali per perangkat sentuh
+  useEffect(() => {
+    if (!currentParticipant || typeof window === 'undefined') return;
+    if (!window.matchMedia?.('(pointer: coarse)').matches) return;
+    let seen = false;
+    try {
+      seen = localStorage.getItem('mtq_mushaf_swipe_hint') === '1';
+    } catch {
+      seen = true;
+    }
+    if (seen) return;
+    setShowSwipeHint(true);
+    const timer = window.setTimeout(() => {
+      setShowSwipeHint(false);
+      try {
+        localStorage.setItem('mtq_mushaf_swipe_hint', '1');
+      } catch {
+        /* penyimpanan tidak tersedia: petunjuk bisa muncul lagi, tidak masalah */
+      }
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [currentParticipant?.id]);
   const isZeroErrorSheet = !currentAssessment || totalDeductions === 0;
 
   // Finalize action
@@ -651,13 +790,14 @@ export const PenilaianDualPanelView: React.FC = () => {
             {/* Left Tools Group: Page Navigation & Zoom */}
             <div className="flex items-center gap-2 shrink-0">
               <div className="flex items-center gap-0.5 bg-white border border-slate-200 rounded-md p-0.5 shadow-sm">
+                {/* Arah mushaf: panah kiri = halaman berikutnya, panah kanan = halaman sebelumnya */}
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
+                  onClick={() => turnPage('next')}
+                  disabled={currentPage >= 604}
                   className="w-8 h-8 inline-flex items-center justify-center rounded-sm hover:bg-slate-100 text-slate-600 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
-                  title="Halaman Sebelumnya"
-                  aria-label="Halaman Sebelumnya"
+                  title="Halaman Berikutnya (←)"
+                  aria-label="Halaman Berikutnya"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -666,11 +806,11 @@ export const PenilaianDualPanelView: React.FC = () => {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(604, p + 1))}
-                  disabled={currentPage >= 604}
+                  onClick={() => turnPage('prev')}
+                  disabled={currentPage <= 1}
                   className="w-8 h-8 inline-flex items-center justify-center rounded-sm hover:bg-slate-100 text-slate-600 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
-                  title="Halaman Berikutnya"
-                  aria-label="Halaman Berikutnya"
+                  title="Halaman Sebelumnya (→)"
+                  aria-label="Halaman Sebelumnya"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -844,7 +984,16 @@ export const PenilaianDualPanelView: React.FC = () => {
             ref={containerRef}
             className="flex-1 overflow-y-auto overflow-x-auto p-0 m-0 bg-slate-100/60 relative flex justify-start items-start"
           >
+            {showSwipeHint && (
+              <div
+                className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 rounded-full bg-slate-900/90 text-white text-xs font-semibold px-3 py-1.5 whitespace-nowrap shadow"
+                role="status"
+              >
+                Geser ke kanan → halaman berikutnya
+              </div>
+            )}
             <div
+              ref={pageSheetRef}
               style={{
                 width: `${zoomLevel}%`,
                 backgroundColor: '#ffffff'
@@ -957,7 +1106,14 @@ export const PenilaianDualPanelView: React.FC = () => {
             <span className="truncate">
               Standar Mushaf Madinah 15 Baris · {activeQuestionObj?.title || currentParticipant.assignedMaqra}
             </span>
-            <span className="shrink-0 tabular-nums">{pageAnnotationCount} goresan anotasi</span>
+            <span className="shrink-0 tabular-nums">
+              {maqraPageIndex && (
+                <span className="mr-2 font-semibold text-slate-600" data-testid="maqra-page-index">
+                  Hal. maqra {maqraPageIndex.index} dari {maqraPageIndex.total} ·
+                </span>
+              )}
+              {pageAnnotationCount} goresan anotasi
+            </span>
           </div>
         </div>
 

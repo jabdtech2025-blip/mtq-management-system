@@ -5,6 +5,40 @@ async function loadExcelJS(): Promise<typeof ExcelJS> {
   const mod = await import('exceljs');
   return ((mod as unknown as { default?: typeof ExcelJS }).default ?? (mod as unknown as typeof ExcelJS));
 }
+
+const SPREADSHEETML_MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+/**
+ * Berkas .xlsx buatan program lain (mis. pustaka OpenXML SDK, skrip, atau konverter) sering menulis
+ * tag dengan awalan namespace, mis. `<x:workbook>` / `<x:row>`. Format ini sah, tetapi ExcelJS hanya
+ * mengenali tag tanpa awalan sehingga gagal ("Cannot read properties of undefined (reading 'sheets')")
+ * atau membaca lembar kosong. Fungsi ini membuang awalan namespace utama SpreadsheetML pada berkas
+ * XML di folder xl/ agar dapat dibaca. Berkas yang sudah normal dikembalikan apa adanya.
+ */
+export async function normalizeXlsxNamespacePrefixes(uint8: Uint8Array): Promise<Uint8Array> {
+  const JSZipMod = await import('jszip');
+  const JSZip = ((JSZipMod as unknown as { default?: typeof import('jszip') }).default ??
+    (JSZipMod as unknown as typeof import('jszip')));
+  const zip = await JSZip.loadAsync(uint8);
+  const nsPattern = SPREADSHEETML_MAIN_NS.replace(/[.]/g, '\\.');
+  let changed = false;
+  for (const name of Object.keys(zip.files)) {
+    if (!/^xl\/.+\.xml$/i.test(name) || zip.files[name].dir) continue;
+    const entry = zip.file(name);
+    if (!entry) continue;
+    const xml = await entry.async('string');
+    const m = xml.match(new RegExp(`xmlns:([A-Za-z_][\\w.-]*)="${nsPattern}"`));
+    if (!m) continue;
+    const prefix = m[1];
+    const normalized = xml
+      .replace(new RegExp(`<(/?)${prefix}:`, 'g'), '<$1')
+      .replace(new RegExp(`xmlns:${prefix}="${nsPattern}"`, 'g'), `xmlns="${SPREADSHEETML_MAIN_NS}"`);
+    zip.file(name, normalized);
+    changed = true;
+  }
+  if (!changed) return uint8;
+  return new Uint8Array(await zip.generateAsync({ type: 'uint8array' }));
+}
 import {
   CabangItem,
   StageItem,
@@ -429,7 +463,13 @@ export async function parseWorkbookToRows(
     });
     sheets.push({ name: 'CSV', matrix, rowNumbers });
   } else {
-    const exactArrayBuffer = uint8.buffer.slice(uint8.byteOffset, uint8.byteOffset + uint8.byteLength) as ArrayBuffer;
+    let source = uint8;
+    try {
+      source = await normalizeXlsxNamespacePrefixes(uint8);
+    } catch {
+      // Bukan arsip zip yang valid: biarkan ExcelJS yang melaporkan kesalahannya
+    }
+    const exactArrayBuffer = source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength) as ArrayBuffer;
     const ExcelLib = await loadExcelJS();
     const workbook = new ExcelLib.Workbook();
     try {

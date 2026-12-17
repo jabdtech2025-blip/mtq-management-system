@@ -1,0 +1,18 @@
+PERBAIKAN MENDESAK NOMOR UNDIAN - Manajemen MTQ v1.2.1
+Dasar: GitHub main 71a33e5 (v1.2.0). Ekstrak zip ke folder proyek, timpa file yang sama. Tidak ada file dihapus.
+
+BARU (1):
+  supabase/migrations/20261216_fix_lottery_manual_safeupdate.sql
+
+DIUBAH (9):
+  CHANGELOG.md
+  README.md
+  package-lock.json
+  package.json
+  src/services/supabaseDataService.ts
+  src/tests/lotteryImport.test.ts
+  src/tests/supabaseRules.test.ts
+  src/utils/excelHelper.ts
+  vite.config.ts
+
+WAJIB: jalankan supabase/migrations/20261216_fix_lottery_manual_safeupdate.sql di SQL Editor Supabase.

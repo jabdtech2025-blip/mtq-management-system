@@ -7,6 +7,8 @@ import {
   parseWorkbookToRows,
   validateLotteryImportRows
 } from '../utils/excelHelper';
+import fs from 'fs';
+import path from 'path';
 import type { CabangItem, Participant, StageItem, StageParticipation } from '../types/mtq';
 
 type Result = { name: string; success: boolean; details?: string };
@@ -249,5 +251,80 @@ export async function runLotteryImportTests(): Promise<{ passed: number; failed:
     );
   }
 
+
+  // LI-12: berkas .xlsx buatan program lain dengan awalan namespace (<x:workbook>, <x:row>, ...).
+  // Sebelumnya ExcelJS gagal: "Cannot read properties of undefined (reading 'sheets')".
+  try {
+    const ExcelJS = (await import('exceljs')).default;
+    const JSZip = (await import('jszip')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Template_Nomor_Undian');
+    ws.addRow(['Cabang', 'Babak', 'ID_Peserta', 'Nama_Lengkap', 'Kafilah', 'Nomor_Undian']);
+    ws.addRow(['Tilawah Dewasa Putra', 'Penyisihan', 'PST-001', 'Ahmad Fauzi', 'Banyumas', 24]);
+    ws.addRow(['Tilawah Dewasa Putra', 'Penyisihan', 'PST-003', 'Muhammad Ali', 'Purbalingga', 8]);
+    const zip = await JSZip.loadAsync(await wb.xlsx.writeBuffer());
+    const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    for (const name of Object.keys(zip.files)) {
+      if (!/^xl\/.+\.xml$/.test(name)) continue;
+      const xml = await zip.file(name)!.async('string');
+      if (!xml.includes(`xmlns="${MAIN}"`)) continue;
+      // tulis ulang semua tag elemen dengan awalan "x:" (gaya OpenXML SDK)
+      const prefixed = xml
+        .replace(/<(\/?)([A-Za-z][\w]*)(?=[\s>/])/g, (_m, slash, tag) => `<${slash}x:${tag}`)
+        .replace(`xmlns="${MAIN}"`, `xmlns:x="${MAIN}"`);
+      zip.file(name, prefixed);
+    }
+    const prefixedBuf = await zip.generateAsync({ type: 'uint8array' });
+    const workbookXml = await (await JSZip.loadAsync(prefixedBuf)).file('xl/workbook.xml')!.async('string');
+    let rawExcelJsFails = false;
+    try {
+      await new ExcelJS.Workbook().xlsx.load(prefixedBuf as unknown as ArrayBuffer);
+    } catch {
+      rawExcelJsFails = true;
+    }
+    const rows = await parseWorkbookToRows(prefixedBuf, LOTTERY_IMPORT_HEADERS);
+    const r = validateLotteryImportRows(rows, ctx);
+    assert(
+      'LI-12. Berkas .xlsx berawalan namespace (<x:workbook>, buatan program lain) tetap terbaca & tervalidasi (8 → 08, 24)',
+      workbookXml.includes('<x:workbook') &&
+        rawExcelJsFails &&
+        rows.length === 2 &&
+        r.validRows.map((v) => v.lotteryNumber).join(',') === '24,08',
+      JSON.stringify({ rawExcelJsFails, rows: rows.length, unchanged: r.unchangedCount, valid: r.validRows.map((v) => v.lotteryNumber), errors: r.errors })
+    );
+  } catch (e) {
+    assert('LI-12. Berkas .xlsx berawalan namespace tetap terbaca', false, String((e as Error)?.message || e));
+  }
+
+  // LI-13: tidak ada DELETE/UPDATE tanpa WHERE pada definisi TERAKHIR setiap fungsi database.
+  // Supabase memasang pg_safeupdate untuk panggilan API → perintah seperti itu selalu ditolak
+  // ("DELETE requires a WHERE clause"), padahal lolos di PGlite.
+  {
+    const dir = path.resolve(process.cwd(), 'supabase/migrations');
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+    const latest = new Map<string, { file: string; body: string }>();
+    for (const f of files) {
+      const sql = fs.readFileSync(path.join(dir, f), 'utf-8');
+      const re = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([\w.]+)\s*\([\s\S]*?\$(\w*)\$([\s\S]*?)\$\2\$/gi;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(sql))) latest.set(m[1].toLowerCase(), { file: f, body: m[3] });
+    }
+    const offenders: string[] = [];
+    latest.forEach(({ file, body }, name) => {
+      const stmts = body.replace(/--[^\n]*/g, '').split(';');
+      for (const st of stmts) {
+        const t = st.trim();
+        if (/^(DELETE\s+FROM|UPDATE\s+[\w.]+\s+SET)\b/i.test(t) && !/\bWHERE\b/i.test(t)) {
+          offenders.push(`${name} (${file}): ${t.replace(/\s+/g, ' ').slice(0, 70)}`);
+        }
+      }
+    });
+    const fixed = latest.get('public.set_stage_lottery_numbers');
+    assert(
+      'LI-13. Semua fungsi database bebas DELETE/UPDATE tanpa WHERE (aman untuk pg_safeupdate Supabase); set_stage_lottery_numbers versi 20261216',
+      latest.size > 20 && offenders.length === 0 && fixed?.file === '20261216_fix_lottery_manual_safeupdate.sql',
+      offenders.join(' | ') || `fungsi: ${latest.size}, set_stage_lottery_numbers: ${fixed?.file}`
+    );
+  }
   return { passed, failed, results };
 }

@@ -592,6 +592,10 @@ export async function runSupabaseTests(): Promise<{
     path.resolve(process.cwd(), 'supabase/migrations/20261202_live_branding_settings.sql'),
     'utf-8'
   );
+  const lotterySafeupdate20261216Sql = fs.readFileSync(
+    path.resolve(process.cwd(), 'supabase/migrations/20261216_fix_lottery_manual_safeupdate.sql'),
+    'utf-8'
+  );
   const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8');
 
   // 36. Honest connection state & schema_missing detection
@@ -724,6 +728,7 @@ export async function runSupabaseTests(): Promise<{
       await pg.exec(birthDate20261130Sql);
       await pg.exec(stageLottery20261201Sql);
       await pg.exec(liveBranding20261202Sql);
+      await pg.exec(lotterySafeupdate20261216Sql);
       // Data uji lama menyisipkan stage_participations langsung (sebagai superuser) ke babak-babak acak.
       // Flag sesi ini mengizinkan setup tersebut; tes K1 mematikannya secara eksplisit.
       await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
@@ -4010,6 +4015,7 @@ export async function runSupabaseTests(): Promise<{
       await asSuper(birthDate20261130Sql);
       await asSuper(stageLottery20261201Sql);
       await asSuper(liveBranding20261202Sql);
+      await asSuper(lotterySafeupdate20261216Sql);
     } catch (e: any) {
       t7RerunOk = false;
       t7RerunError = String(e?.message || e);

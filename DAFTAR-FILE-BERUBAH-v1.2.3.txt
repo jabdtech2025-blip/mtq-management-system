@@ -1,0 +1,25 @@
+Manajemen MTQ v1.2.3 — daftar file yang berubah (dibanding GitHub origin/main = v1.2.0, commit 71a33e5)
+Timpa file-file ini ke repo dengan struktur folder yang sama. Zip ini sudah mencakup v1.2.1 dan v1.2.2,
+jadi cukup pasang zip ini saja (file yang sudah terpasang sama persis dan aman ditimpa lagi).
+
+Baru di v1.2.3 (Monitoring: admin bisa Lihat Lembar semua peserta bermaqra):
+  src/components/penilaian/PenilaianHakimListView.tsx
+  src/tests/uiConsistency.test.ts
+  CHANGELOG.md, package.json, package-lock.json (versi 1.2.3)
+
+Dari v1.2.2 (Rekap Nilai & swipe halaman mushaf):
+  src/components/rekap/RekapNilaiView.tsx
+  src/components/penilaian/PenilaianDualPanelView.tsx
+  src/components/masterData/MasterDataView.tsx
+  src/components/ui/StatusPill.tsx
+  src/services/completion.ts
+  src/utils/mushafPageTurn.ts
+  src/tests/rekapSwipe.test.ts, src/tests/runAllTests.ts
+
+Dari v1.2.1 (perbaikan Nomor Undian):
+  src/utils/excelHelper.ts, src/services/supabaseDataService.ts
+  src/tests/lotteryImport.test.ts, src/tests/supabaseRules.test.ts
+  supabase/migrations/20261216_fix_lottery_manual_safeupdate.sql
+  vite.config.ts, README.md
+
+Database: v1.2.2 dan v1.2.3 TIDAK memerlukan migrasi baru.

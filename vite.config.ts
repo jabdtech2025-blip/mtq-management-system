@@ -58,7 +58,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           // exceljs (~930 KB) hanya dipakai saat impor/ekspor Excel: tidak ikut diunduh di kunjungan pertama,
           // cukup disimpan saat pertama kali dipakai (lihat runtimeCaching "excel-lib" di bawah).
-          globIgnores: ['**/exceljs*.js', '**/assets/aistudio/**'],
+          globIgnores: ['**/exceljs*.js', '**/jszip*.js', '**/assets/aistudio/**'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /\/[^/?]+\.[^/]+$/],
@@ -86,7 +86,7 @@ export default defineConfig(() => {
             },
             // Pustaka Excel: disimpan saat pertama kali dipakai (nama file berisi hash, jadi aman CacheFirst)
             {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/exceljs[^/]*\.js$/.test(url.pathname),
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/(exceljs|jszip)[^/]*\.js$/.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'excel-lib',

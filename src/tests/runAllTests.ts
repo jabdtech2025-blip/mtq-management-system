@@ -6,6 +6,7 @@ import { runMushafSourceTests } from './mushafSource.test';
 import { runAuditFixTests } from './auditFixes.test';
 import { runLotteryImportTests } from './lotteryImport.test';
 import { runUiConsistencyTests } from './uiConsistency.test';
+import { runRekapSwipeTests } from './rekapSwipe.test';
 
 async function main() {
   console.log('===========================================================');
@@ -22,11 +23,12 @@ async function main() {
   const auditFixRes = runAuditFixTests();
   const lotteryImportRes = await runLotteryImportTests();
   const uiRes = await runUiConsistencyTests();
+  const rekapSwipeRes = await runRekapSwipeTests();
   const duration = Date.now() - startTime;
 
-  const allResults = [...domainRes.results, ...supabaseRes.results, ...multiBranchRes.results, ...importRes.results, ...mushafRes.results, ...auditFixRes.results, ...lotteryImportRes.results, ...uiRes.results];
-  const totalPassed = domainRes.passed + supabaseRes.passed + multiBranchRes.passed + importRes.passed + mushafRes.passed + auditFixRes.passed + lotteryImportRes.passed + uiRes.passed;
-  const totalFailed = domainRes.failed + supabaseRes.failed + multiBranchRes.failed + importRes.failed + mushafRes.failed + auditFixRes.failed + lotteryImportRes.failed + uiRes.failed;
+  const allResults = [...domainRes.results, ...supabaseRes.results, ...multiBranchRes.results, ...importRes.results, ...mushafRes.results, ...auditFixRes.results, ...lotteryImportRes.results, ...uiRes.results, ...rekapSwipeRes.results];
+  const totalPassed = domainRes.passed + supabaseRes.passed + multiBranchRes.passed + importRes.passed + mushafRes.passed + auditFixRes.passed + lotteryImportRes.passed + uiRes.passed + rekapSwipeRes.passed;
+  const totalFailed = domainRes.failed + supabaseRes.failed + multiBranchRes.failed + importRes.failed + mushafRes.failed + auditFixRes.failed + lotteryImportRes.failed + uiRes.failed + rekapSwipeRes.failed;
 
   allResults.forEach((res) => {
     if (res.success) {

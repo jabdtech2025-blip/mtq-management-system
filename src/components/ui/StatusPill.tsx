@@ -21,7 +21,7 @@ export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; c
 export function progressTone(label: string): PillTone {
   const v = label.toLowerCase();
   if (v.startsWith('lengkap') || v.startsWith('selesai') || v.includes('terkunci')) return 'green';
-  if (v.includes('belum ditetapkan') || v.includes('menunggu maqra')) return 'amber';
+  if (v.includes('belum ditetapkan') || v.includes('belum ditugaskan') || v.includes('menunggu maqra')) return 'amber';
   if (v.startsWith('berlangsung') || v.includes('menunggu hakim') || v.includes('sedang')) return 'amber';
   return 'gray';
 }
