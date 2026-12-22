@@ -71,6 +71,7 @@ import {
   resolveRequiredJudgeIdsForStage
 } from '../services/completion';
 import { mapJudgeAssessmentRow, TenantRealtimeEvent, supabaseDataService, AuthenticatedSupabaseProfile } from '../services/supabaseDataService';
+import { DEMO_START_FLAG } from '../services/publicContent';
 import {
   SupabaseConnectionInfo,
   AccessGateReason,
@@ -118,7 +119,8 @@ export type ViewType =
   | 'superadmin_health'
   | 'superadmin_audit'
   | 'superadmin_settings'
-  | 'superadmin_content';
+  | 'superadmin_content'
+  | 'superadmin_demo';
 
 export interface LocalNotification {
   id: string;
@@ -920,7 +922,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     superadmin_health: '/platform/health',
     superadmin_audit: '/platform/audit',
     superadmin_settings: '/platform/settings',
-    superadmin_content: '/platform/content'
+    superadmin_content: '/platform/content',
+    superadmin_demo: '/platform/demo'
   };
 
   const PATH_TO_VIEW: Record<string, ViewType> = Object.entries(VIEW_TO_PATH).reduce(
@@ -1556,6 +1559,19 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditLogs(INITIAL_AUDIT_LOGS);
     setSyncStatus('Mode Simulasi Demo Lokal (Terisolasi dari Database Produksi)');
   };
+
+  // Masuk dari tautan undangan (/demo/<kode>): mulai Mode Demo dengan data contoh segar, sekali saja.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(DEMO_START_FLAG) !== 'true') return;
+      localStorage.removeItem(DEMO_START_FLAG);
+    } catch {
+      return;
+    }
+    enterOfflineDemoSimulation();
+    setCurrentView('dashboard');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const exitOfflineDemoSimulation = async (): Promise<void> => {
     isOfflineDemoRef.current = false;

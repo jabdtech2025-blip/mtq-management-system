@@ -37,6 +37,18 @@ import { formatDateTimeWIB } from '../utils/dateTime';
 import { normalizeCombinedScoring, toDbCombinedScoring } from '../utils/combinedScoring';
 import { LiveSessionRow, normalizeLiveSessionRow } from './liveScoring';
 
+/** Baris tabel demo_invites (tautan undangan Mode Demo). */
+export interface DemoInviteRow {
+  id: string;
+  code: string;
+  recipient: string;
+  expires_at: string;
+  revoked_at: string | null;
+  open_count: number;
+  last_opened_at: string | null;
+  created_at: string;
+}
+
 export interface RpcServiceResult<T = Record<string, any>> {
   success: boolean;
   message: string;
@@ -4795,6 +4807,105 @@ export const supabaseDataService = {
       };
     }
     return { success: true, mode: 'supabase_live', message: key === 'live' ? 'Pengaturan Halaman Live tersimpan.' : 'Konten landing page tersimpan.' };
+  },
+
+  /* ------------------------- Tautan undangan Mode Demo (Superadmin) ------------------------- */
+
+  async fetchDemoInvites(): Promise<RpcServiceResult<DemoInviteRow[]>> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, mode: 'local_offline_fallback', message: 'Tautan Demo hanya tersedia saat terhubung ke database.' };
+    }
+    const { data, error } = await client
+      .from('demo_invites')
+      .select('id, code, recipient, expires_at, revoked_at, open_count, last_opened_at, created_at')
+      .order('created_at', { ascending: false });
+    if (error) {
+      return {
+        success: false,
+        mode: 'supabase_live',
+        message: /demo_invites|does not exist|schema cache/i.test(error.message)
+          ? 'Tautan Demo belum aktif di database. Jalankan migrasi 20261223_bisnis_v150.sql di SQL Editor Supabase.'
+          : error.message
+      };
+    }
+    return { success: true, mode: 'supabase_live', message: 'Tautan Demo dimuat.', data: (data || []) as DemoInviteRow[] };
+  },
+
+  async createDemoInvite(input: { code: string; recipient: string; expiresAt: string }): Promise<RpcServiceResult<DemoInviteRow>> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, mode: 'local_offline_fallback', message: 'Tautan Demo hanya dapat dibuat saat terhubung ke database.' };
+    }
+    const { data, error } = await client
+      .from('demo_invites')
+      .insert({ code: input.code, recipient: input.recipient.trim(), expires_at: input.expiresAt })
+      .select('id, code, recipient, expires_at, revoked_at, open_count, last_opened_at, created_at')
+      .single();
+    if (error) return { success: false, mode: 'supabase_live', message: error.message };
+    return { success: true, mode: 'supabase_live', message: 'Tautan Demo dibuat.', data: data as DemoInviteRow };
+  },
+
+  async revokeDemoInvite(id: string): Promise<RpcServiceResult> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, mode: 'local_offline_fallback', message: 'Tautan Demo hanya dapat dicabut saat terhubung ke database.' };
+    }
+    const { data, error } = await client
+      .from('demo_invites')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', id)
+      .is('revoked_at', null)
+      .select('id');
+    if (error) return { success: false, mode: 'supabase_live', message: error.message };
+    if (!data || data.length === 0) return { success: false, mode: 'supabase_live', message: 'Tautan tidak ditemukan atau sudah dicabut.' };
+    return { success: true, mode: 'supabase_live', message: 'Tautan Demo dicabut.' };
+  },
+
+  /* ------------------------------ Asisten AI (Edge Function) ------------------------------ */
+
+  /** true bila Edge Function `ai-assistant` terpasang dan kunci API-nya sudah diisi. */
+  async checkAiAssistant(): Promise<boolean> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client || !client.functions) return false;
+    try {
+      const { data, error } = await client.functions.invoke('ai-assistant', { body: { ping: true } });
+      return !error && data?.enabled === true;
+    } catch {
+      return false;
+    }
+  },
+
+  async askAiAssistant(input: {
+    question: string;
+    page: string;
+    history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<RpcServiceResult<{ answer: string; remaining?: number }>> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client || !client.functions) {
+      return { success: false, mode: 'local_offline_fallback', message: 'Asisten hanya tersedia saat terhubung ke server.' };
+    }
+    try {
+      const { data, error } = await client.functions.invoke('ai-assistant', { body: input });
+      if (error) {
+        let message = 'Asisten sedang tidak dapat dihubungi. Coba lagi sebentar lagi, atau buka Panduan.';
+        try {
+          const ctx = (error as { context?: Response }).context;
+          if (ctx && typeof ctx.json === 'function') {
+            const body = await ctx.json();
+            if (body && typeof body.message === 'string') message = body.message;
+          }
+        } catch {
+          // abaikan: pakai pesan umum
+        }
+        return { success: false, mode: 'supabase_live', message };
+      }
+      const answer = typeof data?.answer === 'string' ? data.answer : '';
+      if (!answer) return { success: false, mode: 'supabase_live', message: 'Asisten tidak memberi jawaban. Coba ulangi pertanyaan.' };
+      return { success: true, mode: 'supabase_live', message: 'ok', data: { answer, remaining: typeof data?.remaining === 'number' ? data.remaining : undefined } };
+    } catch {
+      return { success: false, mode: 'supabase_live', message: 'Asisten sedang tidak dapat dihubungi. Periksa koneksi internet Anda.' };
+    }
   },
 
   async fetchSitePagesAdmin(): Promise<RpcServiceResult<Record<string, unknown>[]>> {

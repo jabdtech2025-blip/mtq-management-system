@@ -12,7 +12,7 @@ test.describe('E2E: Gerbang Akses (Pendaftaran Mandiri Ditutup)', () => {
 
   test('01. Menampilkan Gerbang Akses Bersih dengan Bahasa Operasional & Tombol Mode Demo', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Masuk ke sistem' })).toBeVisible();
-    await expect(page.getByText(/Untuk panitia, dewan hakim, dan pengelola yang telah diundang/i)).toBeVisible();
+    await expect(page.getByText(/Untuk panitia dan dewan hakim yang telah diundang/i)).toBeVisible();
     await expect(page.getByText(/Pendaftaran mandiri tidak tersedia/i)).toBeVisible();
     await expect(page.getByRole('link', { name: /Kembali ke beranda/i })).toHaveAttribute('href', '/');
 

@@ -2107,22 +2107,24 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   const mergedEmpty = mergeLandingContent({ hero: { title: '   ', backgroundImage: '' } });
   const mergedCustom = mergeLandingContent({
     hero: { title: 'Judul Baru', backgroundImage: 'https://contoh.id/hero.webp' },
-    features: { cards: [{ title: 'Kartu A', image: '' }, { title: 'Kartu B', image: 'javascript:alert(1)' }] },
+    features: { items: [{ title: 'Kartu A', icon: 'mushaf' }, { title: 'Kartu B', icon: 'javascript:alert(1)' }] },
+    integrity: { logImage: 'javascript:alert(1)' },
     nav: [{ label: 'Diretas', href: 'https://jahat.example' }]
   });
   assert(
-    '38a. CMS: kolom kosong / URL tidak aman memakai bawaan; URL https dipakai; navigasi tidak bisa diubah',
+    '38a. CMS: kolom kosong / URL tidak aman / pilihan tak dikenal memakai bawaan; URL https dipakai; navigasi tidak bisa diubah',
     mergedEmpty.hero.title === defaultLandingContent.hero.title &&
       mergedEmpty.hero.backgroundImage === defaultLandingContent.hero.backgroundImage &&
       mergedCustom.hero.title === 'Judul Baru' &&
       mergedCustom.hero.backgroundImage === 'https://contoh.id/hero.webp' &&
-      mergedCustom.features.cards.length === 2 &&
-      mergedCustom.features.cards[0].image === defaultLandingContent.features.cards[0].image &&
-      mergedCustom.features.cards[1].image === defaultLandingContent.features.cards[1].image &&
-      mergedCustom.features.cards[1].body === defaultLandingContent.features.cards[1].body &&
+      mergedCustom.features.items.length === 2 &&
+      mergedCustom.features.items[0].icon === 'mushaf' &&
+      mergedCustom.features.items[1].icon === defaultLandingContent.features.items[1].icon &&
+      mergedCustom.features.items[1].body === defaultLandingContent.features.items[1].body &&
+      mergedCustom.integrity.logImage === defaultLandingContent.integrity.logImage &&
       mergedCustom.nav[0].href === defaultLandingContent.nav[0].href &&
       mergeLandingContent('rusak' as unknown) === defaultLandingContent,
-    JSON.stringify({ t: mergedCustom.hero.title, img: mergedCustom.features.cards[1].image })
+    JSON.stringify({ t: mergedCustom.hero.title, icon: mergedCustom.features.items[1].icon })
   );
   assert(
     '38b. Rute halaman publik: /panduan, /panduan/…, /privasi, /ketentuan, /halaman/…; rute aplikasi tidak tertangkap',

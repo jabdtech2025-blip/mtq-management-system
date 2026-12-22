@@ -22,8 +22,12 @@ import { useMtq } from '../../context/MtqContext';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { mapSitePageRow } from '../../services/publicContent';
 import {
+  LANDING_ARRAY_TEMPLATES,
+  LANDING_CHOICES,
   LANDING_IMAGE_KEYS,
   LANDING_LOCKED_KEYS,
+  LANDING_URL_KEYS,
+  diffFromDefault,
   LandingContent,
   isSafeImageUrl,
   landingContent as DEFAULT_LANDING,
@@ -83,10 +87,36 @@ const LABELS: Record<string, string> = {
   email: 'Email',
   whatsappNumber: 'Nomor WhatsApp (format 62…, tanpa +)',
   whatsappDisplay: 'Nomor WhatsApp yang ditampilkan',
-  whatsappMessage: 'Pesan pembuka WhatsApp'
+  whatsappMessage: 'Pesan pembuka WhatsApp',
+  demoMessage: 'Pesan WhatsApp tombol "Minta Akses Demo"',
+  visual: 'Ilustrasi',
+  screen: 'Tampilan langkah',
+  icon: 'Ikon',
+  pricing: 'Harga',
+  linkLabel: 'Teks tautan ke halaman Harga',
+  plans: 'Paket',
+  price: 'Harga (mis. Rp 750.000)',
+  unit: 'Satuan (mis. per acara)',
+  description: 'Keterangan singkat',
+  badge: 'Label sorotan (kosongkan bila tidak ada)',
+  pageTitle: 'Judul halaman Harga',
+  pageBody: 'Pengantar halaman Harga',
+  orderTitle: 'Judul "Cara memesan"',
+  orderSteps: 'Langkah memesan (satu per baris)',
+  orderCta: 'Teks tombol WhatsApp',
+  faqTitle: 'Judul tanya jawab harga',
+  note: 'Catatan kecil di bawah',
+  testimonials: 'Testimoni',
+  quotes: 'Testimoni',
+  quote: 'Kutipan',
+  role: 'Jabatan / lembaga',
+  tutorials: 'Video Tutorial',
+  videos: 'Video',
+  topic: 'Tampil di bantuan halaman',
+  url: 'Alamat video (mis. tautan YouTube)'
 };
 
-const LONG_TEXT_KEYS = new Set(['subtitle', 'body', 'answer', 'about', 'whatsappMessage']);
+const LONG_TEXT_KEYS = new Set(['subtitle', 'body', 'answer', 'about', 'whatsappMessage', 'demoMessage', 'pageBody', 'quote']);
 const label = (key: string) => LABELS[key] || key;
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
@@ -153,8 +183,8 @@ function collectErrors(node: unknown, path: Path, errors: string[]) {
   else if (isObj(node)) {
     Object.keys(node).forEach((key) => {
       const v = node[key];
-      if (LANDING_IMAGE_KEYS.has(key) && typeof v === 'string' && v.trim() && !isSafeImageUrl(v)) {
-        errors.push(`${path.map(String).join(' › ')} › ${label(key)}: URL gambar harus diawali https:// atau / (path situs).`);
+      if ((LANDING_IMAGE_KEYS.has(key) || LANDING_URL_KEYS.has(key)) && typeof v === 'string' && v.trim() && !isSafeImageUrl(v)) {
+        errors.push(`${path.map(String).join(' › ')} › ${label(key)}: alamat harus diawali https:// atau / (path situs).`);
       }
       collectErrors(v, [...path, key], errors);
     });
@@ -210,6 +240,31 @@ const FieldNode: React.FC<{
   if (LANDING_IMAGE_KEYS.has(fieldKey)) {
     return <ImageField path={path} fieldKey={fieldKey} value={String(node ?? '')} onChange={(v) => onChange(path, v)} />;
   }
+  if (LANDING_CHOICES[fieldKey]) {
+    return (
+      <Select label={label(fieldKey)} value={String(node ?? '')} onChange={(e) => onChange(path, e.target.value)}>
+        {LANDING_CHOICES[fieldKey].map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+  if (LANDING_URL_KEYS.has(fieldKey)) {
+    const v = String(node ?? '');
+    const invalid = v.trim() !== '' && !isSafeImageUrl(v);
+    return (
+      <Input
+        label={label(fieldKey)}
+        value={v}
+        placeholder="https://youtu.be/…"
+        error={invalid ? 'Alamat harus diawali https://' : undefined}
+        helperText="Kosongkan bila videonya belum ada; kartu video tidak ditampilkan."
+        onChange={(e) => onChange(path, e.target.value)}
+      />
+    );
+  }
   if (typeof node === 'string') {
     const placeholder = String(defaultAt(path) ?? '');
     return LONG_TEXT_KEYS.has(fieldKey) ? (
@@ -218,10 +273,10 @@ const FieldNode: React.FC<{
       <Input label={label(fieldKey)} value={node} placeholder={placeholder} onChange={(e) => onChange(path, e.target.value)} />
     );
   }
-  if (Array.isArray(node) && node.every((v) => typeof v === 'string')) {
+  if (Array.isArray(node) && !LANDING_ARRAY_TEMPLATES[fieldKey] && node.every((v) => typeof v === 'string')) {
     return (
       <Textarea
-        label={label(fieldKey)}
+        label={fieldKey === 'features' ? 'Isi paket (satu per baris)' : label(fieldKey)}
         value={(node as string[]).join('\n')}
         rows={Math.max(3, node.length + 1)}
         onChange={(e) => onChange(path, e.target.value.split('\n'))}
@@ -230,7 +285,7 @@ const FieldNode: React.FC<{
     );
   }
   if (Array.isArray(node)) {
-    const template = (getAt(DEFAULT_LANDING, path) as unknown[] | undefined)?.[0] ?? node[0];
+    const template = (getAt(DEFAULT_LANDING, path) as unknown[] | undefined)?.[0] ?? node[0] ?? LANDING_ARRAY_TEMPLATES[fieldKey];
     return (
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
         <legend className="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">{label(fieldKey)}</legend>
@@ -359,8 +414,10 @@ const LandingEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
       return;
     }
     // Bersihkan baris kosong pada daftar teks sebelum disimpan
-    const cleaned = JSON.parse(JSON.stringify(draft), (_k, v) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.filter((x: string) => x.trim() !== '') : v));
-    void save(cleaned, 'Konten landing page tersimpan. Perubahan tampil saat landing page dimuat ulang.');
+    const cleaned = JSON.parse(JSON.stringify(draft), (_k, v) => (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') ? v.filter((x: string) => x.trim() !== '') : v));
+    // Simpan hanya bagian yang diubah. Bagian lain tetap mengikuti teks bawaan (termasuk pembaruan versi berikutnya).
+    const changedOnly = (diffFromDefault(cleaned) || {}) as Record<string, unknown>;
+    void save(changedOnly, 'Konten landing page tersimpan. Perubahan tampil saat landing page dimuat ulang.');
   };
 
   const sections = Object.keys(DEFAULT_LANDING).filter((k) => !LANDING_LOCKED_KEYS.has(k)) as Array<keyof LandingContent>;

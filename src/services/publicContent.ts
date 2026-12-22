@@ -114,3 +114,78 @@ export async function fetchPublishedPage(slug: string): Promise<SitePage | null 
   writeCache(`page:${slug}`, page);
   return page;
 }
+
+/* --------------------------- Tautan undangan Mode Demo --------------------------- */
+
+export type DemoInviteStatus = 'aktif' | 'kedaluwarsa' | 'dicabut' | 'tidak_ditemukan' | 'tidak_tersedia';
+
+export interface DemoInviteInfo {
+  status: DemoInviteStatus;
+  recipient?: string;
+  expiresAt?: string;
+}
+
+/** Format kode undangan: 4 huruf/angka, tanda hubung, 4 huruf/angka (mis. K7Q2-HM4P). */
+export const DEMO_CODE_PATTERN = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+
+/** Ambil kode dari alamat /demo/<kode>. null = bukan halaman undangan demo. */
+export function demoCodeFromPath(pathname: string): string | null {
+  const m = /^\/demo\/([^/]+)\/?$/i.exec(pathname);
+  return m ? decodeURIComponent(m[1]).trim().toUpperCase() : null;
+}
+
+async function rpcPost<T>(fn: string, body: Record<string, unknown>, timeoutMs = 8000): Promise<T | null> {
+  if (!isPublicContentConfigured() || typeof fetch === 'undefined') return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify(body),
+      signal: controller?.signal
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const toInviteInfo = (raw: unknown): DemoInviteInfo => {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const status = ['aktif', 'kedaluwarsa', 'dicabut', 'tidak_ditemukan'].includes(String(r.status))
+    ? (String(r.status) as DemoInviteStatus)
+    : 'tidak_ditemukan';
+  return {
+    status,
+    recipient: typeof r.recipient === 'string' ? r.recipient : undefined,
+    expiresAt: typeof r.expires_at === 'string' ? r.expires_at : undefined
+  };
+};
+
+/** Periksa status sebuah kode undangan (tanpa mencatat pembukaan). */
+export async function checkDemoInvite(code: string): Promise<DemoInviteInfo> {
+  if (!DEMO_CODE_PATTERN.test(code)) return { status: 'tidak_ditemukan' };
+  if (!isPublicContentConfigured()) return { status: 'tidak_tersedia' };
+  const res = await rpcPost<unknown>('demo_invite_status', { p_code: code });
+  return res === null ? { status: 'tidak_tersedia' } : toInviteInfo(res);
+}
+
+/** Catat pembukaan tautan (saat "Mulai Demo" ditekan) dan kembalikan statusnya. */
+export async function openDemoInvite(code: string): Promise<DemoInviteInfo> {
+  if (!DEMO_CODE_PATTERN.test(code)) return { status: 'tidak_ditemukan' };
+  if (!isPublicContentConfigured()) return { status: 'tidak_tersedia' };
+  const res = await rpcPost<unknown>('open_demo_invite', { p_code: code });
+  return res === null ? { status: 'tidak_tersedia' } : toInviteInfo(res);
+}
+
+/** Penanda untuk aplikasi: masuk Mode Demo dengan data contoh segar saat aplikasi dibuka. */
+export const DEMO_START_FLAG = 'mtq_demo_start_pending';

@@ -14,6 +14,7 @@ import { useMtq } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
 import { StatCard, Card, Button, Badge, PageHeader } from '../ui';
 import { requestMasterDataTab } from '../../utils/masterDataTab';
+import { PreparationChecklist } from '../help/PreparationChecklist';
 import { ui } from '../ui/formStyles';
 import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 
@@ -132,6 +133,8 @@ export const DashboardView: React.FC = () => {
         title="Ringkasan Operasional MTQ"
         description={`${currentTenant.name} · ${currentTenant.eventName}`}
       />
+
+      <PreparationChecklist />
 
       {/* 4 Stat Cards Row derived dynamically */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

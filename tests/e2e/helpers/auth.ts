@@ -22,6 +22,12 @@ export async function clearStorageAndOpenGate(page: Page) {
 export async function enterDemoSimulation(page: Page) {
   await clearStorageAndOpenGate(page);
 
+  // Lewati sambutan pertama & kiat hakim (diuji terpisah di 13-bantuan.spec.ts)
+  await page.evaluate(() => {
+    ['user-admin-rh', 'user-superadmin'].forEach((id) => localStorage.setItem(`mtq_welcome_seen_v1:${id}`, 'true'));
+    ['judge-1', 'judge-2', 'judge-3'].forEach((id) => localStorage.setItem(`mtq_judge_tips_seen_v1:${id}`, 'true'));
+  });
+
   // Masuk lewat tombol resmi di layar login agar data demo awal (babak, peserta, hakim) ikut disiapkan
   await page.getByRole('button', { name: /Coba Mode Demo/i }).click();
 

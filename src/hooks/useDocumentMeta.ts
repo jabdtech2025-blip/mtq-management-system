@@ -21,7 +21,8 @@ const VIEW_PAGE_TITLES: Record<ViewType, string> = {
   superadmin_health: 'Kesehatan Sistem (Health Check)',
   superadmin_audit: 'Audit Log Platform',
   superadmin_settings: 'SEO dan Meta Situs',
-  superadmin_content: 'Konten Situs'
+  superadmin_content: 'Konten Situs',
+  superadmin_demo: 'Tautan Demo'
 };
 
 function upsertMetaTag(attrName: 'name' | 'property', attrValue: string, content: string) {

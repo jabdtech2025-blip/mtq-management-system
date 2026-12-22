@@ -571,7 +571,7 @@ export const AuthenticationGateView: React.FC = () => {
     <>
       <Heading
         title="Masuk ke sistem"
-        body="Untuk panitia, dewan hakim, dan pengelola yang telah diundang. Pendaftaran mandiri tidak tersedia."
+        body="Untuk panitia dan dewan hakim yang telah diundang. Pendaftaran mandiri tidak tersedia."
       />
       {connectionInfo.isConfigured ? (
         <form onSubmit={handleLogin} className="flex flex-col gap-[18px]">
@@ -623,35 +623,41 @@ export const AuthenticationGateView: React.FC = () => {
         </Alert>
       )}
 
-      <div className="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
-        <span className="h-px flex-1 bg-slate-200" />
-        atau
-        <span className="h-px flex-1 bg-slate-200" />
-      </div>
+      {/* Mode Demo tidak ditawarkan di halaman masuk produksi; calon pengguna memakai tautan undangan (/demo/<kode>).
+          Tombol hanya muncul bila layanan akun belum dikonfigurasi (pengembangan lokal). */}
+      {!connectionInfo.isConfigured && (
+        <>
+        <div className="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
+          <span className="h-px flex-1 bg-slate-200" />
+          atau
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
 
-      <button
-        type="button"
-        onClick={enterOfflineDemoSimulation}
-        aria-label="Coba Mode Demo — jelajahi aplikasi dengan data contoh, tanpa menyimpan data"
-        className="flex w-full cursor-pointer items-center gap-3.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-slate-900 transition-colors hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-      >
-        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-800">
-          <Svg size={20}>
-            <path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3" />
-            <path d="M7 15h10" />
+        <button
+          type="button"
+          onClick={enterOfflineDemoSimulation}
+          aria-label="Coba Mode Demo — jelajahi aplikasi dengan data contoh, tanpa menyimpan data"
+          className="flex w-full cursor-pointer items-center gap-3.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-slate-900 transition-colors hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
+          <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-800">
+            <Svg size={20}>
+              <path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3" />
+              <path d="M7 15h10" />
+            </Svg>
+          </span>
+          <span className="flex flex-1 flex-col leading-snug">
+            <span className="text-sm font-bold text-slate-900">Coba Mode Demo</span>
+            <span className="text-xs text-slate-600">Jelajahi aplikasi dengan data contoh, tanpa menyimpan data</span>
+          </span>
+          <Svg stroke="#64748B">
+            <path d="M9 6l6 6-6 6" />
           </Svg>
-        </span>
-        <span className="flex flex-1 flex-col leading-snug">
-          <span className="text-sm font-bold text-slate-900">Coba Mode Demo</span>
-          <span className="text-xs text-slate-600">Jelajahi aplikasi dengan data contoh, tanpa menyimpan data</span>
-        </span>
-        <Svg stroke="#64748B">
-          <path d="M9 6l6 6-6 6" />
-        </Svg>
-      </button>
+        </button>
+        </>
+      )}
 
       <p className="m-0 text-xs leading-relaxed text-slate-500">
-        Belum punya akun? Hubungi panitia penyelenggara atau pengelola di{' '}
+        Belum punya akun atau ingin mencoba demo? Hubungi kami di{' '}
         <a
           href={wa}
           target="_blank"

@@ -6,8 +6,9 @@ import { LogoTile } from '../components/brand/Logo';
 import { MarkdownView } from '../lib/markdown';
 import { SitePage, findDefaultPage, pageHref } from '../content/defaultPages';
 import { fetchPublishedPage, getCachedPage } from '../services/publicContent';
-import { landingContent, whatsappLink } from '../content/landing';
-import { CORE_FOOTER_LINKS, extraFooterPages, usePublishedPages } from './usePublicContent';
+import { demoRequestLink, landingContent, whatsappLink } from '../content/landing';
+import { CORE_FOOTER_LINKS, extraFooterPages, useLandingContent, usePublishedPages } from './usePublicContent';
+import { PriceCards, WhatsAppIcon } from '../landing/PriceCards';
 
 /**
  * Halaman publik: daftar Panduan (/panduan), satu halaman Panduan (/panduan/…), Kebijakan Privasi (/privasi),
@@ -61,6 +62,9 @@ const Shell: React.FC<{ children: React.ReactNode; pages: SitePage[] }> = ({ chi
             </a>
             <a href="/panduan" className="inline-flex items-center min-h-10 rounded px-2 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]">
               Panduan
+            </a>
+            <a href="/harga" className="inline-flex items-center min-h-10 rounded px-2 text-[#D7E3E2] no-underline hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9A23B]">
+              Harga
             </a>
             <a
               href="/app"
@@ -249,9 +253,82 @@ const PageView: React.FC<{ slug: string; pages: SitePage[] }> = ({ slug, pages }
   );
 };
 
+/** Halaman Harga (/harga). Isi & harga paket diatur di Superadmin → Konten Situs → Landing Page → Harga. */
+const PricingView: React.FC = () => {
+  const c = useLandingContent();
+  const p = c.pricing;
+  const wa = whatsappLink(c.contact);
+  useEffect(() => {
+    setDocumentMeta(p.pageTitle, p.pageBody);
+  }, [p.pageTitle, p.pageBody]);
+  return (
+    <div className="mx-auto max-w-[1100px] px-5 py-10 sm:px-8 sm:py-14" data-testid="pricing-page">
+      <nav aria-label="Jejak" className="mb-6 text-sm text-[#6B7280]">
+        <a href="/" className="inline-flex items-center min-h-10 rounded text-[#6B7280] no-underline hover:text-[#09403E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893]">
+          Beranda
+        </a>
+        <span className="mx-2">/</span>
+        <span>{p.pageTitle}</span>
+      </nav>
+      <h1 className="m-0 text-[clamp(28px,4vw,40px)] font-bold leading-tight text-[#09403E]">{p.pageTitle}</h1>
+      <p className="mb-0 mt-3 max-w-[720px] text-base leading-relaxed text-[#4B5563]">{p.pageBody}</p>
+      <div className="mb-10 mt-9">
+        <PriceCards plans={p.plans} />
+      </div>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[1.1fr_1fr]">
+        <section className="rounded-2xl border border-[#E5E7EB] p-6">
+          <h2 className="m-0 mb-3.5 text-lg font-bold text-[#09403E]">{p.orderTitle}</h2>
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {p.orderSteps.map((step, i) => (
+              <li key={step} className="flex gap-3 text-sm leading-normal text-[#334155]">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E6F4F0] text-xs font-bold text-[#0e5a46]">{i + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#0e5a46] px-[18px] text-sm font-bold text-white no-underline hover:bg-[#09403E]"
+            >
+              <WhatsAppIcon /> {p.orderCta}
+            </a>
+            <a
+              href={demoRequestLink(c.contact)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center rounded-[10px] border border-[#cbd5e1] px-4 text-sm font-semibold text-[#334155] no-underline hover:bg-[#F9FAFB]"
+            >
+              {c.hero.primaryCta}
+            </a>
+          </div>
+        </section>
+        <section className="rounded-2xl border border-[#E5E7EB] p-6">
+          <h2 className="m-0 mb-3.5 text-lg font-bold text-[#09403E]">{p.faqTitle}</h2>
+          <dl className="m-0 flex flex-col gap-3.5">
+            {p.faq.map((f) => (
+              <div key={f.question}>
+                <dt className="text-sm font-bold text-[#0f172a]">{f.question}</dt>
+                <dd className="m-0 mt-1 text-[13px] leading-normal text-[#64748b]">{f.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+      <p className="mt-6 text-xs text-[#64748b]">{p.note}</p>
+    </div>
+  );
+};
+
 const PublicPage: React.FC<{ slug: string }> = ({ slug }) => {
   const pages = usePublishedPages();
-  return <Shell pages={pages}>{slug === 'panduan' ? <GuideIndex pages={pages} /> : <PageView slug={slug} pages={pages} />}</Shell>;
+  return (
+    <Shell pages={pages}>
+      {slug === 'panduan' ? <GuideIndex pages={pages} /> : slug === 'harga' ? <PricingView /> : <PageView slug={slug} pages={pages} />}
+    </Shell>
+  );
 };
 
 export default PublicPage;

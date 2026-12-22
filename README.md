@@ -13,6 +13,7 @@ Platform manajemen musabaqah dan penilaian digital (E-Scoring) multi-tenant untu
 - **Indeks Mushaf Madinah (604 Halaman)**:
   - Pemetaan 114 surah dan 604 halaman Mushaf Standar Madinah (`src/data/quranIndex.json` & `src/services/quranIndex.ts`) yang divalidasi di form UI, import Excel (`exceljs`), dan trigger PostgreSQL (`trg_validate_question_maqra`).
 - **Edge Function**:
+  - `supabase/functions/ai-assistant/index.ts` untuk Asisten AI (Gemini) bagi admin & dewan hakim: kunci `GEMINI_API_KEY` hanya di server, menjawab dari Panduan, kuota harian per pengguna & total. Isi bantuan dibangkitkan ulang dengan `npm run ai:knowledge`.
   - `supabase/functions/admin-provision-user/index.ts` untuk undangan & penautan akun berbasis `SUPABASE_SERVICE_ROLE_KEY` di sisi server dengan rate-limit 20 undangan/jam (HTTP 429), anti-enumerasi, dan allowlist CORS (`ALLOWED_ORIGINS`).
 
 ---
@@ -41,7 +42,7 @@ Pada proyek Supabase baru (atau instance PostgreSQL 16):
 
 1. Jalankan skema dasar:
    - `supabase/schema.sql`
-2. Jalankan **seluruh** file migrasi di folder `supabase/migrations/` secara berurutan sesuai nama file (saat ini 30 file, dari `20261027_production_hardening.sql` sampai `20261222_revisions.sql`). Semua migrasi aman dijalankan ulang di atas `schema.sql`; rantai lengkap ini diuji otomatis (`npm test`).
+2. Jalankan **seluruh** file migrasi di folder `supabase/migrations/` secara berurutan sesuai nama file (saat ini 31 file, dari `20261027_production_hardening.sql` sampai `20261223_bisnis_v150.sql`). Semua migrasi aman dijalankan ulang di atas `schema.sql`; rantai lengkap ini diuji otomatis (`npm test`).
    - `20261027_production_hardening.sql`
    - `20261029_security_and_crud_hardening.sql`
    - `20261030_auth_provisioning_and_bootstrap.sql`
@@ -72,6 +73,7 @@ Pada proyek Supabase baru (atau instance PostgreSQL 16):
    - `20261202_live_branding_settings.sql`
    - `20261216_fix_lottery_manual_safeupdate.sql`
    - `20261222_revisions.sql`
+   - `20261223_bisnis_v150.sql`
 
    Untuk database yang **sudah berjalan**, cukup jalankan migrasi yang lebih baru dari yang terakhir pernah Anda jalankan.
 3. (Opsional untuk lingkungan uji/demo) Jalankan data awal:

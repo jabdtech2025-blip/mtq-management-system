@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { slugFromPath } from './content/publicRoutes';
 import { liveCodeFromPath } from './services/liveScoring';
+import { demoCodeFromPath } from './services/publicContent';
 
 // Landing page di "/" dan aplikasi di "/app" (serta rute aplikasi lain seperti /dashboard)
 // dimuat terpisah, sehingga pengunjung landing tidak ikut mengunduh kode aplikasi.
@@ -12,6 +13,8 @@ const App = React.lazy(() => import('./App.tsx'));
 const PublicPage = React.lazy(() => import('./public/PublicPage'));
 // Layar publik Live Scoring per penyelenggara: /live/<KODE>
 const LiveScoringPage = React.lazy(() => import('./live/LiveScoringPage'));
+// Halaman undangan Mode Demo: /demo/<KODE> (demo tidak ditawarkan di halaman masuk)
+const DemoInvitePage = React.lazy(() => import('./public/DemoInvitePage'));
 
 const APP_FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;700&display=swap';
@@ -43,9 +46,10 @@ function prepareAppDocument(): void {
 }
 
 const liveCode = liveCodeFromPath(window.location.pathname);
-const publicSlug = liveCode ? null : slugFromPath(window.location.pathname);
-const landing = !liveCode && !publicSlug && isLandingRoute();
-if (!landing && !publicSlug && !liveCode) prepareAppDocument();
+const demoCode = liveCode ? null : demoCodeFromPath(window.location.pathname);
+const publicSlug = liveCode || demoCode ? null : slugFromPath(window.location.pathname);
+const landing = !liveCode && !demoCode && !publicSlug && isLandingRoute();
+if (!landing && !publicSlug && !liveCode && !demoCode) prepareAppDocument();
 if (liveCode) {
   // Layar Live: hanya huruf latin aplikasi (tanpa huruf Arab) agar ringan
   const liveFonts = document.createElement('link');
@@ -55,7 +59,7 @@ if (liveCode) {
   document.head.appendChild(liveFonts);
 }
 
-if (landing || publicSlug) {
+if (landing || publicSlug || demoCode) {
   // Beranda & halaman publik memakai huruf yang sama dengan aplikasi (Plus Jakarta Sans)
   const publicFonts = document.createElement('link');
   publicFonts.rel = 'stylesheet';
@@ -67,7 +71,7 @@ const Fallback = () => (
   <div
     role="status"
     aria-label="Memuat"
-    style={{ minHeight: '100vh', background: liveCode ? '#022c22' : landing ? '#06201F' : publicSlug ? '#FFFFFF' : '#F8FAFC' }}
+    style={{ minHeight: '100vh', background: liveCode ? '#022c22' : landing || demoCode ? '#06201F' : publicSlug ? '#FFFFFF' : '#F8FAFC' }}
   />
 );
 
@@ -75,6 +79,8 @@ createRoot(document.getElementById('root')!).render(
   <Suspense fallback={<Fallback />}>
     {liveCode ? (
       <LiveScoringPage tenantCode={liveCode} />
+    ) : demoCode ? (
+      <DemoInvitePage code={demoCode} />
     ) : publicSlug ? (
       <PublicPage slug={publicSlug} />
     ) : landing ? (

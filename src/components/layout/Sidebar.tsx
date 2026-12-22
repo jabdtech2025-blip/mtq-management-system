@@ -18,7 +18,8 @@ import {
   PanelLeftOpen,
   Settings,
   Activity,
-  FileText
+  FileText,
+  Link2
 } from 'lucide-react';
 import { useMtq, ViewType } from '../../context/MtqContext';
 
@@ -98,6 +99,11 @@ export const Sidebar: React.FC = () => {
         id: 'superadmin_content',
         label: 'Konten Situs',
         icon: <FileText className="w-4 h-4 shrink-0" />
+      },
+      {
+        id: 'superadmin_demo',
+        label: 'Tautan Demo',
+        icon: <Link2 className="w-4 h-4 shrink-0" />
       },
       {
         id: 'superadmin_settings',

@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageHelpButton } from '../help/pageHelp';
 
 export interface PageHeaderProps {
   title: React.ReactNode;
@@ -30,6 +31,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">
               {title}
             </h1>
+            {/* Tombol bantuan halaman (satu-satunya elemen yang boleh di samping judul) */}
+            <PageHelpButton />
           </div>
           {description && (
             <p className="text-sm text-slate-500 mt-1 leading-relaxed max-w-3xl">

@@ -1,15 +1,15 @@
 {
   "rewrites": [
     {
-      "source": "/:route(app|dashboard|master-data|pengguna-hakim|bank-soal|grup-peserta|penilaian-hakim|lembar-penilaian|rekap-nilai|hasil-kelulusan|manajemen-babak|log-aktivitas|sesi-live|panduan|privasi|ketentuan|index\\.html)",
+      "source": "/:route(app|dashboard|master-data|pengguna-hakim|bank-soal|grup-peserta|penilaian-hakim|lembar-penilaian|rekap-nilai|hasil-kelulusan|manajemen-babak|log-aktivitas|sesi-live|panduan|privasi|ketentuan|harga|index\\.html)",
       "destination": "/index.html"
     },
     {
-      "source": "/:route(app|dashboard|master-data|pengguna-hakim|bank-soal|grup-peserta|penilaian-hakim|lembar-penilaian|rekap-nilai|hasil-kelulusan|manajemen-babak|log-aktivitas|sesi-live|panduan|privasi|ketentuan|index\\.html)/",
+      "source": "/:route(app|dashboard|master-data|pengguna-hakim|bank-soal|grup-peserta|penilaian-hakim|lembar-penilaian|rekap-nilai|hasil-kelulusan|manajemen-babak|log-aktivitas|sesi-live|panduan|privasi|ketentuan|harga|index\\.html)/",
       "destination": "/index.html"
     },
     {
-      "source": "/:section(platform|live|panduan|halaman)/:path*",
+      "source": "/:section(platform|live|panduan|halaman|demo)/:path*",
       "destination": "/index.html"
     }
   ],

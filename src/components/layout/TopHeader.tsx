@@ -140,7 +140,8 @@ export const TopHeader: React.FC = () => {
     superadmin_health: { section: 'Superadmin Platform', title: 'Kesehatan Sistem' },
     superadmin_audit: { section: 'Superadmin Platform', title: 'Audit Log Platform' },
     superadmin_settings: { section: 'Superadmin Platform', title: 'SEO dan Meta Situs' },
-    superadmin_content: { section: 'Superadmin Platform', title: 'Konten Situs' }
+    superadmin_content: { section: 'Superadmin Platform', title: 'Konten Situs' },
+    superadmin_demo: { section: 'Superadmin Platform', title: 'Tautan Demo' }
   };
 
   const routeInfo = viewRouteInfo[currentView] || { section: 'Ringkasan', title: 'Dashboard' };

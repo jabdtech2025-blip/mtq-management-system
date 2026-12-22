@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.5.0 — 22 Desember 2026 (Paket bisnis: landing, harga, demo tertutup, bantuan, Asisten AI)
+
+> **Wajib:** jalankan `supabase/migrations/20261223_bisnis_v150.sql` di Supabase → SQL Editor. Langkah lengkap ada di `PANDUAN-PASANG-v1.5.0.md`.
+
+### Landing page
+- "Tiga tantangan": tangkapan layar diganti tampilan aplikasi mini yang dibuat dengan kode (tajam di semua layar, tanpa data asli).
+- "Peran": Pengelola Platform diganti **Kafilah & Penonton**; gambar latar dashboard dihapus.
+- "Tahapan": 6 langkah sesuai alur aplikasi (Siapkan lomba → Peserta & dewan hakim → Maqra & nomor tampil → Penilaian di tablet → Pantau & rekap → Sahkan & umumkan). Daftar langkah di kiri, tampilan mini langkah terpilih di kanan; di ponsel menjadi daftar buka-tutup.
+- "Fitur": 6 kartu berikon tanpa tangkapan layar.
+- Bagian **Harga** baru, menu & footer "Harga", 2 tanya jawab baru (biaya, coba sebelum membayar), bagian **Testimoni** (tersembunyi sampai diisi).
+- Tombol utama **Minta Akses Demo** (WhatsApp dengan pesan terisi). Teks hero, integritas, ajakan akhir, dan footer diperbarui.
+
+### Halaman Harga (/harga)
+- 4 paket (Acara, Acara Besar, Musim, Pendampingan), cara memesan, tanya jawab harga. Semua harga & teks bisa diubah di **Superadmin → Konten Situs → Landing Page → Harga**.
+
+### Demo tertutup
+- Tombol "Coba Mode Demo" tidak lagi tampil di halaman masuk produksi.
+- **Superadmin → Tautan Demo**: buat tautan undangan `/demo/<kode>` untuk calon pelanggan (masa berlaku, jumlah dibuka, salin, cabut).
+- Halaman undangan menampilkan penerima & batas berlaku; tautan kedaluwarsa/dicabut menampilkan tombol minta tautan baru.
+
+### Bantuan di aplikasi
+- Tombol **?** di samping judul halaman membuka panel bantuan (langkah singkat, tautan Panduan, video bila sudah diisi, WhatsApp).
+- Kartu **Persiapan Acara** di Dashboard (6 langkah, hilang sendiri setelah selesai atau setelah penilaian dimulai).
+- Sambutan 3 langkah untuk admin baru; kiat 3 langkah untuk dewan hakim di lembar penilaian.
+- **Asisten AI** (Gemini) untuk admin & dewan hakim: menjawab dari Panduan, tidak membaca data acara, kuota harian. Muncul otomatis setelah Edge Function `ai-assistant` dipasang dan kuncinya diisi.
+- Konten Situs → **Video Tutorial**: tempel tautan video per topik; kartu video muncul di panel bantuan.
+
+### Konten Situs
+- Mulai versi ini hanya **bagian yang diubah** yang disimpan, sehingga pembaruan teks bawaan di versi berikutnya tetap tampil.
+- Field pilihan (ilustrasi, tampilan langkah, ikon, topik video) memakai daftar pilihan; alamat video wajib https.
+
+### Database (20261223_bisnis_v150.sql)
+- Tabel `demo_invites` (hanya Superadmin) dan fungsi publik `demo_invite_status` / `open_demo_invite`.
+- Tabel `ai_assistant_usage` dan fungsi `consume_ai_quota` (hanya server).
+- Membersihkan isi landing lama yang tersimpan di Konten Situs (Pengelola Platform, tahapan Pendaftaran, kartu bergambar, tombol lama). Tagline, gambar hero, judul, dan kontak pilihan Superadmin tetap.
+
+### Tes
+- B-01 s.d. B-09 (termasuk perilaku database di PostgreSQL nyata) dan E2E 07 (landing, harga, undangan) & 13 (bantuan).
+
 ## 1.4.0 — 22 Desember 2026 (Tahap 3: pengaman bertingkat & Revisi)
 
 > **Wajib:** jalankan `supabase/migrations/20261222_revisions.sql` di Supabase → SQL Editor sebelum memakai fitur Revisi.

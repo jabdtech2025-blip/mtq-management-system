@@ -1,0 +1,67 @@
+Manajemen MTQ v1.5.0 — daftar file yang berubah (dibanding v1.4.0, commit 4bc1d73, yang sudah terpasang).
+Timpa ke repo dengan struktur folder yang sama. Langkah lengkap: PANDUAN-PASANG-v1.5.0.md
+
+LANGKAH DATABASE (wajib):
+  Supabase -> SQL Editor -> jalankan seluruh isi supabase/migrations/20261223_bisnis_v150.sql
+
+Landing page & Harga:
+  public/sitemap.xml
+  src/content/landing.ts
+  src/content/publicRoutes.ts
+  src/landing/LandingPage.tsx
+  (baru) src/landing/LandingVisuals.tsx
+  (baru) src/landing/PriceCards.tsx
+  src/public/PublicPage.tsx
+  vercel.json
+
+Demo tertutup:
+  src/App.tsx
+  src/components/auth/AuthenticationGateView.tsx
+  src/components/layout/Sidebar.tsx
+  src/components/layout/TopHeader.tsx
+  (baru) src/components/superadmin/SuperadminDemoInvitesView.tsx
+  src/context/MtqContext.tsx
+  src/hooks/useDocumentMeta.ts
+  src/main.tsx
+  (baru) src/public/DemoInvitePage.tsx
+  src/services/publicContent.ts
+
+Bantuan di aplikasi:
+  src/components/dashboard/DashboardView.tsx
+  (baru) src/components/help/AssistantPanel.tsx
+  (baru) src/components/help/HelpProvider.tsx
+  (baru) src/components/help/JudgeTips.tsx
+  (baru) src/components/help/PreparationChecklist.tsx
+  (baru) src/components/help/WelcomeModal.tsx
+  (baru) src/components/help/pageHelp.tsx
+  src/components/ui/PageHeader.tsx
+  (baru) src/content/helpContent.ts
+
+Asisten AI:
+  (baru) scripts/build-ai-knowledge.ts
+  src/services/supabaseDataService.ts
+  (baru) supabase/functions/ai-assistant/index.ts
+  (baru) supabase/functions/ai-assistant/knowledge.ts
+
+Konten Situs (Superadmin):
+  src/components/superadmin/SuperadminContentView.tsx
+
+Database:
+  (baru) supabase/migrations/20261223_bisnis_v150.sql
+
+Tes:
+  (baru) src/tests/bisnis.test.ts
+  src/tests/domainRules.test.ts
+  src/tests/runAllTests.ts
+  tests/e2e/01-auth-gate-and-signup.spec.ts
+  tests/e2e/07-landing-page.spec.ts
+  (baru) tests/e2e/13-bantuan.spec.ts
+  tests/e2e/helpers/auth.ts
+
+Dokumen:
+  CHANGELOG.md
+  DESIGN.md
+  (baru) PANDUAN-PASANG-v1.5.0.md
+  README.md
+  package.json
+

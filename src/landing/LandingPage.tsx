@@ -3,12 +3,15 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import '@fontsource/ibm-plex-sans/700.css';
-import { whatsappLink } from '../content/landing';
+import { demoRequestLink, whatsappLink } from '../content/landing';
 import { pageHref } from '../content/publicRoutes';
 import { CORE_FOOTER_LINKS, extraFooterPages, useLandingContent, usePublishedPages } from '../public/usePublicContent';
 import { LogoTile } from '../components/brand/Logo';
+import { ChallengeVisualView, FeatureIconView, StepScreenView } from './LandingVisuals';
+import { PriceCards, WhatsAppIcon } from './PriceCards';
 
 const APP_PATH = '/app';
+const PRICING_PATH = '/harga';
 
 const Chip: React.FC<{ children: React.ReactNode; dark?: boolean }> = ({ children, dark }) => (
   <span
@@ -44,6 +47,10 @@ const LandingPage: React.FC = () => {
   const footerPages = extraFooterPages(usePublishedPages());
   const [menuOpen, setMenuOpen] = useState(false);
   const wa = whatsappLink(c.contact);
+  const demoWa = demoRequestLink(c.contact);
+  // Langkah 4 (penilaian di tablet) tampil pertama: paling menggambarkan cara kerja aplikasi
+  const [activeStep, setActiveStep] = useState(3);
+  const testimonials = c.testimonials.quotes.filter((q) => q.quote.trim() && q.name.trim());
   const year = new Date().getFullYear();
 
   useEffect(() => {
@@ -147,14 +154,17 @@ const LandingPage: React.FC = () => {
             <p className="m-0 max-w-[560px] text-lg leading-[1.7] text-[#D7E3E2]">{c.hero.subtitle}</p>
             <div className="flex flex-wrap gap-3.5">
               <a
-                href={APP_PATH}
+                href={demoWa}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="hero-demo-cta"
                 className="inline-flex h-[52px] items-center gap-2.5 rounded-lg bg-white px-6 text-base font-bold text-[#09403E] no-underline transition-colors hover:bg-[#E6F2F1]"
               >
+                <WhatsAppIcon className="h-[18px] w-[18px]" />
                 {c.hero.primaryCta}
-                <ArrowRight />
               </a>
               <a
-                href="#tahapan"
+                href={PRICING_PATH}
                 className="inline-flex h-[52px] items-center rounded-lg border-2 border-white/85 px-[22px] text-base font-bold text-white no-underline transition-colors hover:bg-white/10"
               >
                 {c.hero.secondaryCta}
@@ -184,17 +194,8 @@ const LandingPage: React.FC = () => {
             <div className="grid min-w-0 flex-[2.2_1_640px] grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-6">
               {c.background.cards.map((card) => (
                 <article key={card.title} className="flex flex-col gap-3.5">
-                  <div className="aspect-[4/3] overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-white">
-                    <img
-                      src={card.image}
-                      alt={card.imageAlt}
-                      width={1920}
-                      height={1200}
-                      loading="lazy"
-                      decoding="async"
-                      className="block h-full w-full object-cover"
-                      style={{ objectPosition: card.imagePosition }}
-                    />
+                  <div className="h-[230px] overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-white">
+                    <ChallengeVisualView kind={card.visual} />
                   </div>
                   <h3 className="m-0 text-xl font-bold text-[#111827]">{card.title}</h3>
                   <p className="m-0 text-[15px] leading-[1.65] text-[#4B5563]">{card.body}</p>
@@ -207,21 +208,6 @@ const LandingPage: React.FC = () => {
         {/* PENGGUNA — blok gelap dengan kartu kaca */}
         <section className="bg-[#F9FAFB] px-5 pb-24 sm:px-8">
           <div className="relative mx-auto max-w-[1240px] overflow-hidden rounded-[28px] bg-[#06201F] p-8 text-white sm:p-12 lg:p-[72px]">
-            <img
-              src={c.roles.backdrop}
-              alt=""
-              aria-hidden="true"
-              width={1920}
-              height={1200}
-              loading="lazy"
-              decoding="async"
-              className="absolute right-[-8%] top-[12%] hidden w-[70%] rounded-2xl opacity-35 md:block"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{ background: 'linear-gradient(90deg, #06201F 30%, rgba(6,32,31,0.55) 70%, rgba(6,32,31,0.25) 100%)' }}
-            />
             <div className="relative flex max-w-[560px] flex-col gap-8">
               <div className="flex flex-col items-start gap-4">
                 <Chip dark>{c.roles.chip}</Chip>
@@ -242,40 +228,62 @@ const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        {/* TAHAPAN — linimasa */}
+        {/* TAHAPAN — daftar langkah + tampilan mini langkah yang dipilih */}
         <section id="tahapan" className="scroll-mt-4 bg-gradient-to-b from-white to-[#FFF8EC] px-5 py-24 sm:px-8">
-          <div className="mx-auto flex max-w-[1240px] flex-col gap-14">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-12">
             <div className="flex flex-col items-center gap-4 text-center">
               <Chip>{c.steps.chip}</Chip>
               <h2 className="m-0 text-[clamp(28px,3.4vw,44px)] font-bold leading-[1.3] text-[#09403E]">{c.steps.title}</h2>
               <p className="m-0 max-w-[620px] text-base leading-[1.75] text-[#4B5563]">{c.steps.body}</p>
             </div>
-            <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-y-10 p-0">
-              {c.steps.items.map((step, i) => {
-                const last = i === c.steps.items.length - 1;
-                return (
-                  <li key={step.title} className="flex flex-col items-center gap-3 px-2.5 text-center">
-                    <span className={`text-[15px] font-bold ${last ? 'text-[#09403E]' : 'text-[#111827]'}`}>
-                      <span className="sr-only">Tahap {i + 1}: </span>
-                      {step.title}
-                    </span>
-                    <span className="relative flex h-4 w-full items-center justify-center" aria-hidden="true">
-                      <span className="absolute inset-x-0 top-[7px] h-0.5 bg-[#E9A23B]" />
-                      <span
-                        className={`relative h-4 w-4 rounded-full ${
-                          last ? 'bg-[#09403E] shadow-[0_0_0_4px_#D5ECEA]' : 'bg-[#E9A23B] shadow-[0_0_0_4px_#FFF1DA]'
+            <div className="grid grid-cols-1 items-stretch gap-7 lg:grid-cols-[380px_1fr]">
+              <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid="landing-steps">
+                {c.steps.items.map((step, i) => {
+                  const active = i === activeStep;
+                  return (
+                    <li key={`${i}-${step.title}`}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(i)}
+                        aria-expanded={active}
+                        aria-controls={`langkah-${i}`}
+                        className={`flex w-full cursor-pointer gap-3.5 rounded-[14px] border px-4 py-3.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893] ${
+                          active
+                            ? 'border-[#E9A23B] bg-white shadow-[0_8px_24px_rgba(233,162,59,0.18)]'
+                            : 'border-transparent hover:bg-white/70'
                         }`}
-                      />
-                    </span>
-                    <span className="text-sm leading-[1.6] text-[#4B5563]">{step.body}</span>
-                  </li>
-                );
-              })}
-            </ol>
+                      >
+                        <span
+                          className={`inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
+                            active ? 'bg-[#E9A23B] text-white' : 'border border-[#f0d9b5] bg-white text-[#9a6a1f]'
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                        <span className="min-w-0">
+                          <span className={`block text-[15px] font-bold ${active ? 'text-[#09403E]' : 'text-[#374151]'}`}>{step.title}</span>
+                          {active && <span className="mt-1 block text-[13px] leading-[1.55] text-[#4B5563]">{step.body}</span>}
+                        </span>
+                      </button>
+                      {active && (
+                        <div id={`langkah-${i}`} className="mt-2 rounded-[20px] border border-[#E5E7EB] bg-white p-4 shadow-[0_12px_30px_rgba(9,64,62,0.06)] lg:hidden">
+                          <StepScreenView screen={step.screen} />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {c.steps.items[activeStep] && (
+                <div className="hidden min-h-[460px] rounded-[20px] border border-[#E5E7EB] bg-white p-[22px] shadow-[0_12px_30px_rgba(9,64,62,0.06)] lg:block" data-testid="landing-step-screen">
+                  <StepScreenView screen={c.steps.items[activeStep].screen} />
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
-        {/* FITUR — kartu gambar */}
+        {/* FITUR — kartu ikon */}
         <section id="fitur" className="scroll-mt-4 bg-white px-5 py-24 sm:px-8">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-10">
             <div className="flex flex-wrap items-end justify-between gap-6">
@@ -285,28 +293,14 @@ const LandingPage: React.FC = () => {
               </div>
               <p className="m-0 max-w-[420px] text-base leading-[1.75] text-[#4B5563]">{c.features.body}</p>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
-              {c.features.cards.map((card) => (
-                <article key={card.title} className="group relative aspect-[4/5] overflow-hidden rounded-[18px] bg-[#0B2E2C] text-white ring-1 ring-black/5">
-                  <img
-                    src={card.image}
-                    alt={card.imageAlt}
-                    width={1920}
-                    height={1200}
-                    loading="lazy"
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
-                    style={{ objectPosition: card.imagePosition }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0"
-                    style={{ background: 'linear-gradient(180deg, rgba(6,32,31,0) 25%, rgba(6,32,31,0.88) 60%, rgba(6,32,31,0.97) 100%)' }}
-                  />
-                  <div className="absolute inset-x-[22px] bottom-[22px] flex flex-col gap-1.5">
-                    <h3 className="m-0 text-xl font-bold">{card.title}</h3>
-                    <p className="m-0 text-sm leading-[1.55] text-[#D7E3E2]">{card.body}</p>
-                  </div>
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
+              {c.features.items.map((item) => (
+                <article key={item.title} className="rounded-[18px] border border-[#E5E7EB] bg-white p-6">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#E6F4F0] text-[#0e5a46]">
+                    <FeatureIconView icon={item.icon} />
+                  </span>
+                  <h3 className="m-0 mt-4 text-lg font-bold text-[#111827]">{item.title}</h3>
+                  <p className="m-0 mt-1.5 text-sm leading-[1.6] text-[#4B5563]">{item.body}</p>
                 </article>
               ))}
             </div>
@@ -381,6 +375,47 @@ const LandingPage: React.FC = () => {
           </div>
         </section>
 
+        {/* HARGA */}
+        <section id="harga" className="scroll-mt-4 bg-white px-5 pb-24 sm:px-8">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-8">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div className="flex max-w-[680px] flex-col items-start gap-4">
+                <Chip>{c.pricing.chip}</Chip>
+                <h2 className="m-0 text-[clamp(28px,3.4vw,44px)] font-bold leading-[1.3] text-[#09403E]">{c.pricing.title}</h2>
+                <p className="m-0 text-base leading-[1.75] text-[#4B5563]">{c.pricing.body}</p>
+              </div>
+              <a href={PRICING_PATH} className="inline-flex items-center gap-2 whitespace-nowrap text-[15px] font-bold text-[#0e5a46] no-underline hover:text-[#09403E]">
+                {c.pricing.linkLabel}
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            </div>
+            <PriceCards plans={c.pricing.plans} compact />
+          </div>
+        </section>
+
+        {/* TESTIMONI — hanya tampil bila sudah diisi di Konten Situs */}
+        {testimonials.length > 0 && (
+          <section className="bg-white px-5 pb-24 sm:px-8" data-testid="landing-testimonials">
+            <div className="mx-auto flex max-w-[1240px] flex-col gap-8">
+              <div className="flex flex-col items-start gap-4">
+                <Chip>{c.testimonials.chip}</Chip>
+                <h2 className="m-0 text-[clamp(26px,3vw,38px)] font-bold leading-[1.3] text-[#09403E]">{c.testimonials.title}</h2>
+              </div>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {testimonials.map((t) => (
+                  <figure key={`${t.name}-${t.quote.slice(0, 20)}`} className="m-0 flex flex-col gap-4 rounded-[18px] border border-[#E5E7EB] bg-[#F9FAFB] p-6">
+                    <blockquote className="m-0 text-[15px] leading-[1.7] text-[#374151]">“{t.quote}”</blockquote>
+                    <figcaption className="mt-auto text-sm">
+                      <span className="block font-bold text-[#111827]">{t.name}</span>
+                      {t.role && <span className="block text-[#4B5563]">{t.role}</span>}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* TANYA JAWAB */}
         <section id="tanya-jawab" className="scroll-mt-4 bg-[#F9FAFB] px-5 py-24 sm:px-8">
           <div className="mx-auto flex max-w-[960px] flex-col gap-9">
@@ -433,15 +468,16 @@ const LandingPage: React.FC = () => {
             </div>
             <div className="flex flex-wrap gap-3">
               <a
-                href={APP_PATH}
-                className="inline-flex h-[50px] items-center rounded-lg bg-white px-[22px] text-[15px] font-bold text-[#09403E] no-underline transition-colors hover:bg-[#E6F2F1]"
+                href={demoWa}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-[50px] items-center gap-2 rounded-lg bg-white px-[22px] text-[15px] font-bold text-[#09403E] no-underline transition-colors hover:bg-[#E6F2F1]"
               >
+                <WhatsAppIcon />
                 {c.cta.primary}
               </a>
               <a
-                href={wa}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={PRICING_PATH}
                 className="inline-flex h-[50px] items-center rounded-lg border-2 border-white/80 px-5 text-[15px] font-bold text-white no-underline transition-colors hover:bg-white/10"
               >
                 {c.cta.secondary}
@@ -460,6 +496,7 @@ const LandingPage: React.FC = () => {
               <span className="font-bold text-white mb-1">Tautan</span>
               <a href="#fitur" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Fitur</a>
               <a href="#tahapan" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Tahapan</a>
+              <a href={PRICING_PATH} className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Harga</a>
               <a href="#tanya-jawab" className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Tanya Jawab</a>
               <a href={APP_PATH} className="inline-flex items-center min-h-10 text-[#D7E3E2] no-underline hover:text-white">Masuk Sistem</a>
             </nav>

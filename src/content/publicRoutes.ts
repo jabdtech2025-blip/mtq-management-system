@@ -9,6 +9,7 @@ export function pageHref(slug: string): string {
 export function slugFromPath(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/panduan') return 'panduan';
+  if (path === '/harga') return 'harga';
   if (path === '/privasi' || path === '/ketentuan') return path.slice(1);
   if (path.startsWith('/panduan/')) return path.slice(1);
   if (path.startsWith('/halaman/')) return path.slice('/halaman/'.length);

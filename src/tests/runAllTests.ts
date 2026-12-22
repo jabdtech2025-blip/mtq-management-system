@@ -10,6 +10,7 @@ import { runRekapSwipeTests } from './rekapSwipe.test';
 import { runTahap1Tests } from './tahap1.test';
 import { runTahap2Tests } from './tahap2.test';
 import { runTahap3Tests } from './tahap3.test';
+import { runBisnisTests } from './bisnis.test';
 
 async function main() {
   console.log('===========================================================');
@@ -30,11 +31,12 @@ async function main() {
   const tahap1Res = await runTahap1Tests();
   const tahap2Res = await runTahap2Tests();
   const tahap3Res = await runTahap3Tests();
+  const bisnisRes = await runBisnisTests();
   const duration = Date.now() - startTime;
 
-  const allResults = [...domainRes.results, ...supabaseRes.results, ...multiBranchRes.results, ...importRes.results, ...mushafRes.results, ...auditFixRes.results, ...lotteryImportRes.results, ...uiRes.results, ...rekapSwipeRes.results, ...tahap1Res.results, ...tahap2Res.results, ...tahap3Res.results];
-  const totalPassed = domainRes.passed + supabaseRes.passed + multiBranchRes.passed + importRes.passed + mushafRes.passed + auditFixRes.passed + lotteryImportRes.passed + uiRes.passed + rekapSwipeRes.passed + tahap1Res.passed + tahap2Res.passed + tahap3Res.passed;
-  const totalFailed = domainRes.failed + supabaseRes.failed + multiBranchRes.failed + importRes.failed + mushafRes.failed + auditFixRes.failed + lotteryImportRes.failed + uiRes.failed + rekapSwipeRes.failed + tahap1Res.failed + tahap2Res.failed + tahap3Res.failed;
+  const allResults = [...domainRes.results, ...supabaseRes.results, ...multiBranchRes.results, ...importRes.results, ...mushafRes.results, ...auditFixRes.results, ...lotteryImportRes.results, ...uiRes.results, ...rekapSwipeRes.results, ...tahap1Res.results, ...tahap2Res.results, ...tahap3Res.results, ...bisnisRes.results];
+  const totalPassed = domainRes.passed + supabaseRes.passed + multiBranchRes.passed + importRes.passed + mushafRes.passed + auditFixRes.passed + lotteryImportRes.passed + uiRes.passed + rekapSwipeRes.passed + tahap1Res.passed + tahap2Res.passed + tahap3Res.passed + bisnisRes.passed;
+  const totalFailed = domainRes.failed + supabaseRes.failed + multiBranchRes.failed + importRes.failed + mushafRes.failed + auditFixRes.failed + lotteryImportRes.failed + uiRes.failed + rekapSwipeRes.failed + tahap1Res.failed + tahap2Res.failed + tahap3Res.failed + bisnisRes.failed;
 
   allResults.forEach((res) => {
     if (res.success) {

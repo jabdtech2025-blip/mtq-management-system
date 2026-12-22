@@ -24,6 +24,7 @@ const SuperadminUsersView = React.lazy(() => import('./components/superadmin/Sup
 const SuperadminHealthView = React.lazy(() => import('./components/superadmin/SuperadminHealthView').then((m) => ({ default: m.SuperadminHealthView })));
 const SuperadminAuditView = React.lazy(() => import('./components/superadmin/SuperadminAuditView').then((m) => ({ default: m.SuperadminAuditView })));
 const SuperadminContentView = React.lazy(() => import('./components/superadmin/SuperadminContentView').then((m) => ({ default: m.SuperadminContentView })));
+const SuperadminDemoInvitesView = React.lazy(() => import('./components/superadmin/SuperadminDemoInvitesView').then((m) => ({ default: m.SuperadminDemoInvitesView })));
 const SuperadminSettingsView = React.lazy(() => import('./components/superadmin/SuperadminSettingsView').then((m) => ({ default: m.SuperadminSettingsView })));
 const LiveScoringControlView = React.lazy(() => import('./components/live/LiveScoringControlView').then((m) => ({ default: m.LiveScoringControlView })));
 const ActivityLogView = React.lazy(() => import('./components/activityLog/ActivityLogView').then((m) => ({ default: m.ActivityLogView })));
@@ -31,6 +32,7 @@ import { useDocumentMeta } from './hooks/useDocumentMeta';
 import { requestMasterDataTab } from './utils/masterDataTab';
 import { LogoTile } from './components/brand/Logo';
 import { AuthenticationGateView } from './components/auth/AuthenticationGateView';
+import { HelpProvider } from './components/help/HelpProvider';
 
 /** Membuka Master Data pada tab tertentu (pengganti halaman lama, mis. Manajemen Babak). */
 const OpenMasterDataTab: React.FC<{ tab: 'babak' | 'hakim' }> = ({ tab }) => {
@@ -170,6 +172,8 @@ const MainLayout: React.FC = () => {
         return <SuperadminSettingsView />;
       case 'superadmin_content':
         return <SuperadminContentView />;
+      case 'superadmin_demo':
+        return <SuperadminDemoInvitesView />;
 
       default:
         return <DashboardView />;
@@ -180,6 +184,7 @@ const MainLayout: React.FC = () => {
   const isWideStickyTableView = currentView === 'rekap_nilai';
 
   return (
+    <HelpProvider>
     <div className="flex h-screen w-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
       <a
         href="#main-content"
@@ -266,6 +271,7 @@ const MainLayout: React.FC = () => {
       {/* Auth & Persona Modal */}
       <DemoAccountModal />
     </div>
+    </HelpProvider>
   );
 };
 

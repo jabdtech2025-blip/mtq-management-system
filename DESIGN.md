@@ -139,7 +139,7 @@ Pakai kelipatan 4px.
 Aturan:
 - **Judul halaman** memakai komponen `PageHeader`.
   - Judul singkat (≤ 4 kata), misalnya "Hasil & Kelulusan", bukan "Hasil Babak & Kelulusan (Kualifikasi)".
-  - **Tidak ada label/badge di samping judul**, seperti "Superadmin Platform", "Platform Multi-Tenant", atau "5 Akun Terdaftar".
+  - **Tidak ada label/badge di samping judul**, seperti "Superadmin Platform", "Platform Multi-Tenant", atau "5 Akun Terdaftar". Satu-satunya pengecualian: tombol bantuan **?** (v1.5.0), yang muncul otomatis lewat `PageHeader` bila halaman punya isi bantuan di `src/content/helpContent.ts`.
   - Subjudul maksimal satu kalimat ≤ 12 kata, atau konteks singkat seperti "Tilawah Dewasa Putra · Penyisihan". Boleh dihilangkan.
 - **Tombol aksi halaman** ada di kanan judul: maksimal satu tombol utama dan dua tombol sekunder. Aksi lain masuk menu.
 - **Bilah filter** diletakkan tanpa kartu pembungkus, satu baris, tinggi 40px. Kotak cari mengisi sisa ruang.
