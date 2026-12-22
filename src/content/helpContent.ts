@@ -192,21 +192,76 @@ export const JUDGE_TIPS: Array<{ title: string; body: string }> = [
   }
 ];
 
-/** Langkah sambutan pertama untuk Admin / Panitia. */
-export const WELCOME_STEPS: Array<{ title: string; body: string; hint?: string }> = [
+/** Ilustrasi di tur pengenalan: gambar hero landing page, ilustrasi kecil, atau tampilan mini langkah landing page. */
+export type TourIllustration = 'hero' | 'checklist' | 'userForm' | 'siapkan' | 'peserta' | 'maqra' | 'rekap' | 'sahkan';
+
+export interface TourStep {
+  title: string;
+  /** Kelompok menu (Ringkasan, Persiapan, ...). Kosong untuk langkah sambutan. */
+  group?: string;
+  body: string;
+  hint?: string;
+  illustration: TourIllustration;
+  /** Menu di samping yang disorot (id halaman). */
+  nav: string[];
+}
+
+/** Tur pengenalan untuk Admin / Panitia: 8 langkah, mengikuti urutan kerja dan menu di samping. */
+export const TOUR_STEPS: TourStep[] = [
   {
     title: 'Selamat datang di Manajemen MTQ',
-    body: 'Kita siapkan acara Anda dalam 6 langkah: cabang dan rubrik, babak, peserta, hakim, maqra, lalu periksa kesiapan. Daftar langkahnya ada di Dashboard dan bisa dikerjakan kapan saja.',
-    hint: 'Bingung di halaman mana pun? Tekan tombol ? di samping judul halaman.'
+    body: 'Kami kenalkan halaman-halaman utama dalam 8 langkah singkat, sesuai urutan kerja panitia.',
+    hint: 'Tur ini bisa dibuka lagi kapan saja dari panel bantuan ? di Dashboard.',
+    illustration: 'hero',
+    nav: []
+  },
+  {
+    title: 'Dashboard',
+    group: 'Ringkasan',
+    body: 'Ringkasan acara: peserta, babak yang berjalan, dan kemajuan penilaian. Kartu Persiapan Acara menunjukkan langkah yang belum selesai.',
+    illustration: 'checklist',
+    nav: ['dashboard']
+  },
+  {
+    title: 'Master Data & Rubrik',
+    group: 'Persiapan',
+    body: 'Tentukan apa yang dinilai: cabang, rubrik dan bidang, kategori kesalahan, aturan cabang, babak dan kuota lolos, serta penugasan hakim.',
+    illustration: 'siapkan',
+    nav: ['master_data']
+  },
+  {
+    title: 'Pengguna & Hakim',
+    group: 'Persiapan',
+    body: 'Buat akun admin dan dewan hakim. Setiap akun menerima email undangan untuk mengatur kata sandi.',
+    illustration: 'userForm',
+    nav: ['user_management']
+  },
+  {
+    title: 'Kafilah & Peserta',
+    group: 'Pendaftaran',
+    body: 'Daftarkan kafilah dan peserta, manual atau impor Excel, lalu tandai berkasnya Diverifikasi. Hanya peserta terverifikasi yang ikut diundi.',
+    illustration: 'peserta',
+    nav: ['kafilah']
+  },
+  {
+    title: 'Bank Soal & Maqra',
+    group: 'Persiapan',
+    body: 'Siapkan maqra dari Mushaf Madinah, lalu undi atau isi nomor tampil dan maqra setiap peserta.',
+    illustration: 'maqra',
+    nav: ['bank_soal']
   },
   {
     title: 'Hari lomba',
-    body: 'Dewan hakim menilai di tablet. Anda memantau kemajuan di Monitoring Penilaian dan melihat nilai masuk di Rekap Nilai Real-Time.',
-    hint: 'Layar Live untuk aula diatur dari menu Sesi Live Scoring.'
+    group: 'Pelaksanaan',
+    body: 'Dewan hakim menilai di tablet. Pantau lembar yang belum dikunci di Monitoring Penilaian, lihat nilai masuk di Rekap Nilai Real-Time, dan tampilkan skor di layar aula lewat Sesi Live Scoring.',
+    illustration: 'rekap',
+    nav: ['penilaian_hakim', 'rekap_nilai', 'live_scoring']
   },
   {
-    title: 'Pengesahan',
-    body: 'Setelah semua lembar terkunci, sahkan hasil di Hasil & Kelulusan. Peserta yang lolos otomatis masuk babak berikutnya, dan setiap keputusan tercatat di Log Aktivitas.',
-    hint: 'Panduan lengkap selalu tersedia di menu bantuan dan di halaman Panduan.'
+    title: 'Hasil & Log Aktivitas',
+    group: 'Hasil · Audit',
+    body: 'Sahkan hasil setiap babak; peserta yang lolos otomatis masuk babak berikutnya. Setiap keputusan tercatat permanen di Log Aktivitas.',
+    illustration: 'sahkan',
+    nav: ['hasil_kelulusan', 'log_aktivitas']
   }
 ];

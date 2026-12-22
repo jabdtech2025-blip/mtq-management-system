@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, Loader2 } from 'lucide-react';
 import { Button } from '../ui';
+import { useMtq } from '../../context/MtqContext';
 import { getWorkspaceLoadState, subscribeWorkspaceLoad, type WorkspaceLoadState } from '../../services/supabaseDataService';
 
 /**
@@ -9,6 +10,9 @@ import { getWorkspaceLoadState, subscribeWorkspaceLoad, type WorkspaceLoadState 
  * pemuatan lebih dari sesaat, agar tidak berkedip pada pemuatan cepat.
  */
 export const WorkspaceLoadToast: React.FC = () => {
+  const { isOfflineDemoSimulation, isWorkspaceLoaded } = useMtq();
+  // Selama layar penuh "Memuat data penyelenggara…" tampil, notifikasi kecil tidak perlu ikut muncul
+  const fullScreenLoading = !isOfflineDemoSimulation && !isWorkspaceLoaded;
   const [state, setState] = useState<WorkspaceLoadState>(getWorkspaceLoadState());
   const [showLoading, setShowLoading] = useState(false);
 
@@ -44,7 +48,7 @@ export const WorkspaceLoadToast: React.FC = () => {
     );
   }
 
-  if (state === 'loading' && showLoading) {
+  if (state === 'loading' && showLoading && !fullScreenLoading) {
     return (
       <div
         role="status"

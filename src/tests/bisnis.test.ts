@@ -120,6 +120,31 @@ export async function runBisnisTests(): Promise<{ passed: number; failed: number
       !/from\('(participants|judge_assessments|stage_participations)'\)/.test(fnSrc)
   );
 
+  // B-10: revisi setelah pratinjau kedua
+  const modalSrc = read('src/components/layout/DemoAccountModal.tsx');
+  const toastSrc = read('src/components/pwa/WorkspaceLoadToast.tsx');
+  const visualsSrc = read('src/landing/LandingVisuals.tsx');
+  const tourSrc = read('src/components/help/WelcomeModal.tsx');
+  const { TOUR_STEPS } = await import('../content/helpContent');
+  assert(
+    'B-10. Halaman masuk memakai gambar hero Konten Situs; tombol demo di jendela Akun hanya saat lokal; tanpa notifikasi Memuat ganda; mushaf asli di Tahapan; Tahapan tanpa klik; tur 8 langkah dengan sorotan menu',
+    /useLandingContent\(\)\.hero\.backgroundImage/.test(authSrc) &&
+      !/hero-podium/.test(authSrc) &&
+      /\{!connectionInfo\.isConfigured && \(/.test(modalSrc) &&
+      modalSrc.indexOf('{!connectionInfo.isConfigured && (') < modalSrc.indexOf('Coba Mode Demo') &&
+      /!fullScreenLoading/.test(toastSrc) &&
+      /getMushafPageSources/.test(visualsSrc) &&
+      !/bg-\[#d6c9a8\]/.test(visualsSrc) &&
+      !/setActiveStep|landing-step-screen/.test(landingSrc) &&
+      TOUR_STEPS.length === 8 &&
+      ['dashboard', 'master_data', 'user_management', 'kafilah', 'bank_soal', 'penilaian_hakim', 'rekap_nilai', 'live_scoring', 'hasil_kelulusan', 'log_aktivitas'].every((id) =>
+        TOUR_STEPS.some((t) => t.nav.includes(id))
+      ) &&
+      TOUR_STEPS[0].illustration === 'hero' &&
+      /data-nav-id/.test(read('src/components/layout/Sidebar.tsx')) &&
+      /hero\.backgroundImage/.test(tourSrc)
+  );
+
   // ---------------- Database (PGlite) ----------------
   const pg = new PGlite();
   let bootError = '';

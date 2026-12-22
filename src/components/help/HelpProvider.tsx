@@ -8,7 +8,7 @@ import { landingContent, whatsappLink } from '../../content/landing';
 import { useLandingContent } from '../../public/usePublicContent';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { AssistantPanel } from './AssistantPanel';
-import { WelcomeModal } from './WelcomeModal';
+import { WelcomeModal, hasSeenTour } from './WelcomeModal';
 import { HelpContext } from './pageHelp';
 import { JudgeTips } from './JudgeTips';
 
@@ -62,7 +62,8 @@ const HelpDrawer: React.FC<{
   videoTitle?: string;
   onClose: () => void;
   onAsk?: () => void;
-}> = ({ help, videoUrl, videoTitle, onClose, onAsk }) => {
+  onTour?: () => void;
+}> = ({ help, videoUrl, videoTitle, onClose, onAsk, onTour }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = React.useId();
   useEffect(() => {
@@ -125,9 +126,16 @@ const HelpDrawer: React.FC<{
               </li>
             ))}
           </ol>
-          <a href={help.guideHref} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-800 no-underline hover:text-emerald-950">
-            Baca panduan lengkap <ArrowRight className="h-3.5 w-3.5" />
-          </a>
+          <div className="mt-4 flex flex-col items-start gap-2">
+            <a href={help.guideHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-800 no-underline hover:text-emerald-950">
+              Baca panduan lengkap <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+            {onTour && (
+              <button type="button" onClick={onTour} className="inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer" data-testid="help-open-tour">
+                Ulangi tur pengenalan <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex gap-2 border-t border-slate-200 px-5 py-4">
           {onAsk && (
@@ -172,6 +180,11 @@ export const HelpProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const video = help?.video ? tutorials.find((t) => t.topic === help.video && t.url.trim()) : undefined;
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  // Tur pengenalan muncul sekali per akun admin di perangkat ini
+  useEffect(() => {
+    if (role === 'admin' && currentUser?.id && !hasSeenTour(currentUser.id)) setTourOpen(true);
+  }, [role, currentUser?.id]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const assistantAvailable = useAssistantAvailable(!isOfflineDemoSimulation && (isJudge || role === 'admin' || role === 'superadmin'));
 
@@ -193,6 +206,14 @@ export const HelpProvider: React.FC<{ children: React.ReactNode }> = ({ children
           videoUrl={video?.url}
           videoTitle={video?.title}
           onClose={() => setHelpOpen(false)}
+          onTour={
+            role === 'admin' && currentView === 'dashboard'
+              ? () => {
+                  setHelpOpen(false);
+                  setTourOpen(true);
+                }
+              : undefined
+          }
           onAsk={
             assistantAvailable
               ? () => {
@@ -206,7 +227,9 @@ export const HelpProvider: React.FC<{ children: React.ReactNode }> = ({ children
       {assistantAvailable && (
         <AssistantPanel open={assistantOpen} showLauncher={showFab} onOpenChange={setAssistantOpen} pageTitle={help?.title || ''} />
       )}
-      {role === 'admin' && <WelcomeModal userId={currentUser.id} />}
+      {role === 'admin' && (
+        <WelcomeModal userId={currentUser.id} open={tourOpen} onClose={() => setTourOpen(false)} registrationTitle={registrationTitle} />
+      )}
       {isJudge && currentView === 'penilaian_dual_panel' && <JudgeTips userId={currentUser.id} />}
     </HelpContext.Provider>
   );

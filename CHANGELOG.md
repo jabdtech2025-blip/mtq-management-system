@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 — 22 Desember 2026 (revisi setelah tinjauan)
+
+Tidak ada migrasi baru. Bila v1.5.0 belum dipasang, tetap jalankan `20261223_bisnis_v150.sql`.
+
+- Halaman masuk: gambar panel kiri memakai gambar hero landing page (Konten Situs), sama dengan beranda.
+- Jendela **Akun Anda**: kotak "Coba Mode Demo" tidak tampil lagi di situs produksi.
+- Saat layar penuh "Memuat data penyelenggara…" tampil, notifikasi kecil "Memuat data…" di pojok tidak ikut muncul.
+- Landing page, **Tahapan**: keenam langkah tampil sekaligus tanpa perlu diklik. Teks dan tampilan bergantian kiri–kanan; di ponsel tersusun ke bawah.
+- Langkah 4 memakai halaman **Mushaf Madinah asli** (hal. 305, QS. Maryam 1–11) dari server mushaf yang sama dengan lembar hakim.
+- **Tur pengenalan 8 langkah** untuk admin: Selamat datang (gambar hero), Dashboard, Master Data & Rubrik, Pengguna & Hakim, Kafilah & Peserta, Bank Soal & Maqra, Hari lomba, Hasil & Log Aktivitas. Menu yang dibahas disorot di samping. Ada tombol Kembali. Tur bisa diulang dari panel bantuan **?** di Dashboard.
+
 ## 1.5.0 — 22 Desember 2026 (Paket bisnis: landing, harga, demo tertutup, bantuan, Asisten AI)
 
 > **Wajib:** jalankan `supabase/migrations/20261223_bisnis_v150.sql` di Supabase → SQL Editor. Langkah lengkap ada di `PANDUAN-PASANG-v1.5.0.md`.

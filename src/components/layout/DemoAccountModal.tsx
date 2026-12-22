@@ -209,23 +209,26 @@ export const DemoAccountModal: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-dashed border-slate-300">
-              <div className="text-xs text-slate-600 leading-relaxed">
-                <p className="m-0 font-semibold text-slate-800">Ingin mencoba tanpa mengubah data lomba?</p>
-                <p className="m-0">Mode Demo memakai data contoh yang hanya tersimpan di browser ini.</p>
+            {/* Mode Demo tidak ditawarkan di situs produksi (hanya lewat tautan undangan). */}
+            {!connectionInfo.isConfigured && (
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-dashed border-slate-300">
+                <div className="text-xs text-slate-600 leading-relaxed">
+                  <p className="m-0 font-semibold text-slate-800">Ingin mencoba tanpa mengubah data lomba?</p>
+                  <p className="m-0">Mode Demo memakai data contoh yang hanya tersimpan di browser ini.</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    enterOfflineDemoSimulation();
+                    close();
+                  }}
+                  leftIcon={<FlaskConical className="w-3.5 h-3.5" />}
+                >
+                  Coba Mode Demo
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  enterOfflineDemoSimulation();
-                  close();
-                }}
-                leftIcon={<FlaskConical className="w-3.5 h-3.5" />}
-              >
-                Coba Mode Demo
-              </Button>
-            </div>
+            )}
           </>
         ) : (
           <>

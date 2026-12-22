@@ -48,8 +48,6 @@ const LandingPage: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const wa = whatsappLink(c.contact);
   const demoWa = demoRequestLink(c.contact);
-  // Langkah 4 (penilaian di tablet) tampil pertama: paling menggambarkan cara kerja aplikasi
-  const [activeStep, setActiveStep] = useState(3);
   const testimonials = c.testimonials.quotes.filter((q) => q.quote.trim() && q.name.trim());
   const year = new Date().getFullYear();
 
@@ -228,7 +226,7 @@ const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        {/* TAHAPAN — daftar langkah + tampilan mini langkah yang dipilih */}
+        {/* TAHAPAN — semua langkah tampil berurutan, teks dan tampilan bergantian kiri–kanan */}
         <section id="tahapan" className="scroll-mt-4 bg-gradient-to-b from-white to-[#FFF8EC] px-5 py-24 sm:px-8">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-12">
             <div className="flex flex-col items-center gap-4 text-center">
@@ -236,50 +234,28 @@ const LandingPage: React.FC = () => {
               <h2 className="m-0 text-[clamp(28px,3.4vw,44px)] font-bold leading-[1.3] text-[#09403E]">{c.steps.title}</h2>
               <p className="m-0 max-w-[620px] text-base leading-[1.75] text-[#4B5563]">{c.steps.body}</p>
             </div>
-            <div className="grid grid-cols-1 items-stretch gap-7 lg:grid-cols-[380px_1fr]">
-              <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid="landing-steps">
-                {c.steps.items.map((step, i) => {
-                  const active = i === activeStep;
-                  return (
-                    <li key={`${i}-${step.title}`}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveStep(i)}
-                        aria-expanded={active}
-                        aria-controls={`langkah-${i}`}
-                        className={`flex w-full cursor-pointer gap-3.5 rounded-[14px] border px-4 py-3.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#159893] ${
-                          active
-                            ? 'border-[#E9A23B] bg-white shadow-[0_8px_24px_rgba(233,162,59,0.18)]'
-                            : 'border-transparent hover:bg-white/70'
-                        }`}
-                      >
-                        <span
-                          className={`inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
-                            active ? 'bg-[#E9A23B] text-white' : 'border border-[#f0d9b5] bg-white text-[#9a6a1f]'
-                          }`}
-                        >
-                          {i + 1}
-                        </span>
-                        <span className="min-w-0">
-                          <span className={`block text-[15px] font-bold ${active ? 'text-[#09403E]' : 'text-[#374151]'}`}>{step.title}</span>
-                          {active && <span className="mt-1 block text-[13px] leading-[1.55] text-[#4B5563]">{step.body}</span>}
-                        </span>
-                      </button>
-                      {active && (
-                        <div id={`langkah-${i}`} className="mt-2 rounded-[20px] border border-[#E5E7EB] bg-white p-4 shadow-[0_12px_30px_rgba(9,64,62,0.06)] lg:hidden">
-                          <StepScreenView screen={step.screen} />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-              {c.steps.items[activeStep] && (
-                <div className="hidden min-h-[460px] rounded-[20px] border border-[#E5E7EB] bg-white p-[22px] shadow-[0_12px_30px_rgba(9,64,62,0.06)] lg:block" data-testid="landing-step-screen">
-                  <StepScreenView screen={c.steps.items[activeStep].screen} />
-                </div>
-              )}
-            </div>
+            <ol className="m-0 flex list-none flex-col gap-9 p-0 lg:gap-14" data-testid="landing-steps">
+              {c.steps.items.map((step, i) => (
+                <li
+                  key={`${i}-${step.title}`}
+                  className={`grid grid-cols-1 items-start gap-4 lg:gap-12 ${i % 2 ? 'lg:grid-cols-[1fr_360px]' : 'lg:grid-cols-[360px_1fr]'}`}
+                >
+                  <div className={`flex flex-col gap-2.5 lg:pt-6 ${i % 2 ? 'lg:order-2' : ''}`}>
+                    <span className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[#E9A23B] text-[15px] font-extrabold text-white" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <h3 className="m-0 mt-1.5 text-xl font-bold text-[#09403E] lg:text-[26px]">
+                      <span className="sr-only">Langkah {i + 1}: </span>
+                      {step.title}
+                    </h3>
+                    <p className="m-0 max-w-[380px] text-[15px] leading-[1.7] text-[#4B5563]">{step.body}</p>
+                  </div>
+                  <div className={`rounded-[20px] border border-[#E5E7EB] bg-white p-3.5 shadow-[0_12px_30px_rgba(9,64,62,0.06)] sm:p-[22px] ${i % 2 ? 'lg:order-1' : ''}`}>
+                    <StepScreenView screen={step.screen} />
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 

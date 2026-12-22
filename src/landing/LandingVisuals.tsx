@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { getMushafPageSources } from '../services/mushafSource';
 import type { ChallengeVisual, FeatureIcon, StepScreen } from '../content/landing';
 
 /**
@@ -135,14 +136,32 @@ const Cat: React.FC<{ name: string; deduct: string; count: number }> = ({ name, 
   </div>
 );
 
+/** Halaman Mushaf Madinah asli (server mushaf yang sama dengan lembar hakim, dengan cadangan). */
+const MushafPage: React.FC<{ page: number }> = ({ page }) => {
+  const sources = getMushafPageSources(page, false);
+  const [idx, setIdx] = useState(0);
+  if (idx >= sources.length) {
+    return <div className="flex aspect-[1260/2038] w-full items-center justify-center text-xs text-[#8a6d2b]">Halaman {page}</div>;
+  }
+  return (
+    <img
+      src={sources[idx]}
+      alt=""
+      width={1260}
+      height={2038}
+      loading="lazy"
+      decoding="async"
+      onError={() => setIdx((v) => v + 1)}
+      className="block h-auto w-full"
+    />
+  );
+};
+
 const ScreenNilai: React.FC = () => (
-  <div className="grid h-full grid-cols-1 gap-4 sm:grid-cols-2" aria-hidden="true">
-    <div className="flex flex-col rounded-[14px] border border-[#ecdcb8] bg-[#fffaf0] px-4 py-[18px]">
-      <div className="mb-3 text-center text-xs text-[#8a6d2b]">QS. Maryam · Hal. 305</div>
-      {Array.from({ length: 11 }, (_, i) => (
-        <div key={i} className="mb-[9px] ml-auto h-[7px] rounded bg-[#d6c9a8]" style={{ width: i % 4 === 3 ? '62%' : '100%' }} />
-      ))}
-      <div className="mt-auto pt-2 text-center text-[11px] text-[#8a6d2b]">305</div>
+  <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2" aria-hidden="true">
+    <div className="flex flex-col items-center rounded-[14px] border border-[#ecdcb8] bg-[#fffdf7] p-2.5">
+      <div className="mb-1.5 text-xs text-[#8a6d2b]">QS. Maryam · Hal. 305</div>
+      <MushafPage page={305} />
     </div>
     <div className="flex flex-col gap-2.5">
       <div className="rounded-[14px] bg-[#06201F] px-4 py-3.5 text-white">
@@ -253,7 +272,7 @@ const ScreenMaqra: React.FC = () => (
       ['01', 'Ahmad Zaki', 'QS. Al-Kahf 1–10', 'Hal. 293'],
       ['02', 'Abdullah Faqih', 'QS. Yasin 1–12', 'Hal. 440'],
       ['03', 'Hamzah Rasyid', 'QS. Al-Mulk 1–14', 'Hal. 562'],
-      ['04', 'Muhammad Fatih', 'QS. Maryam 1–15', 'Hal. 305']
+      ['04', 'Muhammad Fatih', 'QS. Maryam 1–11', 'Hal. 305']
     ].map(([no, n, m, h], i) => (
       <div
         key={no}

@@ -1,0 +1,21 @@
+Manajemen MTQ v1.5.1 — revisi setelah tinjauan.
+Zip ini KUMULATIF dari v1.4.0 (sudah mencakup seluruh v1.5.0), jadi bisa dipasang baik sudah maupun belum memasang v1.5.0.
+Tidak ada migrasi baru. Bila v1.5.0 belum dipasang: jalankan supabase/migrations/20261223_bisnis_v150.sql (lihat PANDUAN-PASANG-v1.5.0.md).
+
+File yang berubah dibanding v1.5.0:
+  CHANGELOG.md
+  package.json
+  src/components/auth/AuthenticationGateView.tsx
+  src/components/help/HelpProvider.tsx
+  src/components/help/WelcomeModal.tsx
+  src/components/layout/DemoAccountModal.tsx
+  src/components/layout/Sidebar.tsx
+  src/components/pwa/WorkspaceLoadToast.tsx
+  src/content/helpContent.ts
+  src/content/landing.ts
+  src/landing/LandingPage.tsx
+  src/landing/LandingVisuals.tsx
+  src/tests/bisnis.test.ts
+  tests/e2e/07-landing-page.spec.ts
+  tests/e2e/13-bantuan.spec.ts
+  DAFTAR-FILE-BERUBAH-v1.5.1.txt (baru)

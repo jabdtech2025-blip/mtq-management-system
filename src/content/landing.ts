@@ -185,7 +185,7 @@ export const landingContent: LandingContent = {
   steps: {
     chip: 'Tahapan',
     title: 'Enam langkah dari persiapan sampai juara',
-    body: 'Alur kerja panitia dan dewan hakim di dalam aplikasi. Pilih langkah untuk melihat tampilannya.',
+    body: 'Alur kerja panitia dan dewan hakim di dalam aplikasi, dari persiapan sampai pengumuman juara.',
     items: [
       {
         title: 'Siapkan lomba',

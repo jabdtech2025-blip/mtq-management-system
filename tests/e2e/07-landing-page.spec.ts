@@ -33,14 +33,14 @@ test.describe('E2E: Landing Page Publik', () => {
     await expect(page.getByText('Paling hemat')).toBeVisible();
   });
 
-  test('02b. Tahapan: memilih langkah menampilkan tampilannya', async ({ page }) => {
+  test('02b. Tahapan: keenam langkah dan tampilannya tampil sekaligus, tanpa perlu diklik', async ({ page }) => {
     await page.goto('/');
-    const steps = page.getByTestId('landing-steps').getByRole('button');
+    const steps = page.getByTestId('landing-steps').locator(':scope > li');
     await expect(steps).toHaveCount(6);
-    await expect(steps.nth(3)).toHaveAttribute('aria-expanded', 'true');
-    await steps.nth(0).click();
-    await expect(steps.nth(0)).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('landing-step-screen').getByText('Babak & kuota lolos')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Langkah 1: Siapkan lomba/ })).toBeVisible();
+    await expect(page.getByTestId('landing-steps').getByText('Babak & kuota lolos')).toBeVisible();
+    await expect(page.getByTestId('landing-steps').getByText('QS. Maryam · Hal. 305')).toBeVisible();
+    await expect(page.getByTestId('landing-steps').getByText('Hasil & Kelulusan · Babak Final')).toBeVisible();
   });
 
   test('02c. Tautan undangan demo yang tidak dapat diperiksa menampilkan tombol minta tautan baru', async ({ page }) => {

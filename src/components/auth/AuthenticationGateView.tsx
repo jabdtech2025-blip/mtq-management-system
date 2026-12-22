@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMtq } from '../../context/MtqContext';
 import { LogoTile } from '../brand/Logo';
 import { landingContent, whatsappLink } from '../../content/landing';
+import { useLandingContent } from '../../public/usePublicContent';
 
 /**
  * Halaman masuk (gerbang akses) aplikasi.
@@ -12,7 +13,6 @@ import { landingContent, whatsappLink } from '../../content/landing';
 type AuthStep = 'login' | 'forgot' | 'sent';
 
 const RESEND_SECONDS = 45;
-const HERO_IMAGE = '/landing/hero-podium.webp';
 const TAGLINE = 'Penilaian yang tertib, hasil yang dapat dipertanggungjawabkan.';
 
 /** Ubah pesan galat teknis dari layanan autentikasi menjadi kalimat yang mudah dipahami. */
@@ -260,6 +260,8 @@ export const AuthenticationGateView: React.FC = () => {
     bootstrapFirstSuperadmin,
     enterOfflineDemoSimulation
   } = useMtq();
+  // Panel gambar memakai gambar hero landing page (Konten Situs), agar selalu sama dengan beranda
+  const heroImage = useLandingContent().hero.backgroundImage;
 
   const [step, setStep] = useState<AuthStep>('login');
   const [email, setEmail] = useState('');
@@ -770,13 +772,13 @@ export const AuthenticationGateView: React.FC = () => {
       {/* Panel kiri (desktop) */}
       <aside className="relative hidden min-h-screen flex-[1_1_52%] flex-col justify-between overflow-hidden bg-emerald-950 px-14 py-10 text-white lg:flex">
         <img
-          src={HERO_IMAGE}
+          src={heroImage}
           alt=""
           aria-hidden="true"
           width={2400}
           height={1400}
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover [object-position:62%_50%]"
+          className="absolute inset-0 h-full w-full object-cover [object-position:50%_60%]"
         />
         <div
           aria-hidden="true"
@@ -807,13 +809,13 @@ export const AuthenticationGateView: React.FC = () => {
         {/* Kepala ponsel */}
         <div className="relative overflow-hidden bg-emerald-950 px-5 pb-5 pt-5 text-white lg:hidden">
           <img
-            src={HERO_IMAGE}
+            src={heroImage}
             alt=""
             aria-hidden="true"
             width={2400}
             height={1400}
             decoding="async"
-            className="absolute inset-0 h-full w-full object-cover opacity-55 [object-position:62%_50%]"
+            className="absolute inset-0 h-full w-full object-cover opacity-55 [object-position:50%_60%]"
           />
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-emerald-950/70 to-emerald-950" />
           <div className="relative flex items-center justify-between gap-3">

@@ -2,19 +2,27 @@ import { test, expect } from '@playwright/test';
 import { clearStorageAndOpenGate } from './helpers/auth';
 
 test.describe('E2E: Bantuan di aplikasi (v1.5.0)', () => {
-  test('01. Admin baru melihat sambutan 3 langkah, lalu tidak muncul lagi', async ({ page }) => {
+  test('01. Admin baru melihat tur pengenalan 8 langkah dengan sorotan menu, lalu tidak muncul lagi; bisa dibuka ulang dari bantuan Dashboard', async ({ page }) => {
     await clearStorageAndOpenGate(page);
     await page.getByRole('button', { name: /Coba Mode Demo/i }).click();
     await expect(page.getByTestId('welcome-modal')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('Langkah 1 dari 3')).toBeVisible();
+    await expect(page.getByText('Langkah 1 dari 8')).toBeVisible();
+    await expect(page.getByTestId('tour-spotlight')).toHaveCount(0);
     await page.getByTestId('welcome-next').click();
-    await page.getByTestId('welcome-next').click();
+    await expect(page.getByText('Ringkasan · Langkah 2 dari 8')).toBeVisible();
+    await expect(page.getByTestId('tour-spotlight').locator(':scope > div')).toHaveCount(1);
+    for (let i = 0; i < 6; i++) await page.getByTestId('welcome-next').click();
+    await expect(page.getByText('Hasil · Audit · Langkah 8 dari 8')).toBeVisible();
     await expect(page.getByTestId('welcome-next')).toHaveText('Mulai');
     await page.getByTestId('welcome-next').click();
     await expect(page.getByTestId('welcome-modal')).toHaveCount(0);
+    await expect(page.getByTestId('tour-spotlight')).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: /Ringkasan Operasional/i })).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('welcome-modal')).toHaveCount(0);
+    await page.getByTestId('page-help-button').click();
+    await page.getByTestId('help-open-tour').click();
+    await expect(page.getByText('Langkah 1 dari 8')).toBeVisible();
   });
 
   test('02. Tombol ? di samping judul membuka bantuan halaman; Esc menutup', async ({ page }) => {

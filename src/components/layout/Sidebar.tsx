@@ -343,6 +343,7 @@ export const Sidebar: React.FC = () => {
                     key={`${item.id}-${idx}`}
                     type="button"
                     onClick={() => handleNavClick(item.id)}
+                    data-nav-id={item.id}
                     aria-label={item.label}
                     title={item.label}
                     className={`w-full min-h-10 flex items-center ${
