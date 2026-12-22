@@ -397,29 +397,27 @@ export function resolveActiveRubricForBranch(params: {
 }): { rubric: RubricVersion | null; error?: string } {
   const { branchName, branchId, tenantId, competitionRules, rubricVersions } = params;
 
-  // 2. Cek kecocokan via aturan kompetisi cabang
+  // Satu sumber kebenaran: rubrik cabang ditentukan oleh Aturan Cabang (sama dengan database,
+  // resolve_stage_rubric_version). Status rubrik hanyalah label, jadi tidak ikut menentukan.
   const ruleConfig = getBranchRuleConfig(branchName, tenantId, competitionRules, branchId);
 
   if (ruleConfig && ruleConfig.rubricVersionId) {
-    const activeRubric = rubricVersions.find(
-      (r) =>
-        r.id === ruleConfig.rubricVersionId &&
-        (!tenantId || r.tenantId === tenantId || r.tenantId === 'system') &&
-        r.status === 'Aktif'
+    const ruleRubric = rubricVersions.find(
+      (r) => r.id === ruleConfig.rubricVersionId && (!tenantId || r.tenantId === tenantId || r.tenantId === 'system')
     );
-    if (activeRubric) return { rubric: activeRubric };
+    if (ruleRubric) return { rubric: ruleRubric };
   }
 
-  // 3. Cek kecocokan rubrik aktif berdasarkan branchId atau branchName
-  const branchActive = rubricVersions.find(
-    (r) =>
-      (!tenantId || r.tenantId === tenantId || r.tenantId === 'system') &&
-      r.status === 'Aktif' &&
-      ((branchId && r.branchId === branchId) ||
-        r.branchName.toLowerCase() === branchName.toLowerCase() ||
-        branchName.toLowerCase().includes(r.branchName.toLowerCase()) ||
-        (ruleConfig?.branchCode && r.branchCode?.toLowerCase() === ruleConfig.branchCode.toLowerCase()))
-  );
+  // Tanpa aturan cabang: hanya rubrik aktif yang memang milik cabang ini (ID cabang sama persis).
+  // Tidak ada lagi pencocokan nama yang mirip atau kode cabang, yang dulu bisa memilih rubrik cabang lain.
+  const branchActive = branchId
+    ? rubricVersions.find(
+        (r) =>
+          (!tenantId || r.tenantId === tenantId || r.tenantId === 'system') &&
+          r.status === 'Aktif' &&
+          r.branchId === branchId
+      )
+    : undefined;
 
   if (branchActive) {
     return { rubric: branchActive };
@@ -427,7 +425,7 @@ export function resolveActiveRubricForBranch(params: {
 
   return {
     rubric: null,
-    error: `Cabang "${branchName}" belum memiliki versi rubrik aktif di database. Harap aktifkan rubrik terkait di menu Master Data.`
+    error: `Cabang "${branchName}" belum punya rubrik. Tentukan rubriknya di Master Data → Aturan Cabang.`
   };
 }
 

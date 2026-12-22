@@ -126,3 +126,143 @@ export function formatUnsavedSheetsForLog(summary: UnsavedSheetsSummary): string
     )
     .join('; ');
 }
+
+/** Hakim yang belum mengunci lembar seorang peserta (lembar draf atau belum dibuka sama sekali). */
+export interface UnlockedJudgeItem {
+  participantId: string;
+  participantName: string;
+  lotteryNumber: string;
+  /** 'draft' = lembar sudah dibuka tetapi belum dikunci; 'not_started' = belum ada lembar. */
+  state: 'draft' | 'not_started';
+}
+
+export interface UnlockedJudgesByJudge {
+  judgeId: string;
+  judgeName: string;
+  judgeField: string;
+  items: UnlockedJudgeItem[];
+}
+
+export interface JudgeLockSummary {
+  /** Per peserta: berapa hakim babak ini yang sudah mengunci semua maqra peserta itu. */
+  perParticipant: Record<string, { locked: number; total: number }>;
+  /** Hakim yang belum mengunci, dikelompokkan per hakim. */
+  groups: UnlockedJudgesByJudge[];
+  /** Jumlah peserta yang masih menunggu minimal satu hakim. */
+  participantCount: number;
+}
+
+/**
+ * Memeriksa, untuk setiap peserta babak ini, apakah SEMUA hakim yang ditugaskan di babak ini
+ * sudah mengunci lembar untuk setiap maqra peserta itu. Hanya peringatan: aturan kelengkapan resmi
+ * (setiap bidang minimal satu hakim pemegang bidang) tetap ditentukan server, sehingga sistem
+ * juri per tim tetap bisa disahkan.
+ */
+export function collectJudgeLockStatus(params: {
+  tenantId: string;
+  stageId?: string;
+  stageName: string;
+  branchId?: string;
+  entries: Array<{
+    participant: Participant;
+    participation?: StageParticipation;
+    stageQuestions?: Array<{ id?: string; questionId: string }>;
+  }>;
+  assessments: JudgeAssessment[];
+  users: User[];
+  judgeAssignments: JudgeAssignment[];
+}): JudgeLockSummary {
+  const { tenantId, stageId, stageName, branchId, entries, assessments, users, judgeAssignments } = params;
+
+  const stageAssignments = judgeAssignments.filter(
+    (ja) =>
+      ja.tenantId === tenantId &&
+      ja.status !== 'Nonaktif' &&
+      (stageId && ja.stageId ? sameId(ja.stageId, stageId) : ja.stageName === stageName) &&
+      (!branchId || !ja.branchId || sameId(ja.branchId, branchId))
+  );
+  const judgeIds = Array.from(new Set(stageAssignments.map((ja) => ja.judgeId))).filter((id) => {
+    const user = users.find((u) => u.id === id);
+    return !user || user.status !== 'Nonaktif';
+  });
+
+  const fieldOf = (judgeId: string) => {
+    const fields = Array.from(
+      new Set(
+        stageAssignments
+          .filter((ja) => ja.judgeId === judgeId)
+          .map((ja) => (ja.rubricFieldName || ja.judgeField || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return fields.length > 0 ? fields.join(', ') : 'Semua bidang';
+  };
+
+  const perParticipant: Record<string, { locked: number; total: number }> = {};
+  const groupsById = new Map<string, UnlockedJudgesByJudge>();
+  const waiting = new Set<string>();
+
+  entries.forEach(({ participant, participation, stageQuestions }) => {
+    const sheetsOfParticipant = assessments.filter((a) => {
+      if (a.tenantId !== tenantId) return false;
+      if (participation?.id && a.stageParticipationId) return sameId(a.stageParticipationId, participation.id);
+      if (a.participantId !== participant.id) return false;
+      if (stageId && a.stageId) return sameId(a.stageId, stageId);
+      return a.stageName === stageName;
+    });
+    const maqraIds = (stageQuestions || []).map((q) => q.questionId).filter(Boolean);
+
+    let locked = 0;
+    judgeIds.forEach((judgeId) => {
+      const own = sheetsOfParticipant.filter((a) => a.judgeId === judgeId);
+      const isLockedSheet = (a: JudgeAssessment) => a.status === 'finalized' && a.isLocked !== false;
+      const allLocked =
+        maqraIds.length > 0
+          ? maqraIds.every((qid) => own.some((a) => a.questionId === qid && isLockedSheet(a)))
+          : own.length > 0 && own.every(isLockedSheet);
+      if (allLocked) {
+        locked += 1;
+        return;
+      }
+      waiting.add(participant.id);
+      const user = users.find((u) => u.id === judgeId);
+      const group =
+        groupsById.get(judgeId) ||
+        ({
+          judgeId,
+          judgeName: user?.name || stageAssignments.find((ja) => ja.judgeId === judgeId)?.judgeName || 'Dewan Hakim',
+          judgeField: fieldOf(judgeId),
+          items: []
+        } as UnlockedJudgesByJudge);
+      group.items.push({
+        participantId: participant.id,
+        participantName: participant.name,
+        lotteryNumber: participation?.lotteryNumber || participant.lotteryNumber || '-',
+        state: own.length > 0 ? 'draft' : 'not_started'
+      });
+      groupsById.set(judgeId, group);
+    });
+    perParticipant[participant.id] = { locked, total: judgeIds.length };
+  });
+
+  const lotteryValue = (v: string) => {
+    const n = Number(String(v).replace(/[^0-9]/g, ''));
+    return Number.isFinite(n) && String(v).trim() !== '' ? n : Number.MAX_SAFE_INTEGER;
+  };
+  const groups = Array.from(groupsById.values())
+    .map((g) => ({ ...g, items: g.items.slice().sort((x, y) => lotteryValue(x.lotteryNumber) - lotteryValue(y.lotteryNumber)) }))
+    .sort((a, b) => a.judgeName.localeCompare(b.judgeName, 'id'));
+
+  return { perParticipant, groups, participantCount: waiting.size };
+}
+
+/** Ringkasan teks hakim yang belum mengunci untuk Log Aktivitas. */
+export function formatUnlockedJudgesForLog(summary: JudgeLockSummary): string {
+  return summary.groups
+    .map(
+      (g) =>
+        `${g.judgeName} (${g.judgeField}): ` +
+        g.items.map((i) => `#${i.lotteryNumber} ${i.participantName}${i.state === 'not_started' ? ' [belum dibuka]' : ''}`).join(', ')
+    )
+    .join('; ');
+}

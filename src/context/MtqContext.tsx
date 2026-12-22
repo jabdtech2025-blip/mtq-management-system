@@ -1,5 +1,6 @@
 import { validateStageLotteryEntries } from '../utils/stageLottery';
 import { nowWibLabel } from '../utils/dateTime';
+import { plainErrorMessage } from '../utils/plainError';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { canSuperviseTenant, resolveSuperadminTargetTenant } from '../utils/superadminGuard';
 import {
@@ -132,6 +133,43 @@ export interface LocalNotification {
 /** Hasil penyimpanan ke database (mode live). undefined = mode lokal/demo, tersimpan di perangkat. */
 export type PersistPromise = Promise<{ success: boolean; message: string }>;
 
+/** v1.4.0: dampak revisi kategori per peserta (nilai babak lama -> baru). */
+export interface CategoryRevisionImpactRow {
+  participantId: string;
+  participantName: string;
+  lotteryNumber: string;
+  stageId: string;
+  stageName: string;
+  oldScore: number | null;
+  newScore: number | null;
+  oldRank: number | null;
+  newRank: number | null;
+}
+
+export interface CategoryRevisionResult {
+  success: boolean;
+  message: string;
+  applied?: boolean;
+  oldDeduction?: number;
+  newDeduction?: number;
+  oldField?: string | null;
+  newField?: string | null;
+  recalculatedSheets?: number;
+  ratifiedSheetsUnchanged?: number;
+  changedParticipants?: number;
+  rankChanges?: number;
+  impact?: CategoryRevisionImpactRow[];
+}
+
+export interface StageResultRevisionResult {
+  success: boolean;
+  message: string;
+  applied?: boolean;
+  nextStageName?: string;
+  nextLotteryNumber?: string;
+  nextMaqraCount?: number;
+}
+
 interface MtqContextType {
   notifications: LocalNotification[];
   addNotification: (notif: { title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; module?: string }) => void;
@@ -177,22 +215,22 @@ interface MtqContextType {
   addJenjang: (item: Omit<GenericMasterItem, 'id' | 'tenantId'>) => void;
   updateJenjang: (id: string, updated: Partial<GenericMasterItem>) => void;
   deleteJenjang: (id: string) => { success: boolean; message: string; activeCount?: number };
-  addCabang: (item: Omit<GenericMasterItem, 'id' | 'tenantId'>) => void;
-  updateCabang: (id: string, updated: Partial<GenericMasterItem>) => void;
-  deleteCabang: (id: string) => { success: boolean; message: string; activeCount?: number };
+  addCabang: (item: Omit<GenericMasterItem, 'id' | 'tenantId'>) => Promise<{ success: boolean; message: string }>;
+  updateCabang: (id: string, updated: Partial<GenericMasterItem>) => Promise<{ success: boolean; message: string }>;
+  deleteCabang: (id: string) => Promise<{ success: boolean; message: string; activeCount?: number }>;
 
   // Dynamic Competition Rules & Rubric Versions (P0)
   rubricVersions: RubricVersion[];
   competitionRules: CompetitionRuleConfig[];
-  addRubricVersion: (rubric: Omit<RubricVersion, 'id' | 'tenantId' | 'createdAt'>) => void;
-  updateRubricVersion: (id: string, updated: Partial<RubricVersion>) => { success: boolean; message: string };
-  activateRubricVersion: (id: string) => { success: boolean; message: string };
-  archiveRubricVersion: (id: string) => void;
-  deleteRubricVersion: (id: string) => { success: boolean; message: string };
+  addRubricVersion: (rubric: Omit<RubricVersion, 'id' | 'tenantId' | 'createdAt'>) => Promise<{ success: boolean; message: string }>;
+  updateRubricVersion: (id: string, updated: Partial<RubricVersion>) => Promise<{ success: boolean; message: string }>;
+  activateRubricVersion: (id: string) => Promise<{ success: boolean; message: string }>;
+  archiveRubricVersion: (id: string) => Promise<{ success: boolean; message: string }>;
+  deleteRubricVersion: (id: string) => Promise<{ success: boolean; message: string }>;
   deleteRubricField: (rubricVersionId: string, fieldId: string) => Promise<{ success: boolean; message: string }>;
-  addCompetitionRule: (rule: Omit<CompetitionRuleConfig, 'id' | 'tenantId'>) => void;
-  updateCompetitionRule: (id: string, updated: Partial<CompetitionRuleConfig>) => void;
-  deleteCompetitionRule: (id: string) => { success: boolean; message: string };
+  addCompetitionRule: (rule: Omit<CompetitionRuleConfig, 'id' | 'tenantId'>) => Promise<{ success: boolean; message: string }>;
+  updateCompetitionRule: (id: string, updated: Partial<CompetitionRuleConfig>) => Promise<{ success: boolean; message: string }>;
+  deleteCompetitionRule: (id: string) => Promise<{ success: boolean; message: string }>;
   getActiveRubricForBranch: (branchName: string, branchId?: string, levelId?: string, levelName?: string) => RubricVersion | null;
   getBranchRuleConfigByBranch: (branchName: string, branchId?: string) => CompetitionRuleConfig;
 
@@ -246,6 +284,20 @@ interface MtqContextType {
     questionId?: string,
     options?: { confirmFlawless?: boolean }
   ) => Promise<{ success: boolean; message: string }>;
+  reviseErrorCategory: (params: {
+    categoryId: string;
+    newDeduction: number;
+    rubricFieldId?: string | null;
+    reason: string;
+    apply: boolean;
+  }) => Promise<CategoryRevisionResult>;
+  reviseStageResult: (params: {
+    stageId: string;
+    outParticipantId: string;
+    inParticipantId: string;
+    reason: string;
+    apply: boolean;
+  }) => Promise<StageResultRevisionResult>;
   reopenAssessment: (
     participantId: string,
     judgeId: string,
@@ -306,7 +358,7 @@ interface MtqContextType {
   ) => Promise<{ total: number; succeeded: number; failed: number; errors: string[]; created: number; updated: number; unchanged: number }>;
   addQuestion: (q: Omit<Question, 'id' | 'tenantId'>) => PersistPromise | undefined;
   updateQuestion: (id: string, updated: Partial<Question>) => PersistPromise | undefined;
-  deleteQuestion: (id: string) => { success: boolean; message: string };
+  deleteQuestion: (id: string) => Promise<{ success: boolean; message: string }>;
   importQuestionsBatch: (
     rows: ParsedQuestionImportRow[]
   ) => Promise<{ total: number; succeeded: number; failed: number; errors: string[] }>;
@@ -331,7 +383,7 @@ interface MtqContextType {
     participantId: string,
     questionId: string,
     stageName?: string
-  ) => void;
+  ) => Promise<{ success: boolean; message: string }>;
   conductLotteryDraw: (options: {
     stageName: string;
     branchName?: string;
@@ -400,14 +452,14 @@ interface MtqContextType {
     }
   ) => { success: boolean; message: string; drawLog?: LotteryDrawLogItem };
   updateCategoryDeduction: (categoryId: string, deduction: number) => void;
-  addErrorCategory: (cat: Omit<ErrorCategory, 'id' | 'tenantId'>) => void;
-  updateErrorCategory: (id: string, updated: Partial<ErrorCategory>) => void;
-  deleteErrorCategory: (id: string) => { success: boolean; message: string };
+  addErrorCategory: (cat: Omit<ErrorCategory, 'id' | 'tenantId'>) => Promise<{ success: boolean; message: string }>;
+  updateErrorCategory: (id: string, updated: Partial<ErrorCategory>) => Promise<{ success: boolean; message: string }>;
+  deleteErrorCategory: (id: string) => Promise<{ success: boolean; message: string }>;
 
   // Stages & Progressions
-  addStage: (stage: Omit<CompetitionStage, 'id' | 'tenantId'>) => { success: boolean; message: string };
-  updateStage: (id: string, updated: Partial<CompetitionStage>) => { success: boolean; message: string };
-  deleteStage: (id: string) => { success: boolean; message: string };
+  addStage: (stage: Omit<CompetitionStage, 'id' | 'tenantId'>) => Promise<{ success: boolean; message: string }>;
+  updateStage: (id: string, updated: Partial<CompetitionStage>) => Promise<{ success: boolean; message: string }>;
+  deleteStage: (id: string) => Promise<{ success: boolean; message: string }>;
   advanceQualifiers: (
     currentStageNameOrParams:
       | string
@@ -429,8 +481,10 @@ interface MtqContextType {
   ) => Promise<{ success: boolean; message: string }>;
 
   // Judge Assignments
-  addJudgeAssignment: (asg: Omit<JudgeAssignment, 'id' | 'tenantId'>) => { success: boolean; message: string };
-  removeJudgeAssignment: (id: string) => void;
+  addJudgeAssignment: (asg: Omit<JudgeAssignment, 'id' | 'tenantId'>) => Promise<{ success: boolean; message: string }>;
+  removeJudgeAssignment: (id: string) => Promise<{ success: boolean; message: string }>;
+  /** Ganti bidang penugasan hakim (id tetap). Database menolak bila hakim sudah mengunci lembar di babak yang belum disahkan. */
+  updateJudgeAssignment: (id: string, updated: Pick<JudgeAssignment, 'judgeField' | 'rubricFieldId' | 'judgeFieldId'>) => Promise<{ success: boolean; message: string }>;
 
   // Superadmin Workspace Delegation Mode
   isSuperadminWorkspaceMode: boolean;
@@ -2556,23 +2610,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       competitionRules,
       rubricVersions
     });
-    if (res.rubric) return res.rubric;
-
-    // Fallback: jika rubrik cabang masih berstatus Draft atau nama cabang sedikit berbeda, gunakan rubrik yang memiliki bidang
-    const tenantRubrics = rubricVersions.filter(
-      (r) => (r.tenantId === currentTenantId || r.tenantId === 'system') && r.fields && r.fields.length > 0
-    );
-    const branchClean = (branchName || '').toLowerCase().trim();
-    const byBranchMatch = tenantRubrics.find((r) => {
-      const rBr = (r.branchName || '').toLowerCase().trim();
-      return (
-        (branchId && r.branchId === branchId) ||
-        (branchClean && rBr && (rBr.includes(branchClean) || branchClean.includes(rBr)))
-      );
-    });
-    if (byBranchMatch) return byBranchMatch;
-
-    return tenantRubrics.find((r) => r.status === 'Aktif') || tenantRubrics[0] || null;
+    // Tanpa cadangan "rubrik mirip" / rubrik aktif mana pun: cabang tanpa aturan memang belum punya rubrik.
+    return res.rubric;
   };
 
   /**
@@ -2640,7 +2679,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const addRubricVersion = (rubricData: Omit<RubricVersion, 'id' | 'tenantId' | 'createdAt'>) => {
+  const addRubricVersion = async (rubricData: Omit<RubricVersion, 'id' | 'tenantId' | 'createdAt'>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const newRubric: RubricVersion = {
       ...rubricData,
       id: generateUuid(),
@@ -2650,7 +2691,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRubricVersions((prev) => [...prev, newRubric]);
     if (isLiveDbActive) {
       setSyncStatus('Menyimpan versi rubrik ke database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertRubricVersionWithFields(toDeterministicUuid(currentTenantId), {
           ...newRubric,
           id: toDeterministicUuid(newRubric.id),
@@ -2660,6 +2701,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal menyimpan rubrik: ${res.message}`);
             setRubricVersions((prev) => prev.filter((r) => r.id !== newRubric.id));
           } else {
@@ -2667,12 +2709,17 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const updateRubricVersion = (
+  const updateRubricVersion = async (
     id: string,
     updated: Partial<RubricVersion>
-  ): { success: boolean; message: string } => {
+  ): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const target = rubricVersions.find((r) => r.id === id);
     if (!target) {
       return { success: false, message: 'Versi rubrik tidak ditemukan.' };
@@ -2706,7 +2753,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (isLiveDbActive) {
       setSyncStatus('Memperbarui rubrik di database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertRubricVersionWithFields(toDeterministicUuid(currentTenantId), {
           ...mergedRubric,
           id: toDeterministicUuid(mergedRubric.id),
@@ -2720,6 +2767,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal memperbarui rubrik: ${res.message}`);
             setRubricVersions((prev) => prev.map((r) => (r.id === id ? target : r)));
           } else {
@@ -2728,13 +2776,17 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
 
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return {
       success: true,
       message: `Versi rubrik "${target.name}" berhasil diperbarui.`
     };
   };
 
-  const activateRubricVersion = (id: string): { success: boolean; message: string } => {
+  const activateRubricVersion = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const target = rubricVersions.find((r) => r.id === id);
     if (!target) return { success: false, message: 'Rubrik tidak ditemukan.' };
 
@@ -2759,12 +2811,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (r.id === id) {
           return activatedRubric;
         }
-        const sameTenantScope =
-          r.tenantId === target.tenantId ||
-          (r.tenantId === currentTenantId && (target.tenantId === currentTenantId || target.tenantId === 'system'));
-        if (sameTenantScope && r.branchCode === target.branchCode && r.status === 'Aktif') {
-          return { ...r, status: 'Arsip' as const };
-        }
+        // Hanya rubrik ini yang berubah. Rubrik lain (termasuk yang kode cabangnya sama) tidak diarsipkan.
         return r;
       })
     );
@@ -2778,10 +2825,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? '00000000-0000-0000-0000-000000000000'
           : target.tenantId || currentTenantId
       );
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .updateRubricVersionStatus(targetTenantUuid, toDeterministicUuid(id), 'Aktif')
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal mengaktifkan rubrik: ${res.message}`);
             setRubricVersions(prevRubrics);
           } else {
@@ -2790,13 +2838,17 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
 
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return {
       success: true,
       message: `Versi rubrik "${target.name}" (${target.version}) berhasil diaktifkan dan lembar penilaian cabang terkait telah disinkronkan.`
     };
   };
 
-  const archiveRubricVersion = (id: string) => {
+  const archiveRubricVersion = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const target = rubricVersions.find((r) => r.id === id);
     setRubricVersions((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status: 'Arsip' as const } : r))
@@ -2807,18 +2859,24 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? '00000000-0000-0000-0000-000000000000'
           : target.tenantId || currentTenantId
       );
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .updateRubricVersionStatus(targetTenantUuid, toDeterministicUuid(id), 'Arsip')
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal mengarsipkan rubrik: ${res.message}`);
             setRubricVersions((prev) => prev.map((r) => (r.id === id ? target : r)));
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const deleteRubricVersion = (id: string): { success: boolean; message: string } => {
+  const deleteRubricVersion = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const target = rubricVersions.find((r) => r.id === id);
     if (!target) {
       return { success: false, message: 'Versi rubrik tidak ditemukan.' };
@@ -2854,10 +2912,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? '00000000-0000-0000-0000-000000000000'
           : target.tenantId || currentTenantId
       );
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .deleteRubricVersion(targetTenantUuid, toDeterministicUuid(id))
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal menghapus rubrik: ${res.message}`);
             setRubricVersions((prev) => [...prev, target]);
           } else {
@@ -2866,6 +2925,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
 
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return {
       success: true,
       message: `Versi rubrik "${target.name}" (${target.version}) berhasil dihapus.`
@@ -2946,7 +3007,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const addCompetitionRule = (ruleData: Omit<CompetitionRuleConfig, 'id' | 'tenantId'>) => {
+  const addCompetitionRule = async (ruleData: Omit<CompetitionRuleConfig, 'id' | 'tenantId'>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     // Cocokkan cabang secara persis lebih dulu agar aturan tidak menempel ke cabang yang namanya mirip.
     const ruleTenantBranches = cabangList.filter((c) => c.tenantId === currentTenantId || !c.tenantId);
     const matchedBranch = ruleData.branchName
@@ -2990,7 +3053,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (isLiveDbActive && newRule.rubricVersionId) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertCompetitionRuleConfig({
           ...newRule,
           id: toDeterministicUuid(newRule.id),
@@ -3000,6 +3063,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal menyimpan aturan kompetisi: ${res.message}`);
             setCompetitionRules((prev) => prev.filter((r) => r.id !== newRule.id));
           } else {
@@ -3007,9 +3071,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const updateCompetitionRule = (id: string, updated: Partial<CompetitionRuleConfig>) => {
+  const updateCompetitionRule = async (id: string, updated: Partial<CompetitionRuleConfig>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = competitionRules.find((r) => r.id === id);
     const mergedRule: CompetitionRuleConfig | undefined = existing ? { ...existing, ...updated } : undefined;
     setCompetitionRules((prev) =>
@@ -3052,7 +3121,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       const effectiveBranchId = mergedRule.branchId || matchedBranch?.id;
       if (mergedRule.rubricVersionId) {
-        void supabaseDataService
+        dbWaits[dbWaits.length] = supabaseDataService
           .upsertCompetitionRuleConfig({
             ...mergedRule,
             id: toDeterministicUuid(mergedRule.id),
@@ -3062,6 +3131,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           })
           .then((res) => {
             if (!res.success) {
+            dbFail.message = res.message;
               setSyncStatus(`Gagal memperbarui aturan kompetisi: ${res.message}`);
               setCompetitionRules((prev) => prev.map((r) => (r.id === id ? existing : r)));
             } else {
@@ -3070,9 +3140,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
       }
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const deleteCompetitionRule = (id: string): { success: boolean; message: string } => {
+  const deleteCompetitionRule = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = competitionRules.find((r) => r.id === id);
     if (!existing) {
       return { success: false, message: 'Konfigurasi aturan cabang tidak ditemukan.' };
@@ -3086,10 +3161,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? '00000000-0000-0000-0000-000000000000'
           : existing.tenantId || currentTenantId
       );
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .deleteCompetitionRuleConfig(targetTenantUuid, toDeterministicUuid(id))
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal menghapus aturan kompetisi: ${res.message}`);
             setCompetitionRules((prev) => [...prev, existing]);
           } else {
@@ -3098,6 +3174,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
 
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return {
       success: true,
       message: `Konfigurasi aturan untuk "${existing.branchName}" berhasil dihapus.`
@@ -4318,6 +4396,301 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * Hanya dapat dilakukan oleh Administrator / Superadmin dengan mencantumkan alasan wajib.
    * Menunggu transaksi RPC server sebelum membuka kunci di state lokal.
    */
+  // ---------------------------------------------------------------------------
+  // v1.4.0 Tahap 3: Revisi yang tercatat (kategori kesalahan & hasil pengesahan)
+  // ---------------------------------------------------------------------------
+  const reviseErrorCategory = async (params: {
+    categoryId: string;
+    newDeduction: number;
+    rubricFieldId?: string | null;
+    reason: string;
+    apply: boolean;
+  }): Promise<CategoryRevisionResult> => {
+    const cat = errorCategories.find((c) => c.id === params.categoryId && c.tenantId === currentTenantId);
+    if (!cat) return { success: false, message: 'Kategori kesalahan tidak ditemukan.' };
+    if (params.apply && params.reason.trim().length < 10) {
+      return { success: false, message: 'Alasan revisi wajib diisi (minimal 10 karakter).' };
+    }
+    const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+
+    if (supabaseDataService.isLive() && isLiveDbActive) {
+      const res = await supabaseDataService.reviseErrorCategoryRpc({
+        categoryId: toDeterministicUuid(cat.id),
+        newDeduction: params.newDeduction,
+        rubricFieldId: params.rubricFieldId ? toDeterministicUuid(params.rubricFieldId) : null,
+        reason: params.reason.trim(),
+        apply: params.apply
+      });
+      if (!res.success) return { success: false, message: plainErrorMessage(res.message) };
+      const d = (res.data || {}) as Record<string, any>;
+      const impact: CategoryRevisionImpactRow[] = (Array.isArray(d.impact) ? d.impact : []).map((r: any) => ({
+        participantId: String(r.participant_id || ''),
+        participantName: String(r.participant_name || '-'),
+        lotteryNumber: String(r.lottery_number || ''),
+        stageId: String(r.stage_id || ''),
+        stageName: String(r.stage_name || ''),
+        oldScore: num(r.old_score),
+        newScore: num(r.new_score),
+        oldRank: num(r.old_rank),
+        newRank: num(r.new_rank)
+      }));
+      if (params.apply) {
+        setErrorCategories((prev) =>
+          prev.map((c) =>
+            c.id === cat.id
+              ? { ...c, defaultDeduction: params.newDeduction, fieldId: params.rubricFieldId || c.fieldId }
+              : c
+          )
+        );
+        void refreshSupabaseConnection();
+      }
+      return {
+        success: true,
+        message: params.apply ? `Revisi kategori ${cat.code} tersimpan dan tercatat di Log Aktivitas.` : 'OK',
+        applied: Boolean(d.applied),
+        oldDeduction: num(d.old_deduction) ?? cat.defaultDeduction,
+        newDeduction: num(d.new_deduction) ?? params.newDeduction,
+        oldField: d.old_field ?? null,
+        newField: d.new_field ?? null,
+        recalculatedSheets: Number(d.recalculated_sheets || 0),
+        ratifiedSheetsUnchanged: Number(d.ratified_sheets_unchanged || 0),
+        changedParticipants: Number(d.changed_participants || 0),
+        rankChanges: Number(d.rank_changes || 0),
+        impact
+      };
+    }
+
+    // Mode demo / lokal: hitung dengan mesin nilai di perangkat
+    const newCat: ErrorCategory = {
+      ...cat,
+      defaultDeduction: params.newDeduction,
+      fieldId: params.rubricFieldId || cat.fieldId,
+      deductionRuleId: params.newDeduction !== cat.defaultDeduction ? undefined : cat.deductionRuleId,
+      criterionId: params.rubricFieldId && params.rubricFieldId !== cat.fieldId ? undefined : cat.criterionId
+    };
+    const nextCats = errorCategories.map((c) => (c.id === cat.id ? newCat : c));
+    const ratifiedStageIds = new Set(stages.filter((st) => st.isFinalized).map((st) => st.id));
+    const usesCat = (a: JudgeAssessment) => {
+      if (a.tenantId !== currentTenantId || a.status !== 'finalized') return false;
+      const counts = a.errorCounts || {};
+      return Object.prototype.hasOwnProperty.call(counts, cat.id) || Object.prototype.hasOwnProperty.call(counts, cat.code);
+    };
+    const affected = assessments.filter((a) => usesCat(a) && !ratifiedStageIds.has(a.stageId));
+    const ratifiedUnchanged = assessments.filter((a) => usesCat(a) && ratifiedStageIds.has(a.stageId)).length;
+    const recalced = new Map<string, JudgeAssessment>();
+    const catRubric = rubricVersions.find((r) => (r.fields || []).some((f) => f.id === cat.fieldId));
+    affected.forEach((a) => {
+      const rubric = rubricVersions.find((r) => r.id === a.rubricVersionId) || catRubric;
+      if (!rubric) return;
+      const calc = calculateAssessmentScore(a.errorCounts || {}, nextCats, rubric, rubric.startingScore);
+      recalced.set(a.id, {
+        ...a,
+        finalScore: calc.finalScore,
+        totalDeductions: calc.totalDeductions,
+        fieldScores: calc.fieldScores,
+        fieldDeductions: calc.fieldDeductions,
+        deductions: calc.deductions
+      });
+    });
+    const stageIds = Array.from(new Set(affected.map((a) => a.stageId)));
+    const impact: CategoryRevisionImpactRow[] = [];
+    const round2 = (v: number) => Math.round(v * 100) / 100;
+    stageIds.forEach((stageId) => {
+      const sheets = assessments.filter((a) => a.stageId === stageId && a.status === 'finalized' && a.tenantId === currentTenantId);
+      const avg = (list: JudgeAssessment[]) =>
+        list.length ? round2(list.reduce((sum, x) => sum + (x.finalScore || 0), 0) / list.length) : null;
+      const byPart = new Map<string, JudgeAssessment[]>();
+      sheets.forEach((a) => byPart.set(a.participantId, [...(byPart.get(a.participantId) || []), a]));
+      const rows = Array.from(byPart.entries()).map(([pid, list]) => ({
+        pid,
+        oldScore: avg(list),
+        newScore: avg(list.map((a) => recalced.get(a.id) || a))
+      }));
+      const rankOf = (key: 'oldScore' | 'newScore') => {
+        const sorted = [...rows].sort((x, y) => (y[key] ?? -1) - (x[key] ?? -1));
+        return new Map(sorted.map((r, i) => [r.pid, i + 1]));
+      };
+      const oldRanks = rankOf('oldScore');
+      const newRanks = rankOf('newScore');
+      const stageName = stages.find((st) => st.id === stageId)?.name || '';
+      rows.forEach((r) => {
+        if (r.oldScore === r.newScore && oldRanks.get(r.pid) === newRanks.get(r.pid)) return;
+        const p = participants.find((x) => x.id === r.pid);
+        const sp = stageParticipations.find((x) => x.participantId === r.pid && x.stageId === stageId);
+        impact.push({
+          participantId: r.pid,
+          participantName: p?.name || '-',
+          lotteryNumber: sp?.lotteryNumber || p?.lotteryNumber || '',
+          stageId,
+          stageName,
+          oldScore: r.oldScore,
+          newScore: r.newScore,
+          oldRank: oldRanks.get(r.pid) ?? null,
+          newRank: newRanks.get(r.pid) ?? null
+        });
+      });
+    });
+    impact.sort((x, y) => (x.newRank ?? 999) - (y.newRank ?? 999));
+    const oldField = (cat.fieldId && rubricVersions.flatMap((r) => r.fields || []).find((f) => f.id === cat.fieldId)?.name) || null;
+    const newField =
+      (newCat.fieldId && rubricVersions.flatMap((r) => r.fields || []).find((f) => f.id === newCat.fieldId)?.name) || null;
+
+    if (params.apply) {
+      setErrorCategories(nextCats);
+      setAssessments((prev) => prev.map((a) => recalced.get(a.id) || a));
+      const nowTime = getWibTime();
+      setAuditLogs((prev) => [
+        {
+          id: generateUniqueLogId('aud'),
+          timestamp: nowTime,
+          actor: `${currentUser.name} (${currentUser.role})`,
+          action: 'ERROR_CATEGORY_REVISED',
+          target: `Kategori: ${cat.code} · ${cat.name}`,
+          tenantName: currentTenant.name,
+          summary: `Revisi kategori ${cat.code}: potongan ${cat.defaultDeduction.toFixed(2)} → ${params.newDeduction.toFixed(2)}. ${recalced.size} lembar terkunci dihitung ulang, nilai ${impact.length} peserta berubah.`,
+          reason: params.reason.trim(),
+          outcome: 'Success'
+        },
+        ...prev
+      ]);
+    }
+    return {
+      success: true,
+      message: params.apply ? `Revisi kategori ${cat.code} tersimpan dan tercatat di Log Aktivitas.` : 'OK',
+      applied: params.apply,
+      oldDeduction: cat.defaultDeduction,
+      newDeduction: params.newDeduction,
+      oldField,
+      newField,
+      recalculatedSheets: recalced.size,
+      ratifiedSheetsUnchanged: ratifiedUnchanged,
+      changedParticipants: impact.filter((r) => r.oldScore !== r.newScore).length,
+      rankChanges: impact.filter((r) => r.oldRank !== r.newRank).length,
+      impact
+    };
+  };
+
+  const reviseStageResult = async (params: {
+    stageId: string;
+    outParticipantId: string;
+    inParticipantId: string;
+    reason: string;
+    apply: boolean;
+  }): Promise<StageResultRevisionResult> => {
+    const stage = stages.find((st) => st.id === params.stageId && st.tenantId === currentTenantId);
+    if (!stage) return { success: false, message: 'Babak tidak ditemukan.' };
+    if (params.apply && params.reason.trim().length < 10) {
+      return { success: false, message: 'Alasan revisi wajib diisi (minimal 10 karakter).' };
+    }
+
+    if (supabaseDataService.isLive() && isLiveDbActive) {
+      const res = await supabaseDataService.reviseStageResultRpc({
+        stageId: toDeterministicUuid(stage.id),
+        outParticipantId: toDeterministicUuid(params.outParticipantId),
+        inParticipantId: toDeterministicUuid(params.inParticipantId),
+        reason: params.reason.trim(),
+        apply: params.apply
+      });
+      if (!res.success) return { success: false, message: plainErrorMessage(res.message) };
+      const d = (res.data || {}) as Record<string, any>;
+      if (params.apply) void refreshSupabaseConnection();
+      return {
+        success: true,
+        message: params.apply ? 'Revisi hasil pengesahan tersimpan dan tercatat di Log Aktivitas.' : 'OK',
+        applied: Boolean(d.applied),
+        nextStageName: d.next_stage_name ? String(d.next_stage_name) : undefined,
+        nextLotteryNumber: d.next_lottery_number ? String(d.next_lottery_number) : '',
+        nextMaqraCount: Number(d.next_maqra_count || 0)
+      };
+    }
+
+    // Mode demo / lokal
+    if (!stage.isFinalized) return { success: false, message: `Babak ${stage.name} belum disahkan.` };
+    const outSp = stageParticipations.find((sp) => sp.stageId === stage.id && sp.participantId === params.outParticipantId);
+    const inSp = stageParticipations.find((sp) => sp.stageId === stage.id && sp.participantId === params.inParticipantId);
+    if (!outSp?.isQualified) return { success: false, message: 'Peserta keluar harus peserta yang berstatus Lolos di babak ini.' };
+    if (!inSp || inSp.isQualified) return { success: false, message: 'Peserta masuk harus peserta yang berstatus Tidak lolos di babak ini.' };
+    const laterStages = stages
+      .filter(
+        (st) =>
+          st.tenantId === currentTenantId &&
+          (st.order ?? 0) > (stage.order ?? 0) &&
+          (!stage.branchId || !st.branchId || st.branchId === stage.branchId)
+      )
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const nextSp = stageParticipations.find(
+      (sp) => sp.participantId === params.outParticipantId && laterStages.some((st) => st.id === sp.stageId)
+    );
+    const outName = participants.find((p) => p.id === params.outParticipantId)?.name || 'Peserta';
+    const inName = participants.find((p) => p.id === params.inParticipantId)?.name || 'Peserta';
+    if (!nextSp) return { success: false, message: `Tempat ${outName} di babak berikutnya tidak ditemukan.` };
+    const nextStage = stages.find((st) => st.id === nextSp.stageId);
+    if (nextStage?.isFinalized) {
+      return { success: false, message: `Babak ${nextStage.name} sudah disahkan, jadi hasil babak ${stage.name} tidak dapat direvisi lagi.` };
+    }
+    const started = assessments.filter((a) => a.stageParticipationId === nextSp.id).length;
+    if (started > 0) {
+      return { success: false, message: `${outName} sudah mulai dinilai di Babak ${nextStage?.name} (${started} lembar), jadi revisi tidak dapat dilakukan.` };
+    }
+    const info = {
+      nextStageName: nextStage?.name,
+      nextLotteryNumber: nextSp.lotteryNumber || '',
+      nextMaqraCount: (nextSp.assignedQuestions || []).length
+    };
+    if (!params.apply) return { success: true, message: 'OK', applied: false, ...info };
+
+    const reasonText = `Revisi: ${params.reason.trim()}`;
+    setStageParticipations((prev) =>
+      prev.map((sp) => {
+        if (sp.id === outSp.id) return { ...sp, isQualified: false, qualificationReason: reasonText };
+        if (sp.id === inSp.id) return { ...sp, isQualified: true, qualificationReason: reasonText };
+        if (sp.id === nextSp.id) return { ...sp, participantId: params.inParticipantId };
+        return sp;
+      })
+    );
+    setStageSnapshots((prev) =>
+      prev.map((snap) =>
+        snap.stageId !== stage.id
+          ? snap
+          : {
+              ...snap,
+              rankings: snap.rankings.map((r) =>
+                r.participantId === params.outParticipantId
+                  ? { ...r, isQualified: false, reason: reasonText }
+                  : r.participantId === params.inParticipantId
+                  ? { ...r, isQualified: true, reason: reasonText }
+                  : r
+              )
+            }
+      )
+    );
+    setParticipants((prev) =>
+      prev.map((p) => {
+        if (p.id === params.outParticipantId) return { ...p, status: 'Gugur' };
+        if (p.id === params.inParticipantId) {
+          const outStatus = participants.find((x) => x.id === params.outParticipantId)?.status;
+          return { ...p, status: outStatus || p.status };
+        }
+        return p;
+      })
+    );
+    setAuditLogs((prev) => [
+      {
+        id: generateUniqueLogId('aud'),
+        timestamp: getWibTime(),
+        actor: `${currentUser.name} (${currentUser.role})`,
+        action: 'STAGE_RESULT_REVISED',
+        target: `Stage: ${stage.name}`,
+        tenantName: currentTenant.name,
+        summary: `Revisi hasil pengesahan Babak ${stage.name}: ${inName} diloloskan menggantikan ${outName}. Tempat di Babak ${nextStage?.name || ''} beserta maqranya diambil alih ${inName}.`,
+        reason: params.reason.trim(),
+        outcome: 'Success'
+      },
+      ...prev
+    ]);
+    return { success: true, message: 'Revisi hasil pengesahan tersimpan dan tercatat di Log Aktivitas.', applied: true, ...info };
+  };
+
   const reopenAssessment = async (
     participantId: string,
     judgeId: string,
@@ -5448,20 +5821,33 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { total: rows.length, succeeded, failed, errors };
   };
 
-  const deleteQuestion = (id: string): { success: boolean; message: string } => {
+  const deleteQuestion = async (id: string): Promise<{ success: boolean; message: string }> => {
     const existing = questions.find((q) => q.id === id && q.tenantId === currentTenantId);
     if (!existing) {
       return { success: false, message: 'Paket soal / maqra tidak ditemukan.' };
     }
 
-    const usedInFinalizedAssessment = assessments.some(
-      (a) => a.tenantId === currentTenantId && a.questionId === id && a.status === 'finalized'
-    );
-    if (usedInFinalizedAssessment) {
+    // Database menolak menghapus maqra yang sudah punya lembar penilaian (draf maupun terkunci).
+    const usedSheets = assessments.filter((a) => a.tenantId === currentTenantId && a.questionId === id).length;
+    if (usedSheets > 0) {
       return {
         success: false,
-        message: `Soal "${existing.code}" tidak dapat dihapus karena telah digunakan pada lembar penilaian yang sudah difinalisasi.`
+        message: `Maqra "${existing.code}" sudah dipakai ${usedSheets} lembar penilaian, jadi tidak bisa dihapus.`
       };
+    }
+
+    if (isLiveDbActive) {
+      setSyncStatus('Menghapus paket soal dari database...');
+      const res = await supabaseDataService.deleteQuestion(
+        toDeterministicUuid(currentTenantId),
+        toDeterministicUuid(id)
+      );
+      if (!res.success) {
+        setSyncStatus(`Gagal Menghapus Soal: ${res.message}`);
+        return { success: false, message: `Gagal menghapus: ${plainErrorMessage(res.message)}` };
+      }
+      setSyncStatus('Paket Soal Dihapus dari Database');
+      setLastSyncTime(getWibTime());
     }
 
     setQuestions((prev) => prev.filter((q) => !(q.id === id && q.tenantId === currentTenantId)));
@@ -5505,21 +5891,6 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return sp;
       })
     );
-
-    if (isLiveDbActive) {
-      setSyncStatus('Menghapus paket soal dari database...');
-      void supabaseDataService
-        .deleteQuestion(toDeterministicUuid(currentTenantId), toDeterministicUuid(id))
-        .then((res) => {
-          if (!res.success) {
-            setSyncStatus(`Gagal Menghapus Soal: ${res.message}`);
-            setQuestions((prev) => [...prev, existing]);
-          } else {
-            setSyncStatus('Paket Soal Dihapus dari Database');
-            setLastSyncTime(getWibTime());
-          }
-        });
-    }
 
     return {
       success: true,
@@ -5744,13 +6115,13 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
-  const removeQuestionFromParticipant = (
+  const removeQuestionFromParticipant = async (
     participantId: string,
     questionId: string,
     stageName?: string
-  ) => {
+  ): Promise<{ success: boolean; message: string }> => {
     const part = participants.find((p) => p.id === participantId && p.tenantId === currentTenantId);
-    if (!part) return;
+    if (!part) return { success: false, message: 'Peserta tidak ditemukan.' };
     const targetStage = stageName || part.stageName || selectedStageName;
     const targetSp = stageParticipations.find(
       (sp) =>
@@ -5758,6 +6129,26 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sp.participantId === participantId &&
         sp.stageName === targetStage
     );
+
+    // Maqra yang sudah punya lembar penilaian tidak boleh dilepas (database juga menolaknya).
+    const usedSheets = assessments.filter(
+      (a) =>
+        a.tenantId === currentTenantId &&
+        a.questionId === questionId &&
+        (targetSp ? a.stageParticipationId === targetSp.id : a.participantId === participantId && a.stageName === targetStage)
+    );
+    if (usedSheets.length > 0) {
+      const lockedJudges = new Set(
+        usedSheets.filter((a) => a.status === 'finalized' || a.isLocked).map((a) => a.judgeId)
+      ).size;
+      return {
+        success: false,
+        message:
+          lockedJudges > 0
+            ? `Lembar penilaian maqra ini sudah dikunci ${lockedJudges} hakim, jadi maqra tidak bisa dilepas. Data tetap seperti semula.`
+            : `Maqra ini sudah mulai dinilai (${usedSheets.length} lembar), jadi tidak bisa dilepas. Data tetap seperti semula.`
+      };
+    }
 
     setParticipants((prev) =>
       prev.map((p) => {
@@ -5816,22 +6207,23 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (isLiveDbActive && targetSp) {
       setSyncStatus('Melepas penetapan maqra di database...');
-      void supabaseDataService
-        .unassignMaqraRecord({
-          tenantId: toDeterministicUuid(currentTenantId),
-          stageParticipationId: toDeterministicUuid(targetSp.id),
-          questionId: toDeterministicUuid(questionId)
-        })
-        .then((res) => {
-          if (!res.success) {
-            setSyncStatus(`Gagal Melepas Maqra: ${res.message}`);
-            void refreshSupabaseConnection();
-          } else {
-            setSyncStatus('Penetapan Maqra Dilepas di Database');
-            setLastSyncTime(getWibTime());
-          }
-        });
+      const res = await supabaseDataService.unassignMaqraRecord({
+        tenantId: toDeterministicUuid(currentTenantId),
+        stageParticipationId: toDeterministicUuid(targetSp.id),
+        questionId: toDeterministicUuid(questionId)
+      });
+      if (!res.success) {
+        setSyncStatus(`Gagal Melepas Maqra: ${res.message}`);
+        void refreshSupabaseConnection();
+        return {
+          success: false,
+          message: `${plainErrorMessage(res.message) || 'Gagal melepas maqra di database.'} Data tetap seperti semula.`
+        };
+      }
+      setSyncStatus('Penetapan Maqra Dilepas di Database');
+      setLastSyncTime(getWibTime());
     }
+    return { success: true, message: `Maqra dilepas dari ${part.name} di ${targetStage}.` };
   };
 
   const commitLotteryDrawResults = (
@@ -6958,7 +7350,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: `Jenjang "${item.name}" berhasil dihapus.` };
   };
 
-  const addCabang = (item: Omit<GenericMasterItem, 'id' | 'tenantId'>) => {
+  const addCabang = async (item: Omit<GenericMasterItem, 'id' | 'tenantId'>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const newItem: GenericMasterItem = {
       ...item,
       id: generateUuid(),
@@ -6966,13 +7360,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCabangList((prev) => [...prev, newItem]);
     if (isLiveDbActive) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertBranch(toDeterministicUuid(currentTenantId), {
           ...newItem,
           id: toDeterministicUuid(newItem.id)
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menyimpan Cabang: ${res.message}`);
             setCabangList((prev) => prev.filter((c) => c.id !== newItem.id));
           } else {
@@ -6980,23 +7375,29 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const updateCabang = (id: string, updated: Partial<GenericMasterItem>) => {
+  const updateCabang = async (id: string, updated: Partial<GenericMasterItem>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = cabangList.find((c) => c.id === id);
-    if (!existing) return;
+    if (!existing) return { success: false, message: 'Data tidak ditemukan.' };
     const merged: GenericMasterItem = { ...existing, ...updated };
     setCabangList((prev) =>
       prev.map((c) => (c.id === id ? merged : c))
     );
     if (isLiveDbActive) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertBranch(toDeterministicUuid(currentTenantId), {
           ...merged,
           id: toDeterministicUuid(merged.id)
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Memperbarui Cabang: ${res.message}`);
             setCabangList((prev) => prev.map((c) => (c.id === id ? existing : c)));
           } else {
@@ -7004,9 +7405,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const deleteCabang = (id: string): { success: boolean; message: string; activeCount?: number } => {
+  const deleteCabang = async (id: string): Promise<{ success: boolean; message: string; activeCount?: number }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const item = cabangList.find((c) => c.id === id);
     if (!item) return { success: false, message: 'Cabang tidak ditemukan.' };
 
@@ -7034,10 +7440,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setCabangList((prev) => prev.filter((c) => c.id !== id));
     if (isLiveDbActive) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .deleteBranch(toDeterministicUuid(currentTenantId), toDeterministicUuid(id))
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menghapus Cabang: ${res.message}`);
             setCabangList((prev) => [...prev, item]);
           } else {
@@ -7045,6 +7452,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return { success: true, message: `Cabang "${item.name}" berhasil dihapus.` };
   };
 
@@ -7077,7 +7486,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const addErrorCategory = (cat: Omit<ErrorCategory, 'id' | 'tenantId'>) => {
+  const addErrorCategory = async (cat: Omit<ErrorCategory, 'id' | 'tenantId'>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const newCat: ErrorCategory = {
       ...cat,
       id: generateUuid(),
@@ -7085,7 +7496,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setErrorCategories((prev) => [...prev, newCat]);
     if (isLiveDbActive) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertErrorCategory({
           ...newCat,
           id: toDeterministicUuid(newCat.id),
@@ -7094,6 +7505,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menyimpan Kategori Kesalahan: ${res.message}`);
             setErrorCategories((prev) => prev.filter((c) => c.id !== newCat.id));
           } else {
@@ -7101,11 +7513,16 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const updateErrorCategory = (id: string, updated: Partial<ErrorCategory>) => {
+  const updateErrorCategory = async (id: string, updated: Partial<ErrorCategory>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = errorCategories.find((c) => c.id === id && c.tenantId === currentTenantId);
-    if (!existing) return;
+    if (!existing) return { success: false, message: 'Data tidak ditemukan.' };
     const merged: ErrorCategory = {
       ...existing,
       ...updated,
@@ -7117,7 +7534,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
     if (isLiveDbActive) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertErrorCategory({
           ...merged,
           id: toDeterministicUuid(merged.id),
@@ -7126,6 +7543,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Memperbarui Kategori Kesalahan: ${res.message}`);
             setErrorCategories((prev) =>
               prev.map((c) => (c.id === id && c.tenantId === currentTenantId ? existing : c))
@@ -7135,9 +7553,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
   };
 
-  const deleteErrorCategory = (id: string): { success: boolean; message: string } => {
+  const deleteErrorCategory = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = errorCategories.find((c) => c.id === id && c.tenantId === currentTenantId);
     if (!existing) {
       return { success: false, message: 'Kategori kesalahan tidak ditemukan.' };
@@ -7161,10 +7584,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     if (isLiveDbActive) {
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .deleteErrorCategory(toDeterministicUuid(currentTenantId), toDeterministicUuid(id))
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menghapus Kategori Kesalahan: ${res.message}`);
             setErrorCategories((prev) => [...prev, existing]);
           } else {
@@ -7173,6 +7597,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
 
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return {
       success: true,
       message: `Kategori kesalahan "${existing.name}" (${existing.code}) berhasil dihapus.`
@@ -7702,7 +8128,9 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         (a.stageId ? a.stageId === stage.id || a.stageId === toDeterministicUuid(stage.id) : false)
     );
 
-  const addStage = (stageData: Omit<CompetitionStage, 'id' | 'tenantId'>): { success: boolean; message: string } => {
+  const addStage = async (stageData: Omit<CompetitionStage, 'id' | 'tenantId'>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const isGeneric = !stageData.branchName || stageData.branchName === 'Semua Cabang';
     const matchedBranch = isGeneric
       ? undefined
@@ -7743,7 +8171,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (isLiveDbActive) {
       setSyncStatus('Menyimpan babak baru ke database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertStage({
           ...newStage,
           id: toDeterministicUuid(newStage.id),
@@ -7752,6 +8180,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menyimpan Babak: ${res.message}`);
             setStages((prev) => prev.filter((s) => s.id !== newStage.id));
           } else {
@@ -7759,10 +8188,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return { success: true, message: `Babak "${newStage.name}" untuk ${newStage.branchName} berhasil ditambahkan.` };
   };
 
-  const updateStage = (id: string, updated: Partial<CompetitionStage>): { success: boolean; message: string } => {
+  const updateStage = async (id: string, updated: Partial<CompetitionStage>): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = stages.find((s) => s.id === id && s.tenantId === currentTenantId);
     if (!existing) return { success: false, message: 'Babak tidak ditemukan.' };
     // Jangan izinkan perubahan status ke Selesai / isFinalized melalui updateStage biasa
@@ -7836,7 +8269,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (isLiveDbActive) {
       setSyncStatus('Memperbarui konfigurasi babak di database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertStage({
           ...merged,
           id: toDeterministicUuid(merged.id),
@@ -7845,6 +8278,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Memperbarui Babak: ${res.message}`);
             setStages((prev) =>
               prev.map((s) => (s.id === id && s.tenantId === currentTenantId ? existing : s))
@@ -7854,10 +8288,14 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return { success: true, message: `Konfigurasi babak "${merged.name}" diperbarui.` };
   };
 
-  const deleteStage = (id: string): { success: boolean; message: string } => {
+  const deleteStage = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = stages.find((s) => s.id === id && s.tenantId === currentTenantId);
     if (!existing) {
       return { success: false, message: 'Babak musabaqah tidak ditemukan.' };
@@ -7916,10 +8354,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (isLiveDbActive) {
       setSyncStatus('Menghapus babak musabaqah dari database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .deleteStage(toDeterministicUuid(currentTenantId), toDeterministicUuid(id))
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menghapus Babak: ${res.message}`);
             setStages((prev) => [...prev, existing]);
           } else {
@@ -7928,6 +8367,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
     }
 
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return {
       success: true,
       message: `Babak "${existing.name}" (${existing.branchName || 'Semua Cabang'}) berhasil dihapus.`
@@ -8566,9 +9007,11 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Judge Assignment Actions (Tenant Scoped)
-  const addJudgeAssignment = (
+  const addJudgeAssignment = async (
     asg: Omit<JudgeAssignment, 'id' | 'tenantId'>
-  ): { success: boolean; message: string } => {
+  ): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const tenantBranches = cabangList.filter((c) => c.tenantId === currentTenantId || !c.tenantId);
     const hasSpecificBranch = Boolean(asg.branchName && asg.branchName !== 'Semua Cabang');
     // Cocokkan cabang secara persis lebih dulu; pencocokan potongan nama hanya cadangan terakhir.
@@ -8619,9 +9062,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const branchRubric = hasSpecificBranch
         ? getActiveRubricForBranch(asg.branchName!, asg.branchId || matchedBranch?.id)
         : null;
-      const orderedRubrics = branchRubric
-        ? [branchRubric, ...rubricVersions.filter((rv) => rv.id !== branchRubric.id)]
-        : rubricVersions;
+      // Hanya rubrik cabang ini (Aturan Cabang); tidak lagi mencari ke rubrik cabang lain.
+      const orderedRubrics = branchRubric ? [branchRubric] : [];
       for (const rv of orderedRubrics) {
         const matchedFld = rv.fields.find(
           (f) =>
@@ -8651,7 +9093,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setJudgeAssignments((prev) => [...prev, newAsg]);
     if (isLiveDbActive) {
       setSyncStatus('Menyimpan penugasan hakim ke database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .upsertJudgeAssignment({
           ...newAsg,
           tenantId: toDeterministicUuid(currentTenantId),
@@ -8664,6 +9106,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menyimpan Penugasan Hakim: ${res.message}`);
             setJudgeAssignments((prev) => prev.filter((ja) => ja.id !== newAsg.id));
           } else {
@@ -8672,20 +9115,25 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
     return { success: true, message: `Penugasan hakim ${asg.judgeName} berhasil disimpan.` };
   };
 
-  const removeJudgeAssignment = (id: string) => {
+  const removeJudgeAssignment = async (id: string): Promise<{ success: boolean; message: string }> => {
+    const dbWaits: Promise<unknown>[] = [];
+    const dbFail: { message?: string } = {};
     const existing = judgeAssignments.find((ja) => ja.id === id && ja.tenantId === currentTenantId);
     setJudgeAssignments((prev) =>
       prev.filter((ja) => ja.id !== id || ja.tenantId !== currentTenantId)
     );
     if (isLiveDbActive && existing) {
       setSyncStatus('Menghapus penugasan hakim dari database...');
-      void supabaseDataService
+      dbWaits[dbWaits.length] = supabaseDataService
         .deleteJudgeAssignment(toDeterministicUuid(currentTenantId), toDeterministicUuid(id))
         .then((res) => {
           if (!res.success) {
+            dbFail.message = res.message;
             setSyncStatus(`Gagal Menghapus Penugasan Hakim: ${res.message}`);
             setJudgeAssignments((prev) => [...prev, existing]);
           } else {
@@ -8694,6 +9142,53 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    await Promise.all(dbWaits);
+    if (dbFail.message) return { success: false, message: dbFail.message };
+    return { success: true, message: 'Tersimpan.' };
+  };
+
+  const updateJudgeAssignment = async (
+    id: string,
+    updated: Pick<JudgeAssignment, 'judgeField' | 'rubricFieldId' | 'judgeFieldId'>
+  ): Promise<{ success: boolean; message: string }> => {
+    const existing = judgeAssignments.find((ja) => ja.id === id && ja.tenantId === currentTenantId);
+    if (!existing) return { success: false, message: 'Penugasan hakim tidak ditemukan.' };
+    const duplicate = judgeAssignments.find(
+      (ja) =>
+        ja.id !== id &&
+        ja.tenantId === currentTenantId &&
+        ja.status !== 'Nonaktif' &&
+        ja.judgeId === existing.judgeId &&
+        (ja.stageId ? ja.stageId === existing.stageId : ja.stageName === existing.stageName) &&
+        (ja.rubricFieldId || ja.judgeFieldId || ja.judgeField || '') ===
+          (updated.rubricFieldId || updated.judgeFieldId || updated.judgeField || '')
+    );
+    if (duplicate) {
+      return { success: false, message: `${existing.judgeName} sudah ditugaskan pada bidang itu di babak yang sama.` };
+    }
+    const merged: JudgeAssignment = { ...existing, ...updated };
+    setJudgeAssignments((prev) => prev.map((ja) => (ja.id === id ? merged : ja)));
+    if (isLiveDbActive) {
+      setSyncStatus('Memperbarui penugasan hakim...');
+      const res = await supabaseDataService.upsertJudgeAssignment({
+        ...merged,
+        id: toDeterministicUuid(merged.id),
+        tenantId: toDeterministicUuid(currentTenantId),
+        stageId: merged.stageId ? toDeterministicUuid(merged.stageId) : merged.stageId,
+        branchId: merged.branchId ? toDeterministicUuid(merged.branchId) : undefined,
+        rubricFieldId: merged.rubricFieldId ? toDeterministicUuid(merged.rubricFieldId) : undefined,
+        judgeFieldId: merged.rubricFieldId ? toDeterministicUuid(merged.rubricFieldId) : undefined,
+        judgeId: toDeterministicUuid(merged.judgeId)
+      });
+      if (!res.success) {
+        setJudgeAssignments((prev) => prev.map((ja) => (ja.id === id ? existing : ja)));
+        setSyncStatus(`Gagal memperbarui penugasan hakim: ${res.message}`);
+        return { success: false, message: res.message };
+      }
+      setSyncStatus('Penugasan Hakim Diperbarui di Database');
+      setLastSyncTime(getWibTime());
+    }
+    return { success: true, message: `Bidang ${existing.judgeName} diubah menjadi ${updated.judgeField}.` };
   };
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
@@ -8884,6 +9379,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadStageSnapshotRankings,
         finalizeAssessment,
         reopenAssessment,
+        reviseErrorCategory,
+        reviseStageResult,
         stageSnapshots,
         lotteryDrawLogs: lotteryDrawLogs.filter((l) => l.tenantId === currentTenantId),
         outboxSummary,
@@ -8926,6 +9423,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         advanceQualifiers,
         addJudgeAssignment,
         removeJudgeAssignment,
+        updateJudgeAssignment,
         isSuperadminWorkspaceMode,
         enterTenantWorkspace,
         exitTenantWorkspace,

@@ -1,5 +1,85 @@
 # Changelog
 
+## 1.4.0 — 22 Desember 2026 (Tahap 3: pengaman bertingkat & Revisi)
+
+> **Wajib:** jalankan `supabase/migrations/20261222_revisions.sql` di Supabase → SQL Editor sebelum memakai fitur Revisi.
+
+### Bank Soal & Maqra
+- Maqra yang sudah dipakai lembar penilaian diberi keterangan **"Terkunci · N lembar"** di Daftar Maqra.
+- **Edit Maqra** yang sudah dipakai lembar: surah, ayat, halaman, cabang, dan babak terkunci dengan alasan singkat; kode, judul, dan catatan tetap bisa diubah.
+- Simpan dan hapus maqra **menunggu jawaban database**. Bila ditolak, formulir tetap terbuka dengan alasannya.
+- **Lepas maqra** kini memakai konfirmasi yang menyebut peserta dan **babak yang benar**. Sebelumnya, maqra dari babak sebelumnya bisa terlepas dari babak peserta saat ini. Bila maqra sudah dinilai atau database menolak, alasannya tampil di jendela itu dan data tetap seperti semula.
+- **Pratinjau mushaf** menampilkan semua halaman maqra bersusun; cukup digulir ke bawah.
+
+### Pengaman bertingkat (Master Data)
+- Kategori kesalahan yang sudah dipakai lembar terkunci: nama dan cakupan bisa langsung disimpan. Kode dan rubrik terkunci. Perubahan potongan atau bidang lewat tombol **Lanjut ke Revisi**.
+- Jendela **Revisi** menampilkan potongan lama → baru, tabel dampak (nilai lama → nilai baru per peserta, peringkat yang bergeser), alasan wajib, dan kotak persetujuan. Saat diterapkan, server menghitung ulang lembar terkunci pada babak yang **belum disahkan** dengan perhitungan resmi, lalu mencatatnya di Log Aktivitas. Babak yang sudah disahkan tidak berubah.
+- Perbaikan: peringatan "Kategori ini dipakai … lembar yang belum dikunci" tampil dengan tanda petik dan simbol mentah (bug v1.3.0).
+
+### Hasil & Kelulusan
+- Tombol kecil **Revisi Hasil** di samping "Babak sudah disahkan". Pilih peserta keluar dan peserta masuk. Peserta masuk mengambil alih **nomor undian dan maqra** peserta keluar di babak berikutnya. Alasan wajib. Arsip hasil lama disimpan di Log Aktivitas. Ditolak bila peserta keluar sudah mulai dinilai di babak berikutnya atau babak berikutnya sudah disahkan. Tanpa SQL manual.
+- Babak yang sudah disahkan kini menampilkan status Lolos / Tidak lolos **sesuai hasil resmi yang tersimpan** (termasuk keputusan pleno dan revisi), bukan dihitung ulang dari peringkat.
+
+### Database (20261222_revisions.sql)
+- Fungsi baru `revise_error_category` dan `revise_stage_result` (khusus admin; mode pratinjau tidak mengubah data).
+- Pemicu kategori dan arsip hasil mengenali jalur revisi resmi; tidak ada pemicu yang dimatikan.
+
+### Tes
+- T3-01 s.d. T3-06, dan tes database 97–98 (revisi kategori & revisi hasil).
+
+## 1.3.0 — 22 Desember 2026 (Tahap 2: Master Data & Rubrik)
+
+### Rubrik cabang: satu sumber kebenaran
+- Rubrik sebuah cabang **hanya ditentukan oleh Aturan Cabang** (sama dengan database). Label status rubrik tidak lagi ikut menentukan.
+- Cadangan "rubrik mirip" dan "rubrik aktif mana pun" dihapus. Cabang tanpa aturan kini jelas bertuliskan **Belum ada rubrik**, bukan diam-diam memakai rubrik cabang lain (penyebab rubrik Ulya/Jamiah tertukar).
+- Tombol **Aktifkan** hanya mengubah rubrik itu sendiri; tidak lagi mengarsipkan rubrik lain yang kode cabangnya sama.
+- Pilihan bidang di Penugasan Hakim hanya dari rubrik cabangnya; pilihan rubrik di Aturan Cabang hanya rubrik cabang itu (atau rubrik umum); urutan penentu seri hanya dari bidang rubrik terpilih.
+
+### Formulir
+- **Buat Rubrik** wajib memilih cabang (tidak lagi otomatis cabang pertama). Rubrik bisa **diubah** (nama, kode, cabang, rujukan); cabang dikunci bila rubrik sudah dipakai lembar terkunci.
+- **Kode otomatis** dari nama (mis. Marhalah Ulya Wonosobo → MRH-ULY-WNS); kode kategori dari bidang (TJW-01). Kode tetap bisa diubah dan diperiksa agar tidak kembar.
+- Spasi di awal/akhir (dan spasi ganda) nama otomatis dibuang.
+- Kategori: pilih **rubrik dulu, lalu bidangnya**.
+- Cabang bisa **diubah nama & kodenya**; status cabang diubah lewat tombol dengan konfirmasi.
+- Bidang penugasan hakim bisa **diubah**.
+- Peringatan bila perubahan menyentuh lembar yang sedang berjalan (potongan kategori, bobot/nilai bidang, ganti rubrik cabang).
+- Kuota lolos hanya diatur di tab **Babak** (dihapus dari Aturan Cabang).
+
+### Simpan & hapus
+- Simpan, ubah, dan hapus **menunggu jawaban database**. Bila ditolak, formulir tetap terbuka dengan alasan yang jelas (bukan "berhasil" lalu kembali diam-diam).
+- Semua hapus memakai **konfirmasi**; bila database menolak (mis. kategori sudah dipakai lembar), alasannya tampil di jendela itu beserta tombol **Nonaktifkan**.
+
+### Kemudahan pengecekan
+- **Siap lomba?**: daftar peringatan di atas tab (cabang tanpa rubrik, total nilai rubrik tidak 100, kategori belum terpetakan, bidang tanpa hakim, penugasan dari rubrik lain). Hanya peringatan.
+- Aturan Cabang menampilkan kolom **Rubrik**. Rubrik menampilkan **"Dipakai oleh … · N lembar"**.
+- Kategori dikelompokkan per rubrik dan bisa **dinonaktifkan**; yang belum terpetakan ditandai.
+- Penugasan Hakim dikelompokkan per **Cabang · Babak** beserta rubriknya, dengan penanda bidang tanpa hakim dan bidang dari rubrik lain.
+
+### Tes
+- T2-01 s.d. T2-05.
+
+## 1.2.4 — 22 Desember 2026 (Tahap 1: akurasi Hasil & Rekap)
+
+### Pemuatan data
+- **Tidak ada lagi data yang terpotong di 1.000 baris.** Semua tabel dimuat bertahap per 1.000 baris sampai habis, jadi aplikasi tetap benar walau pengaturan *Max rows* Supabase kembali ke bawaan. Sebelumnya, setelah lembar penilaian melewati 1.000, sebagian lembar tidak termuat sehingga Rekap dan Hasil & Kelulusan menampilkan lembar "belum terkunci" dan tombol Sahkan terkunci.
+- Notifikasi kecil di pojok: **"Memuat data…"** saat pemuatan agak lama, dan **"Sebagian data gagal dimuat"** dengan tombol **Muat ulang** bila ada yang gagal.
+
+### Hasil & Kelulusan
+- **Satu sumber: server.** Peringkat, nilai (nilai babak dan nilai gabungan), kelengkapan, calon lolos, dan syarat pengesahan semuanya diambil dari perhitungan server, sehingga yang dilihat sama dengan yang disahkan.
+- **Peringatan hakim yang belum mengunci** (lembar draf atau belum dibuka), lengkap dengan nama hakim dan pesertanya, serta **selisih tipis** (≤ 0,05) di batas kelolosan/juara. Hanya peringatan: babak tetap bisa disahkan (mis. juri per tim). Bila hanya ada peringatan, judul kotak menjadi "Perlu diperhatikan sebelum mengesahkan".
+- Kolom Kelengkapan menampilkan **"x/y hakim mengunci"**.
+- Jendela konfirmasi pengesahan mengulang peringatan dan **wajib dicentang** "Saya sudah memeriksa peringkat di atas bersama dewan hakim."
+- Setelah disahkan: tombol **Gugurkan/Loloskan disembunyikan**, peringkat 1–3 diberi **lingkaran emas**.
+- Tombol mata membuka **Rekap Nilai** yang langsung tersaring ke peserta itu.
+
+### Rekap Nilai
+- **Nilai sementara sama dengan nilai resmi:** lembar draf yang belum punya nilai per bidang kini dihitung dari catatan kesalahannya (cara yang sama dengan saat dikunci). Kasus 98.92 yang berubah menjadi 99.00 setelah dikunci tidak terjadi lagi.
+- Nilai dari lembar draf berwarna krem (tanpa tulisan tambahan).
+- Semua angka di tabel rata tengah.
+
+### Tes
+- TL-01 s.d. TL-07: pemuatan bertahap 2.780 baris, sumber server di Hasil, keputusan manual dewan hakim, deteksi hakim belum mengunci, nilai draf, dan struktur tampilan.
+
 ## 1.2.3 — 17 Desember 2026 (Monitoring: admin bisa melihat semua lembar)
 
 - **Monitoring Penilaian:** tombol **Lihat Lembar** kembali tersedia untuk semua peserta yang sudah punya maqra, termasuk yang **belum dimulai** (sebelumnya hanya bertuliskan "Belum ada nilai"). Admin bisa memeriksa mushaf, maqra, dan rubrik sebelum hakim mulai menilai.

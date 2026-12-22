@@ -7,6 +7,7 @@ import { DemoAccountModal } from './components/layout/DemoAccountModal';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { Skeleton } from './components/ui';
 import { PWAUpdateToast } from './components/pwa/PWAUpdateToast';
+import { WorkspaceLoadToast } from './components/pwa/WorkspaceLoadToast';
 
 // Halaman dimuat sesuai kebutuhan (code-splitting) agar bundel awal kecil
 const KafilahPesertaView = React.lazy(() => import('./components/kafilah/KafilahPesertaView').then((m) => ({ default: m.KafilahPesertaView })));
@@ -273,6 +274,7 @@ export default function App() {
     <MtqProvider>
       <MainLayout />
       <PWAUpdateToast />
+      <WorkspaceLoadToast />
     </MtqProvider>
   );
 }

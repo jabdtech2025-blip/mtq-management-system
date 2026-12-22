@@ -22,11 +22,13 @@ import {
   Archive,
   Power,
   Sparkles,
-  Edit3
+  Edit3,
+  Lock
 } from 'lucide-react';
-import { useMtq } from '../../context/MtqContext';
+import { useMtq, type CategoryRevisionResult } from '../../context/MtqContext';
 import { CopyErrorCategoriesModal } from './CopyErrorCategoriesModal';
-import { Modal, PageHeader, Tabs } from '../ui';
+import { ConfirmDialog, Modal, PageHeader, Tabs } from '../ui';
+import { cleanName, generateCategoryCode, generateCode } from '../../utils/autoCode';
 import {
   eligibleCombinedSourceStages,
   formatCombinedFormula,
@@ -49,6 +51,15 @@ type MasterTab = 'kategori' | 'rubrik' | 'aturan_cabang' | 'babak' | 'cabang' | 
 
 const { iconBtn, iconBtnDanger } = ui;
 
+/** Pesan database dibuat mudah dibaca: buang kode teknis di depan, terjemahkan pelanggaran relasi. */
+export function friendlyDbError(message: string): string {
+  const msg = String(message || '').trim();
+  if (/foreign key|violates foreign key|23503/i.test(msg)) {
+    return 'Data ini masih dipakai data lain (mis. lembar penilaian), jadi tidak bisa dihapus. Nonaktifkan saja agar tidak dipakai lagi.';
+  }
+  return msg.replace(/^[A-Z][A-Z_]{3,}:\s*/, '') || 'Gagal menyimpan ke database. Coba lagi.';
+}
+
 export const MasterDataView: React.FC = () => {
   const {
     errorCategories,
@@ -62,6 +73,7 @@ export const MasterDataView: React.FC = () => {
     judgeAssignments,
     addJudgeAssignment,
     removeJudgeAssignment,
+    updateJudgeAssignment,
     users,
     cabangList,
     addCabang,
@@ -84,7 +96,8 @@ export const MasterDataView: React.FC = () => {
     stageParticipations,
     assessments,
     getParticipantStageQuestions,
-    getFieldCoverageForStage
+    getFieldCoverageForStage,
+    reviseErrorCategory
   } = useMtq();
 
   // Halaman lain (mis. Manajemen Babak) bisa membuka tab tertentu lewat sessionStorage
@@ -103,18 +116,39 @@ export const MasterDataView: React.FC = () => {
     return 'kategori';
   });
 
-  // Available Rubric Fields cache for relational mapping
-  const availableRubricFields = useMemo(() => {
-    const fieldsMap = new Map<string, { id: string; name: string; code: string; rubricName: string }>();
-    rubricVersions.forEach((r) => {
-      r.fields.forEach((f) => {
-        if (!fieldsMap.has(f.id)) {
-          fieldsMap.set(f.id, { id: f.id, name: f.name, code: f.code, rubricName: r.name });
-        }
-      });
-    });
-    return Array.from(fieldsMap.values());
+  const fieldById = useMemo(() => {
+    const map = new Map<string, RubricField>();
+    rubricVersions.forEach((r) => r.fields.forEach((f) => map.set(f.id, f)));
+    return map;
   }, [rubricVersions]);
+
+  // Cabang yang memakai rubrik (lewat Aturan Cabang), cadangan: label cabang rubrik
+  const branchesUsingRubric = (rubric: RubricVersion) => {
+    const names = competitionRules
+      .filter((r) => r.rubricVersionId === rubric.id && r.status !== 'Arsip')
+      .map((r) => r.branchName);
+    return names.length > 0 ? names.join(', ') : rubric.branchName || '';
+  };
+
+  // Kategori dikelompokkan per rubrik (rubrik dari bidang kategori). Yang belum terpetakan di kelompok terakhir.
+  const categoryGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; title: string; subtitle: string; items: ErrorCategory[] }>();
+    rubricVersions.forEach((r) =>
+      groups.set(r.id, { key: r.id, title: r.name, subtitle: branchesUsingRubric(r), items: [] })
+    );
+    const unmapped: ErrorCategory[] = [];
+    errorCategories.forEach((cat) => {
+      const rubric = cat.fieldId ? rubricVersions.find((r) => r.fields.some((f) => f.id === cat.fieldId)) : undefined;
+      if (rubric) groups.get(rubric.id)!.items.push(cat);
+      else unmapped.push(cat);
+    });
+    const list = Array.from(groups.values()).filter((g) => g.items.length > 0);
+    if (unmapped.length > 0) {
+      list.push({ key: '__unmapped__', title: 'Belum terpetakan ke bidang rubrik', subtitle: '', items: unmapped });
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorCategories, rubricVersions, competitionRules]);
 
   // Categories Modal State
   const [editingCategory, setEditingCategory] = useState<ErrorCategory | null>(null);
@@ -125,6 +159,17 @@ export const MasterDataView: React.FC = () => {
   const [catScope, setCatScope] = useState('');
   const [catFieldId, setCatFieldId] = useState('');
   const [catDeduction, setCatDeduction] = useState<number>(0.5);
+
+  // v1.4.0 Revisi kategori yang sudah dipakai lembar terkunci
+  const [revision, setRevision] = useState<{
+    category: ErrorCategory;
+    newDeduction: number;
+    newFieldId: string;
+    preview: CategoryRevisionResult;
+  } | null>(null);
+  const [revisionReason, setRevisionReason] = useState('');
+  const [revisionAck, setRevisionAck] = useState(false);
+  const [revisionError, setRevisionError] = useState('');
 
   // Rubric Modal States
   const [isAddRubricOpen, setIsAddRubricOpen] = useState(false);
@@ -201,6 +246,42 @@ export const MasterDataView: React.FC = () => {
 
   // Feedback notifications
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  // Pesan gagal di dalam formulir yang sedang terbuka (formulir tetap terbuka agar isian tidak hilang)
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  // Kode otomatis: berhenti mengikuti nama begitu admin mengetik kodenya sendiri
+  const [codeTouched, setCodeTouched] = useState(false);
+
+  // Konfirmasi umum (hapus, nonaktifkan) dengan pesan gagal yang jelas di dalam jendela konfirmasi
+  type PendingConfirm = {
+    title: string;
+    description: React.ReactNode;
+    confirmLabel: string;
+    variant: 'danger' | 'primary' | 'warning';
+    run: () => Promise<{ success: boolean; message: string }>;
+    /** Tawaran pengganti bila gagal (mis. Nonaktifkan bila tidak bisa dihapus) */
+    fallback?: { label: string; run: () => Promise<{ success: boolean; message: string }> };
+  };
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmError, setConfirmError] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const askConfirm = (c: PendingConfirm) => {
+    setConfirmError('');
+    setPendingConfirm(c);
+  };
+  const runConfirm = async (useFallback = false) => {
+    if (!pendingConfirm) return;
+    setConfirmBusy(true);
+    const action = useFallback && pendingConfirm.fallback ? pendingConfirm.fallback.run : pendingConfirm.run;
+    const res = await action();
+    setConfirmBusy(false);
+    if (res.success) {
+      setPendingConfirm(null);
+      setFeedbackMessage({ type: 'success', text: res.message });
+    } else {
+      setConfirmError(friendlyDbError(res.message));
+    }
+  };
 
   // Babak dikelompokkan per cabang (urut nama cabang, lalu urutan babak)
   const stagesByBranch = useMemo(() => {
@@ -264,179 +345,444 @@ export const MasterDataView: React.FC = () => {
     }
   ];
 
-  // Save Category with explicit fieldId
-  const handleSaveCategory = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingCategory) {
-      updateErrorCategory(editingCategory.id, {
-        name: catName,
-        code: catCode.toUpperCase(),
-        scope: catScope,
-        fieldId: catFieldId || undefined,
-        defaultDeduction: Number(catDeduction)
-      });
-      setEditingCategory(null);
+  // Kategori: rubrik dipilih dulu, lalu bidangnya dari rubrik itu saja
+  const [catRubricId, setCatRubricId] = useState('');
+  const rubricOfField = (fieldId?: string) =>
+    fieldId ? rubricVersions.find((r) => r.fields.some((f) => f.id === fieldId)) : undefined;
+  const catRubricFields = useMemo(() => {
+    const r = rubricVersions.find((x) => x.id === catRubricId);
+    return (r?.fields || []).filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip');
+  }, [rubricVersions, catRubricId]);
+
+  const openCategoryForm = (cat: ErrorCategory | null) => {
+    setFormError('');
+    setEditingCategory(cat);
+    setCodeTouched(Boolean(cat));
+    if (cat) {
+      setCatName(cat.name);
+      setCatCode(cat.code);
+      setCatScope(cat.scope);
+      setCatFieldId(cat.fieldId || '');
+      setCatRubricId(rubricOfField(cat.fieldId)?.id || '');
+      setCatDeduction(cat.defaultDeduction);
     } else {
-      addErrorCategory({
-        name: catName,
-        code: catCode.toUpperCase(),
-        scope: catScope,
-        fieldId: catFieldId || undefined,
-        defaultDeduction: Number(catDeduction),
-        methodType: 'Pengurangan tetap',
-        status: 'Aktif',
-        order: errorCategories.length + 1
-      });
+      setCatName('');
+      setCatCode('');
+      setCatScope('');
+      setCatFieldId('');
+      setCatRubricId('');
+      setCatDeduction(0.5);
     }
-    setIsAddCategoryOpen(false);
-    setCatName('');
-    setCatCode('');
-    setCatScope('');
-    setCatFieldId('');
-    setFeedbackMessage({ type: 'success', text: 'Kategori kesalahan berhasil disimpan dengan relasi bidang yang sah.' });
+    setIsAddCategoryOpen(true);
   };
 
-  // Save Rubric Version (P0: Pure DB, Zero Default Fields, Linked to Branch and Level)
-  const handleSaveRubricVersion = (e: React.FormEvent) => {
+  const suggestCategoryCode = (fieldId: string) => {
+    const fld = rubricVersions.flatMap((r) => r.fields).find((f) => f.id === fieldId);
+    return fld ? generateCategoryCode(fld.code, errorCategories.map((c) => c.code)) : '';
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRubricName || !newRubricCode) return;
+    setFormError('');
+    const name = cleanName(catName);
+    const code = cleanName(catCode).toUpperCase();
+    if (!name || !code || !catFieldId) {
+      setFormError('Lengkapi nama, kode, rubrik, dan bidang kategori.');
+      return;
+    }
+    const duplicate = errorCategories.find(
+      (c) => c.id !== editingCategory?.id && c.code.trim().toUpperCase() === code
+    );
+    if (duplicate) {
+      setFormError(`Kode ${code} sudah dipakai kategori "${duplicate.name}".`);
+      return;
+    }
+    const lockedCount = lockedSheetsUsingCategory(editingCategory);
+    if (editingCategory && lockedCount > 0) {
+      const deductionChanged = Math.round(Number(catDeduction) * 100) !== Math.round(editingCategory.defaultDeduction * 100);
+      const fieldChanged = catFieldId !== (editingCategory.fieldId || '');
+      setIsSaving(true);
+      // Nama & cakupan boleh langsung disimpan
+      if (name !== editingCategory.name || catScope.trim() !== (editingCategory.scope || '')) {
+        const basic = await updateErrorCategory(editingCategory.id, { name, scope: catScope.trim() });
+        if (!basic.success) {
+          setIsSaving(false);
+          setFormError(friendlyDbError(basic.message));
+          return;
+        }
+      }
+      if (!deductionChanged && !fieldChanged) {
+        setIsSaving(false);
+        setIsAddCategoryOpen(false);
+        setEditingCategory(null);
+        setFeedbackMessage({ type: 'success', text: `Kategori "${name}" (${editingCategory.code}) tersimpan.` });
+        return;
+      }
+      const preview = await reviseErrorCategory({
+        categoryId: editingCategory.id,
+        newDeduction: Number(catDeduction),
+        rubricFieldId: fieldChanged ? catFieldId : null,
+        reason: '',
+        apply: false
+      });
+      setIsSaving(false);
+      if (!preview.success) {
+        setFormError(friendlyDbError(preview.message));
+        return;
+      }
+      setRevision({ category: { ...editingCategory, name }, newDeduction: Number(catDeduction), newFieldId: fieldChanged ? catFieldId : '', preview });
+      setRevisionReason('');
+      setRevisionAck(false);
+      setRevisionError('');
+      setIsAddCategoryOpen(false);
+      return;
+    }
 
-    const selectedBranch = cabangList.find((c) => c.id === newRubricBranchId || c.name === newRubricBranch);
+    setIsSaving(true);
+    const res = editingCategory
+      ? await updateErrorCategory(editingCategory.id, {
+          name,
+          code,
+          scope: catScope.trim(),
+          fieldId: catFieldId,
+          defaultDeduction: Number(catDeduction)
+        })
+      : await addErrorCategory({
+          name,
+          code,
+          scope: catScope.trim(),
+          fieldId: catFieldId,
+          defaultDeduction: Number(catDeduction),
+          methodType: 'Pengurangan tetap',
+          status: 'Aktif',
+          order: errorCategories.length + 1
+        });
+    setIsSaving(false);
+    if (!res.success) {
+      setFormError(friendlyDbError(res.message));
+      return;
+    }
+    setIsAddCategoryOpen(false);
+    setEditingCategory(null);
+    setFeedbackMessage({ type: 'success', text: `Kategori "${name}" (${code}) tersimpan.` });
+  };
 
-    addRubricVersion({
-      code: newRubricCode.toUpperCase(),
-      name: newRubricName,
-      branchId: selectedBranch?.id,
-      branchCode: selectedBranch?.code || (newRubricBranch ? newRubricBranch.substring(0, 3).toUpperCase() : 'GEN'),
-      branchName: selectedBranch?.name || newRubricBranch || 'Cabang Umum',
-      version: newRubricVersion,
-      description: newRubricDescription || 'Konfigurasi rubrik penilaian MTQ.',
-      officialSource: newRubricOfficialSource,
-      status: 'Draft',
-      startingScore: Number(newRubricStartingScore),
-      fields: []
+  const handleApplyRevision = async () => {
+    if (!revision) return;
+    setRevisionError('');
+    setIsSaving(true);
+    const res = await reviseErrorCategory({
+      categoryId: revision.category.id,
+      newDeduction: revision.newDeduction,
+      rubricFieldId: revision.newFieldId || null,
+      reason: revisionReason.trim(),
+      apply: true
     });
+    setIsSaving(false);
+    if (!res.success) {
+      setRevisionError(friendlyDbError(res.message));
+      return;
+    }
+    setRevision(null);
+    setEditingCategory(null);
+    setFeedbackMessage({ type: 'success', text: res.message });
+  };
 
+  // Rubrik dipakai oleh cabang mana (lewat Aturan Cabang) dan berapa lembar
+  const rubricUsage = (rubric: RubricVersion) => {
+    const branches = competitionRules
+      .filter((r) => r.rubricVersionId === rubric.id && r.status !== 'Arsip')
+      .map((r) => r.branchName);
+    const sheets = assessments.filter((a) => a.rubricVersionId === rubric.id);
+    const lockedSheets = sheets.filter((a) => a.status === 'finalized' || a.isLocked).length;
+    return { branches, sheetCount: sheets.length, lockedSheets };
+  };
+
+  // Peringatan perubahan saat babak berjalan: lembar draf yang ikut dihitung ulang
+  const draftSheetsUsingCategory = (catId?: string) =>
+    catId
+      ? assessments.filter((a) => a.status !== 'finalized' && !a.isLocked && Number(a.errorCounts?.[catId] || 0) > 0).length
+      : 0;
+  // Lembar terkunci yang memakai kategori (sama dengan aturan database: kunci catatan ada di lembar final)
+  const lockedSheetsUsingCategory = (cat?: ErrorCategory | null) =>
+    cat
+      ? assessments.filter(
+          (a) =>
+            (a.status === 'finalized' || a.isLocked) &&
+            (Object.prototype.hasOwnProperty.call(a.errorCounts || {}, cat.id) ||
+              Object.prototype.hasOwnProperty.call(a.errorCounts || {}, cat.code))
+        ).length
+      : 0;
+  const catLockedCount = isAddCategoryOpen ? lockedSheetsUsingCategory(editingCategory) : 0;
+  const draftSheetsUsingRubric = (rubricId?: string) =>
+    rubricId ? assessments.filter((a) => a.status !== 'finalized' && !a.isLocked && a.rubricVersionId === rubricId).length : 0;
+  const sheetsInBranch = (branchName: string) => {
+    const branch = cabangList.find((c) => c.name === branchName);
+    const stageIds = new Set(
+      stages.filter((st) => !st.isFinalized && ((branch && st.branchId === branch.id) || st.branchName === branchName)).map((st) => st.id)
+    );
+    return assessments.filter((a) => a.stageId && stageIds.has(a.stageId)).length;
+  };
+
+  // Ubah rubrik (null = buat baru)
+  const [editingRubricMeta, setEditingRubricMeta] = useState<RubricVersion | null>(null);
+  const editingRubricLockedSheets = editingRubricMeta ? rubricUsage(editingRubricMeta).lockedSheets : 0;
+
+  const openRubricForm = (rubric: RubricVersion | null) => {
+    setFormError('');
+    setEditingRubricMeta(rubric);
+    setCodeTouched(Boolean(rubric));
+    setNewRubricName(rubric?.name || '');
+    setNewRubricCode(rubric?.code || '');
+    const branch = rubric ? cabangList.find((c) => c.id === rubric.branchId || c.name === rubric.branchName) : undefined;
+    setNewRubricBranch(branch?.name || '');
+    setNewRubricBranchId(branch?.id || '');
+    setNewRubricVersion(rubric?.version || '1.0');
+    setNewRubricStartingScore(rubric?.startingScore ?? 100);
+    setNewRubricOfficialSource(rubric?.officialSource || '');
+    setNewRubricDescription(rubric?.description || '');
+    setIsAddRubricOpen(true);
+  };
+
+  const handleSaveRubricVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    const name = cleanName(newRubricName);
+    const code = cleanName(newRubricCode).toUpperCase();
+    const selectedBranch = cabangList.find((c) => c.id === newRubricBranchId || c.name === newRubricBranch);
+    if (!name || !code) {
+      setFormError('Nama dan kode rubrik wajib diisi.');
+      return;
+    }
+    if (!selectedBranch) {
+      setFormError('Pilih cabang rubrik ini.');
+      return;
+    }
+    const duplicate = rubricVersions.find(
+      (r) => r.id !== editingRubricMeta?.id && r.code.trim().toUpperCase() === code && r.version === newRubricVersion
+    );
+    if (duplicate) {
+      setFormError(`Kode ${code} versi ${newRubricVersion} sudah dipakai rubrik "${duplicate.name}".`);
+      return;
+    }
+    const branchChanged = editingRubricMeta && (editingRubricMeta.branchId || '') !== selectedBranch.id;
+    if (branchChanged && editingRubricLockedSheets > 0) {
+      setFormError(`Cabang tidak bisa diubah karena rubrik ini sudah dipakai ${editingRubricLockedSheets} lembar terkunci.`);
+      return;
+    }
+    setIsSaving(true);
+    const branchFields = {
+      branchId: selectedBranch.id,
+      branchCode: selectedBranch.code,
+      branchName: selectedBranch.name
+    };
+    const res = editingRubricMeta
+      ? await updateRubricVersion(editingRubricMeta.id, {
+          code,
+          name,
+          ...branchFields,
+          version: newRubricVersion.trim(),
+          officialSource: newRubricOfficialSource.trim(),
+          ...(editingRubricLockedSheets === 0 && Number(newRubricStartingScore) !== editingRubricMeta.startingScore
+            ? { startingScore: Number(newRubricStartingScore) }
+            : {})
+        })
+      : await addRubricVersion({
+          code,
+          name,
+          ...branchFields,
+          version: newRubricVersion.trim(),
+          description: newRubricDescription || 'Konfigurasi rubrik penilaian MTQ.',
+          officialSource: newRubricOfficialSource.trim(),
+          status: 'Draft',
+          startingScore: Number(newRubricStartingScore),
+          fields: []
+        });
+    setIsSaving(false);
+    if (!res.success) {
+      setFormError(friendlyDbError(res.message));
+      return;
+    }
     setIsAddRubricOpen(false);
-    setNewRubricName('');
-    setNewRubricCode('');
-    setFeedbackMessage({ type: 'success', text: `Draft versi rubrik baru "${newRubricName}" berhasil dibuat tanpa data dummy. Tambahkan bidang penilaian pada rubrik ini.` });
+    setEditingRubricMeta(null);
+    setFeedbackMessage({
+      type: 'success',
+      text: editingRubricMeta
+        ? `Rubrik "${name}" diperbarui.`
+        : `Rubrik "${name}" dibuat. Tambahkan bidang penilaiannya, lalu pilih rubrik ini di Aturan Cabang.`
+    });
   };
 
   // Save Field Edit or Add New Field
-  const handleSaveFieldEdit = (e: React.FormEvent) => {
+  const openFieldForm = (rubric: RubricVersion, fld: RubricField | null) => {
+    setFormError('');
+    setEditingRubric(rubric);
+    setEditingField(fld);
+    setCodeTouched(Boolean(fld));
+    setFieldName(fld?.name || '');
+    setFieldCode(fld?.code || '');
+    setFieldMaxScore(fld?.maxScore ?? 25);
+    setFieldMinScore(fld?.minScore || 0);
+    setFieldWeight(fld?.weight ?? 1);
+    setFieldOrder(fld?.order || rubric.fields.length + 1);
+    setFieldDescription(fld?.description || '');
+    setIsEditFieldOpen(true);
+  };
+
+  const handleSaveFieldEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRubric) return;
+    setFormError('');
+    const name = cleanName(fieldName);
+    const code = cleanName(fieldCode).toUpperCase();
+    if (!name || !code) {
+      setFormError('Nama dan kode bidang wajib diisi.');
+      return;
+    }
+    const clash = editingRubric.fields.find(
+      (f) => f.id !== editingField?.id && (f.code.trim().toUpperCase() === code || cleanName(f.name).toLowerCase() === name.toLowerCase())
+    );
+    if (clash) {
+      setFormError(`Rubrik ini sudah punya bidang "${clash.name}" (${clash.code}).`);
+      return;
+    }
 
     const effectiveWeight = Number(fieldWeight) > 0 ? Number(fieldWeight) : 1;
     let updatedFields: RubricField[];
     if (editingField) {
-      updatedFields = editingRubric.fields.map((f) => {
-        if (f.id === editingField.id) {
-          return {
-            ...f,
-            name: fieldName,
-            code: fieldCode.toUpperCase(),
-            maxScore: Number(fieldMaxScore),
-            minScore: Number(fieldMinScore),
-            weight: effectiveWeight,
-            order: Number(fieldOrder) || f.order,
-            description: fieldDescription
-          };
-        }
-        return f;
-      });
+      updatedFields = editingRubric.fields.map((f) =>
+        f.id === editingField.id
+          ? {
+              ...f,
+              name,
+              code,
+              maxScore: Number(fieldMaxScore),
+              minScore: Number(fieldMinScore),
+              weight: effectiveWeight,
+              order: Number(fieldOrder) || f.order,
+              description: fieldDescription.trim()
+            }
+          : f
+      );
     } else {
       const newField: RubricField = {
         id: `fld-${editingRubric.id}-${Date.now()}`,
-        code: fieldCode.toUpperCase(),
-        name: fieldName,
+        code,
+        name,
         maxScore: Number(fieldMaxScore),
         minScore: Number(fieldMinScore),
         weight: effectiveWeight,
         order: Number(fieldOrder) || editingRubric.fields.length + 1,
         status: 'Aktif',
-        description: fieldDescription,
+        description: fieldDescription.trim(),
         criteria: []
       };
       updatedFields = [...editingRubric.fields, newField];
     }
 
-    const res = updateRubricVersion(editingRubric.id, { fields: updatedFields });
+    setIsSaving(true);
+    const res = await updateRubricVersion(editingRubric.id, { fields: updatedFields });
+    setIsSaving(false);
+    if (!res.success) {
+      setFormError(friendlyDbError(res.message));
+      return;
+    }
     setIsEditFieldOpen(false);
     setEditingRubric(null);
     setEditingField(null);
     setFeedbackMessage({
-      type: res.success ? 'success' : 'error',
-      text: res.success
-        ? editingField
-          ? `Bidang "${fieldName}" berhasil diperbarui (Skor: ${fieldMinScore}–${fieldMaxScore}, Bobot: ${effectiveWeight}x).`
-          : `Bidang baru "${fieldName}" (${fieldCode.toUpperCase()}) berhasil ditambahkan ke rubrik.`
-        : res.message
+      type: 'success',
+      text: editingField ? `Bidang "${name}" diperbarui.` : `Bidang "${name}" (${code}) ditambahkan.`
     });
   };
 
   // Toggle or Remove Rubric Field (Permanently via RPC Cascade)
   const handleToggleOrRemoveField = async (rubric: RubricVersion, fld: RubricField, mode: 'toggle' | 'remove') => {
     if (mode === 'remove') {
-      const res = await deleteRubricField(rubric.id, fld.id);
-      setFieldToDelete(null);
-      setFeedbackMessage({
-        type: res.success ? 'success' : 'error',
-        text: res.message
-      });
-      return;
+      return deleteRubricField(rubric.id, fld.id);
     }
     const updatedFields = rubric.fields.map((f) =>
       f.id === fld.id
         ? { ...f, status: (f.status === 'Nonaktif' ? 'Aktif' : 'Nonaktif') as 'Aktif' | 'Nonaktif' }
         : f
     );
-    const res = updateRubricVersion(rubric.id, { fields: updatedFields });
+    const res = await updateRubricVersion(rubric.id, { fields: updatedFields });
     setFeedbackMessage({
       type: res.success ? 'success' : 'error',
-      text: res.success ? `Status bidang "${fld.name}" berhasil diperbarui.` : res.message
+      text: res.success ? `Status bidang "${fld.name}" diperbarui.` : friendlyDbError(res.message)
     });
+    return res;
   };
 
-  // Save Competition Rule Config (P0: Pure DB & Dynamic Tie-Break Dropdown)
-  const handleSaveRuleConfig = (e: React.FormEvent) => {
+  // Save Competition Rule Config (rubrik cabang ditentukan di sini; kuota diatur di tab Babak)
+  const ruleBranchObj = cabangList.find((c) => c.name === ruleBranchName);
+  // Pilihan rubrik: rubrik milik cabang ini atau rubrik umum (tanpa cabang); rubrik arsip disembunyikan
+  const rubricOptionsForRule = rubricVersions.filter(
+    (r) =>
+      r.id === ruleRubricId ||
+      (r.status !== 'Arsip' && (!r.branchId || !ruleBranchObj || r.branchId === ruleBranchObj.id))
+  );
+
+  const openRuleForm = (rule: CompetitionRuleConfig | null) => {
+    setFormError('');
+    setEditingRule(rule);
+    const branchName = rule?.branchName || '';
+    setRuleBranchName(branchName);
+    setRuleRubricId(rule?.rubricVersionId || '');
+    setRuleTieBreakList(rule && rule.tieBreakOrder.length > 0 ? rule.tieBreakOrder : ['total']);
+    setRuleOfficialSource(rule?.officialSource || '');
+    setRuleIsVerified(rule ? Boolean(rule.isVerifiedOfficial) : true);
+    setIsEditRuleOpen(true);
+  };
+
+  const handleSaveRuleConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     const tieBreakOrder = ruleTieBreakList.filter(Boolean);
     const effectiveTieBreak = tieBreakOrder.length > 0 ? tieBreakOrder : ['total'];
-    const quotaPerStage: Record<string, number> = {
-      Penyisihan: Number(ruleQuotaPenyisihan) || 3,
-      Final: Number(ruleQuotaFinal) || 3
-    };
-
     const targetBranch = cabangList.find((c) => c.name === ruleBranchName);
-
-    if (editingRule) {
-      updateCompetitionRule(editingRule.id, {
-        branchId: targetBranch?.id || editingRule.branchId,
-        branchName: ruleBranchName,
-        rubricVersionId: ruleRubricId,
-        tieBreakOrder: effectiveTieBreak,
-        quotaPerStage,
-        officialSource: ruleOfficialSource,
-        isVerifiedOfficial: ruleIsVerified
-      });
-      setEditingRule(null);
-    } else {
-      addCompetitionRule({
-        branchId: targetBranch?.id,
-        branchName: ruleBranchName,
-        rubricVersionId: ruleRubricId,
-        tieBreakOrder: effectiveTieBreak,
-        quotaPerStage,
-        officialSource: ruleOfficialSource,
-        isVerifiedOfficial: ruleIsVerified,
-        status: 'Aktif'
-      });
+    if (!ruleBranchName || !ruleRubricId) {
+      setFormError('Pilih cabang dan rubriknya.');
+      return;
     }
-
+    const otherRule = competitionRules.find(
+      (r) =>
+        r.id !== editingRule?.id &&
+        r.status !== 'Arsip' &&
+        ((targetBranch && r.branchId === targetBranch.id) || r.branchName === ruleBranchName)
+    );
+    if (otherRule) {
+      setFormError(`Cabang "${ruleBranchName}" sudah punya aturan. Ubah aturan yang ada.`);
+      return;
+    }
+    setIsSaving(true);
+    const res = editingRule
+      ? await updateCompetitionRule(editingRule.id, {
+          branchId: targetBranch?.id || editingRule.branchId,
+          branchName: ruleBranchName,
+          rubricVersionId: ruleRubricId,
+          tieBreakOrder: effectiveTieBreak,
+          officialSource: ruleOfficialSource.trim(),
+          isVerifiedOfficial: ruleIsVerified
+        })
+      : await addCompetitionRule({
+          branchId: targetBranch?.id,
+          branchName: ruleBranchName,
+          rubricVersionId: ruleRubricId,
+          tieBreakOrder: effectiveTieBreak,
+          officialSource: ruleOfficialSource.trim(),
+          isVerifiedOfficial: ruleIsVerified,
+          status: 'Aktif',
+          quotaPerStage: {}
+        });
+    setIsSaving(false);
+    if (!res.success) {
+      setFormError(friendlyDbError(res.message));
+      return;
+    }
     setIsEditRuleOpen(false);
-    setFeedbackMessage({ type: 'success', text: `Aturan kompetisi untuk cabang "${ruleBranchName}" berhasil disimpan.` });
+    setEditingRule(null);
+    setFeedbackMessage({ type: 'success', text: `Aturan cabang "${ruleBranchName}" tersimpan.` });
   };
 
   // Save Stage
@@ -512,7 +858,7 @@ export const MasterDataView: React.FC = () => {
         ])
       : '';
 
-  const handleSaveStage = (e: React.FormEvent) => {
+  const handleSaveStage = async (e: React.FormEvent) => {
     e.preventDefault();
     const parseWeight = (v: string) => Number(String(v || '').replace(',', '.'));
     const combinedSources = checkedCombinedSources.map((st) => ({
@@ -539,11 +885,13 @@ export const MasterDataView: React.FC = () => {
       // Kirim null hanya bila babak ini sudah mengenal kolomnya, agar database lama tidak menolak
       ...(combinedScoring || (editingStage && editingStage.combinedScoring !== undefined) ? { combinedScoring } : {})
     };
+    setIsSaving(true);
     const res = editingStageId
-      ? updateStage(editingStageId, payload)
-      : addStage({ ...payload, qualificationMethod: 'top_n', isFinalized: false });
+      ? await updateStage(editingStageId, payload)
+      : await addStage({ ...payload, qualificationMethod: 'top_n', isFinalized: false });
+    setIsSaving(false);
     if (!res.success) {
-      setStageFormError(res.message);
+      setStageFormError(friendlyDbError(res.message));
       return;
     }
     setIsAddStageOpen(false);
@@ -551,39 +899,66 @@ export const MasterDataView: React.FC = () => {
     setFeedbackMessage({ type: 'success', text: res.message });
   };
 
-  // Save Generic Item (Cabang)
-  const handleSaveGeneric = (e: React.FormEvent) => {
+  // Tambah / ubah cabang (nama & kode bisa diubah)
+  const [editingCabangId, setEditingCabangId] = useState<string | null>(null);
+  const openCabangForm = (item: { id: string; name: string; code: string } | null) => {
+    setFormError('');
+    setEditingCabangId(item?.id || null);
+    setCodeTouched(Boolean(item));
+    setGenericName(item?.name || '');
+    setGenericCode(item?.code || '');
+    setIsAddGenericOpen(true);
+  };
+
+  const handleSaveGeneric = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!genericName || !genericCode) return;
-    addCabang({
-      name: genericName,
-      code: genericCode.toUpperCase(),
-      status: 'Aktif'
-    });
-    setGenericName('');
-    setGenericCode('');
-    setIsAddGenericOpen(false);
-    setFeedbackMessage({ type: 'success', text: 'Data master berhasil disimpan.' });
-  };
-
-  // Delete Guard handler
-  const handleDeleteMasterItem = (type: 'cabang', item: { id: string; name: string }) => {
-    const res = deleteCabang(item.id);
-    if (!res.success && res.activeCount && res.activeCount > 0) {
-      setDeleteWarningItem({
-        type,
-        id: item.id,
-        name: item.name,
-        activeCount: res.activeCount,
-        message: res.message
-      });
+    setFormError('');
+    const name = cleanName(genericName);
+    const code = cleanName(genericCode).toUpperCase();
+    if (!name || !code) {
+      setFormError('Nama dan kode cabang wajib diisi.');
+      return;
     }
+    const clash = cabangList.find(
+      (c) => c.id !== editingCabangId && (c.code.trim().toUpperCase() === code || cleanName(c.name).toLowerCase() === name.toLowerCase())
+    );
+    if (clash) {
+      setFormError(`Sudah ada cabang "${clash.name}" (${clash.code}).`);
+      return;
+    }
+    setIsSaving(true);
+    const res = editingCabangId
+      ? await updateCabang(editingCabangId, { name, code })
+      : await addCabang({ name, code, status: 'Aktif' });
+    setIsSaving(false);
+    if (!res.success) {
+      setFormError(friendlyDbError(res.message));
+      return;
+    }
+    setIsAddGenericOpen(false);
+    setFeedbackMessage({ type: 'success', text: editingCabangId ? `Cabang "${name}" diperbarui.` : `Cabang "${name}" ditambahkan.` });
+    setEditingCabangId(null);
   };
 
-  // Deactivate instead of delete
+  // Hapus cabang: konfirmasi dulu; bila masih dipakai, tawarkan nonaktifkan
+  const handleDeleteMasterItem = (_type: 'cabang', item: { id: string; name: string }) => {
+    askConfirm({
+      title: 'Hapus cabang?',
+      description: (
+        <>
+          Cabang <strong>{item.name}</strong> akan dihapus.
+        </>
+      ),
+      confirmLabel: 'Hapus',
+      variant: 'danger',
+      run: () => deleteCabang(item.id),
+      fallback: { label: 'Nonaktifkan', run: () => updateCabang(item.id, { status: 'Nonaktif' }) }
+    });
+  };
+
   const handleDeactivateWarningItem = () => {
     if (!deleteWarningItem) return;
-    updateCabang(deleteWarningItem.id, { status: 'Nonaktif' });
+    void updateCabang(deleteWarningItem.id, { status: 'Nonaktif' });
     setDeleteWarningItem(null);
   };
 
@@ -595,22 +970,184 @@ export const MasterDataView: React.FC = () => {
     return getActiveRubricForBranch(assignBranchName, branchObj?.id);
   }, [assignBranchName, cabangList, getActiveRubricForBranch, rubricVersions, competitionRules]);
 
-  const availableFieldsForAssignment = useMemo(() => {
-    if (assignmentRubric && assignmentRubric.fields.length > 0) {
-      return assignmentRubric.fields.filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip');
+  // Hanya bidang dari rubrik cabang ini (Aturan Cabang). Tanpa rubrik cabang, tidak ada pilihan bidang.
+  const availableFieldsForAssignment = useMemo(
+    () => (assignmentRubric?.fields || []).filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip'),
+    [assignmentRubric]
+  );
+
+  // Penugasan dikelompokkan per "Cabang · Babak" beserta rubrik cabangnya (Aturan Cabang)
+  const assignmentGroups = useMemo(() => {
+    type Group = {
+      key: string;
+      title: string;
+      order: number;
+      rubric: RubricVersion | null;
+      items: JudgeAssignment[];
+      uncoveredFields: string[];
+    };
+    const groups = new Map<string, Group>();
+    const sortedStages = stages
+      .slice()
+      .sort((a, b) => (a.branchName || '').localeCompare(b.branchName || '', 'id') || (a.order || 0) - (b.order || 0));
+    sortedStages.forEach((st, i) => {
+      const branchLabel = st.branchName && st.branchName !== 'Semua Cabang' ? st.branchName : 'Semua Cabang';
+      const branchObj = cabangList.find((c) => c.id === st.branchId || c.name === st.branchName);
+      const rubric =
+        branchLabel === 'Semua Cabang' ? null : getActiveRubricForBranch(branchLabel, st.branchId || branchObj?.id);
+      groups.set(st.id, { key: st.id, title: `${branchLabel} · ${st.name}`, order: i, rubric, items: [], uncoveredFields: [] });
+    });
+    const others: JudgeAssignment[] = [];
+    judgeAssignments
+      .filter((ja) => ja.status !== 'Nonaktif')
+      .forEach((ja) => {
+        const st =
+          (ja.stageId && stages.find((x) => x.id === ja.stageId)) ||
+          stages.find(
+            (x) => x.name === ja.stageName && (x.branchName || 'Semua Cabang') === (ja.branchName || 'Semua Cabang')
+          );
+        if (st && groups.has(st.id)) groups.get(st.id)!.items.push(ja);
+        else others.push(ja);
+      });
+    groups.forEach((g) => {
+      const st = stages.find((x) => x.id === g.key);
+      if (!g.rubric || st?.isFinalized) return;
+      const allFields = g.items.some((ja) => !(ja.rubricFieldId || ja.judgeFieldId) && /semua/i.test(ja.judgeField || ''));
+      if (allFields) return;
+      const heldIds = new Set(g.items.map((ja) => ja.rubricFieldId || ja.judgeFieldId).filter(Boolean));
+      const heldNames = new Set(g.items.map((ja) => cleanName(ja.judgeField || '').toLowerCase()));
+      g.uncoveredFields = g.rubric.fields
+        .filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip')
+        .filter((f) => !heldIds.has(f.id) && !heldNames.has(cleanName(f.name).toLowerCase()))
+        .map((f) => f.name);
+    });
+    const list = Array.from(groups.values())
+      // babak yang sudah disahkan tanpa penugasan tidak perlu ditampilkan
+      .filter((g) => g.items.length > 0 || !stages.find((x) => x.id === g.key)?.isFinalized)
+      .sort((a, b) => a.order - b.order);
+    if (others.length > 0) {
+      list.push({ key: '__lainnya__', title: 'Babak tidak ditemukan', order: 9999, rubric: null, items: others, uncoveredFields: [] });
     }
-    const seen = new Set<string>();
-    const list: RubricField[] = [];
-    rubricVersions.forEach((r) => {
-      r.fields.forEach((f) => {
-        if (!seen.has(f.name.toLowerCase())) {
-          seen.add(f.name.toLowerCase());
-          list.push(f);
+    return list;
+  }, [stages, judgeAssignments, cabangList, getActiveRubricForBranch, rubricVersions, competitionRules]);
+
+  // Ubah bidang penugasan
+  const [editAssignment, setEditAssignment] = useState<{ ja: JudgeAssignment; rubric: RubricVersion; fieldId: string } | null>(null);
+  const handleSaveEditAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editAssignment) return;
+    setFormError('');
+    const fld = editAssignment.rubric.fields.find((f) => f.id === editAssignment.fieldId);
+    if (!fld) {
+      setFormError('Pilih bidang penilaian.');
+      return;
+    }
+    setIsSaving(true);
+    const res = await updateJudgeAssignment(editAssignment.ja.id, {
+      judgeField: fld.name,
+      rubricFieldId: fld.id,
+      judgeFieldId: fld.id
+    });
+    setIsSaving(false);
+    if (!res.success) {
+      setFormError(friendlyDbError(res.message));
+      return;
+    }
+    setEditAssignment(null);
+    setFeedbackMessage({ type: 'success', text: res.message });
+  };
+
+  // Daftar periksa "Siap lomba?" — hanya peringatan, tidak menghalangi apa pun
+  const readinessItems = useMemo(() => {
+    const items: { key: string; title: string; detail?: string; tab: MasterTab; action: string }[] = [];
+    const runningStages = stages.filter(
+      (st) =>
+        !st.isFinalized &&
+        (st.status === 'Aktif' || stageParticipations.some((sp) => sp.stageId === st.id))
+    );
+    // 1. Cabang yang punya babak berjalan tetapi belum punya rubrik
+    const noRubric = Array.from(
+      new Set(
+        runningStages
+          .filter((st) => st.branchName && st.branchName !== 'Semua Cabang')
+          .filter((st) => !getActiveRubricForBranch(st.branchName, st.branchId))
+          .map((st) => st.branchName)
+      )
+    );
+    noRubric.forEach((b) =>
+      items.push({
+        key: `norubric-${b}`,
+        title: `Cabang ${b} belum punya rubrik.`,
+        detail: 'Rubrik setiap cabang ditentukan di Aturan Cabang. Tanpa rubrik, hakim cabang ini belum bisa menilai.',
+        tab: 'aturan_cabang',
+        action: 'Buka Aturan Cabang'
+      })
+    );
+    // 2. Rubrik yang dipakai cabang tetapi total nilai maksimalnya tidak sama dengan skor awal
+    const usedRubricIds = new Set(competitionRules.filter((r) => r.status !== 'Arsip').map((r) => r.rubricVersionId));
+    rubricVersions
+      .filter((r) => usedRubricIds.has(r.id))
+      .forEach((r) => {
+        const total = r.fields
+          .filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip')
+          .reduce((acc, f) => acc + Number(f.maxScore || 0), 0);
+        if (Math.abs(total - Number(r.startingScore || 100)) > 0.001) {
+          items.push({
+            key: `total-${r.id}`,
+            title: `Total nilai maksimal rubrik "${r.name}" ${total}, seharusnya ${r.startingScore}.`,
+            tab: 'rubrik',
+            action: 'Lihat rubrik'
+          });
         }
       });
-    });
-    return list;
-  }, [assignmentRubric, rubricVersions]);
+    // 3. Kategori aktif yang belum terpetakan ke bidang
+    const unmapped = errorCategories.filter((c) => c.status !== 'Nonaktif' && (!c.fieldId || !fieldById.has(c.fieldId)));
+    if (unmapped.length > 0) {
+      items.push({
+        key: 'unmapped',
+        title: `${unmapped.length} kategori belum terpetakan ke bidang rubrik.`,
+        detail: unmapped
+          .slice(0, 5)
+          .map((c) => `${c.code} ${c.name}`)
+          .join(', ') + (unmapped.length > 5 ? `, +${unmapped.length - 5} lainnya` : ''),
+        tab: 'kategori',
+        action: 'Lihat kategori'
+      });
+    }
+    // 4. Babak berjalan yang punya bidang tanpa hakim
+    const runningIds = new Set(runningStages.map((st) => st.id));
+    assignmentGroups
+      .filter((g) => runningIds.has(g.key) && g.uncoveredFields.length > 0)
+      .forEach((g) =>
+        items.push({
+          key: `uncovered-${g.key}`,
+          title: `${g.title}: bidang ${g.uncoveredFields.join(', ')} belum punya hakim.`,
+          tab: 'hakim',
+          action: 'Buka Penugasan Hakim'
+        })
+      );
+    // 5. Penugasan yang bidangnya dari rubrik lain
+    const otherRubric = assignmentGroups.reduce(
+      (acc, g) =>
+        acc +
+        (g.rubric
+          ? g.items.filter((ja) => {
+              const id = ja.rubricFieldId || ja.judgeFieldId;
+              return Boolean(id) && !g.rubric!.fields.some((f) => f.id === id);
+            }).length
+          : 0),
+      0
+    );
+    if (otherRubric > 0) {
+      items.push({
+        key: 'other-rubric',
+        title: `${otherRubric} penugasan hakim memakai bidang dari rubrik lain.`,
+        tab: 'hakim',
+        action: 'Buka Penugasan Hakim'
+      });
+    }
+    return items;
+  }, [stages, stageParticipations, getActiveRubricForBranch, competitionRules, rubricVersions, errorCategories, fieldById, assignmentGroups]);
 
   // Babak yang dapat dipilih: hanya babak milik cabang terpilih (atau babak umum), tanpa nama kembar.
   const stageOptionsForAssignment = useMemo(() => {
@@ -640,7 +1177,7 @@ export const MasterDataView: React.FC = () => {
   );
 
   // Save Judge Assignment (Branch, Stage, and Field Relations)
-  const handleSaveJudgeAssignment = (e: React.FormEvent) => {
+  const handleSaveJudgeAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
     const availableJudges = users.filter((u) => u.role === 'judge');
     const judgeObj =
@@ -658,11 +1195,12 @@ export const MasterDataView: React.FC = () => {
     const branchObj = cabangList.find((c) => c.name === effectiveBranch);
 
     const selectedFields = availableFieldsForAssignment.filter((f) => assignFieldIds.includes(f.id));
+    if (!assignmentRubric) {
+      setFormError('Cabang ini belum punya rubrik. Tentukan rubriknya di tab Aturan Cabang.');
+      return;
+    }
     if (!assignAllFields && selectedFields.length === 0) {
-      setFeedbackMessage({
-        type: 'error',
-        text: 'Pilih minimal satu bidang penilaian, atau centang "Semua bidang".'
-      });
+      setFormError('Pilih minimal satu bidang penilaian, atau centang "Semua bidang".');
       return;
     }
 
@@ -680,20 +1218,23 @@ export const MasterDataView: React.FC = () => {
 
     const failures: string[] = [];
     let savedCount = 0;
-    requests.forEach((req) => {
-      const res = addJudgeAssignment(req);
+    setIsSaving(true);
+    for (const req of requests) {
+      const res = await addJudgeAssignment(req);
       if (res.success) savedCount += 1;
-      else failures.push(res.message);
-    });
+      else failures.push(friendlyDbError(res.message));
+    }
+    setIsSaving(false);
 
-    setIsAssignJudgeOpen(false);
     if (failures.length > 0) {
-      setFeedbackMessage({
-        type: 'error',
-        text: `${savedCount} penugasan tersimpan, ${failures.length} gagal: ${Array.from(new Set(failures)).join(' ')}`
-      });
+      setFormError(
+        savedCount > 0
+          ? `${savedCount} penugasan tersimpan, ${failures.length} gagal: ${Array.from(new Set(failures)).join(' ')}`
+          : Array.from(new Set(failures)).join(' ')
+      );
       return;
     }
+    setIsAssignJudgeOpen(false);
     const fieldLabel = assignAllFields ? 'semua bidang' : `bidang ${selectedFields.map((f) => f.name).join(', ')}`;
     setFeedbackMessage({
       type: 'success',
@@ -736,6 +1277,37 @@ export const MasterDataView: React.FC = () => {
         </div>
       )}
 
+      {/* Siap lomba? — peringatan saja */}
+      {readinessItems.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-white overflow-hidden" data-testid="readiness-panel">
+          <div className="flex items-center gap-2.5 px-4 py-3 bg-amber-50 border-b border-amber-200 text-[13px] font-bold text-amber-900">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Siap lomba? · {readinessItems.length} hal perlu diperhatikan
+          </div>
+          {readinessItems.map((it, i) => (
+            <div
+              key={it.key}
+              className="flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1.5 px-4 py-3 text-[13px] border-t border-amber-100 first:border-t-0"
+            >
+              <span className="w-[22px] h-[22px] rounded-sm bg-amber-50 text-amber-700 flex items-center justify-center text-xs font-bold shrink-0">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1 basis-[calc(100%-34px)] sm:basis-auto">
+                <p className="font-semibold text-slate-900">{it.title}</p>
+                {it.detail && <div className="text-xs text-slate-500 mt-0.5">{it.detail}</div>}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab(it.tab)}
+                className="ml-[34px] sm:ml-0 inline-flex items-center min-h-10 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
+              >
+                {it.action} →
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Navigasi tab */}
       <Tabs
         ariaLabel="Bagian Master Data"
@@ -744,7 +1316,7 @@ export const MasterDataView: React.FC = () => {
         items={tabs}
       />
 
-      {/* Tab 1: Kategori Kesalahan & Pemetaan Bidang Rubrik */}
+      {/* Tab 1: Kategori kesalahan, dikelompokkan per rubrik */}
       {activeTab === 'kategori' && (
         <div className={`${ui.card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
@@ -762,18 +1334,7 @@ export const MasterDataView: React.FC = () => {
               <Copy className="w-3.5 h-3.5" />
               <span>Salin dari Rubrik Lain</span>
             </button>
-            <button
-              onClick={() => {
-                setEditingCategory(null);
-                setCatName('');
-                setCatCode('');
-                setCatScope('');
-                setCatFieldId(availableRubricFields[0]?.id || '');
-                setCatDeduction(0.5);
-                setIsAddCategoryOpen(true);
-              }}
-              className={ui.btnSmallPrimary}
-            >
+            <button onClick={() => openCategoryForm(null)} className={ui.btnSmallPrimary}>
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Kategori</span>
             </button>
@@ -789,88 +1350,112 @@ export const MasterDataView: React.FC = () => {
                 <th className="px-4 py-2.5 whitespace-nowrap">Bidang</th>
                 <th className="px-4 py-2.5 text-right whitespace-nowrap">Potongan</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-28"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {errorCategories.length === 0 ? (
+            {errorCategories.length === 0 ? (
+              <tbody>
                 <tr>
                   <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
                     Belum ada kategori kesalahan.
                   </td>
                 </tr>
-              ) : (
-                errorCategories.map((cat, idx) => {
-                  const mappedField =
-                    availableRubricFields.find((f) => f.id === cat.fieldId) ||
-                    availableRubricFields.find((f) => {
-                      const fNameCleaned = f.name.toLowerCase().replace(/^bidang\s+/i, '').trim();
-                      const cScopeCleaned = (cat.scope || '').toLowerCase().replace(/^bidang\s+/i, '').trim();
-                      const cNameCleaned = (cat.name || '').toLowerCase().replace(/^bidang\s+/i, '').trim();
-                      return (
-                        (cScopeCleaned && (cScopeCleaned.includes(fNameCleaned) || fNameCleaned.includes(cScopeCleaned))) ||
-                        (cNameCleaned && (cNameCleaned.includes(fNameCleaned) || fNameCleaned.includes(cNameCleaned)))
-                      );
-                    });
-                  return (
-                    <tr key={`${cat.id}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3"><span className={ui.codeChip}>{cat.code}</span></td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{cat.name}</p>
-                      {cat.scope && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{cat.scope}</p>}
-                    </td>
-                    <td data-label="Bidang" className="px-4 py-3">
-                      {mappedField ? (
-                        <span className={ui.grayChip}>{mappedField.name}</span>
-                      ) : (
-                        <StatusPill tone="red">Belum dipetakan</StatusPill>
-                      )}
-                    </td>
-                    <td data-label="Potongan" className="px-4 py-3 text-right tabular-nums font-semibold text-rose-600 whitespace-nowrap">
-                      −{cat.defaultDeduction.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusPill tone={cat.status === 'Aktif' ? 'green' : 'gray'}>{cat.status}</StatusPill>
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => {
-                            setEditingCategory(cat);
-                            setCatName(cat.name);
-                            setCatCode(cat.code);
-                            setCatScope(cat.scope);
-                            setCatFieldId(cat.fieldId || mappedField?.id || '');
-                            setCatDeduction(cat.defaultDeduction);
-                            setIsAddCategoryOpen(true);
-                          }}
-                          className={iconBtn}
-                          title="Ubah kategori"
-                          aria-label={`Ubah kategori ${cat.name}`}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            const res = deleteErrorCategory(cat.id);
-                            setFeedbackMessage({
-                              type: res.success ? 'success' : 'error',
-                              text: res.message
-                            });
-                          }}
-                          className={iconBtnDanger}
-                          title="Hapus kategori"
-                          aria-label={`Hapus kategori ${cat.name}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+              </tbody>
+            ) : (
+              categoryGroups.map((group) => (
+                <tbody key={group.key} className="divide-y divide-slate-100" data-testid="category-group">
+                  <tr>
+                    <td colSpan={6} className="px-5 py-2.5 bg-slate-50">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[13px] font-bold text-slate-800">{group.title}</span>
+                        <span className="text-[13px] text-slate-500">{group.subtitle}</span>
                       </div>
                     </td>
                   </tr>
-                );
-              })
-              )}
-            </tbody>
+                  {group.items.map((cat, idx) => {
+                    const mappedField = cat.fieldId ? fieldById.get(cat.fieldId) : undefined;
+                    const isInactive = cat.status === 'Nonaktif';
+                    return (
+                      <tr key={`${cat.id}-${idx}`} className={`hover:bg-slate-50/70 ${isInactive ? 'text-slate-500' : ''}`}>
+                        <td className="px-5 py-3"><span className={ui.codeChip}>{cat.code}</span></td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-slate-900">{cat.name}</p>
+                          {cat.scope && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{cat.scope}</p>}
+                        </td>
+                        <td data-label="Bidang" className="px-4 py-3">
+                          {mappedField ? (
+                            <span className={ui.grayChip}>{mappedField.name}</span>
+                          ) : (
+                            <span className="text-xs font-semibold text-amber-700" data-testid="category-unmapped">
+                              Belum terpetakan
+                            </span>
+                          )}
+                        </td>
+                        <td data-label="Potongan" className="px-4 py-3 text-right tabular-nums font-semibold text-rose-600 whitespace-nowrap">
+                          −{cat.defaultDeduction.toFixed(2)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusPill tone={isInactive ? 'gray' : 'green'}>{cat.status}</StatusPill>
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => openCategoryForm(cat)}
+                              className={iconBtn}
+                              title="Ubah kategori"
+                              aria-label={`Ubah kategori ${cat.name}`}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() =>
+                                askConfirm({
+                                  title: isInactive ? 'Aktifkan kategori?' : 'Nonaktifkan kategori?',
+                                  description: isInactive ? (
+                                    <>Kategori <strong>{cat.code} · {cat.name}</strong> akan muncul lagi di lembar hakim.</>
+                                  ) : (
+                                    <>Kategori <strong>{cat.code} · {cat.name}</strong> tidak akan muncul lagi di lembar hakim. Nilai yang sudah ada tetap aman.</>
+                                  ),
+                                  confirmLabel: isInactive ? 'Aktifkan' : 'Nonaktifkan',
+                                  variant: 'primary',
+                                  run: () => updateErrorCategory(cat.id, { status: isInactive ? 'Aktif' : 'Nonaktif' })
+                                })
+                              }
+                              className={iconBtn}
+                              title={isInactive ? 'Aktifkan kategori' : 'Nonaktifkan kategori'}
+                              aria-label={isInactive ? `Aktifkan kategori ${cat.name}` : `Nonaktifkan kategori ${cat.name}`}
+                            >
+                              <Power className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() =>
+                                askConfirm({
+                                  title: 'Hapus kategori?',
+                                  description: (
+                                    <>Kategori <strong>{cat.code} · {cat.name}</strong> akan dihapus.</>
+                                  ),
+                                  confirmLabel: 'Hapus',
+                                  variant: 'danger',
+                                  run: () => deleteErrorCategory(cat.id),
+                                  fallback: isInactive
+                                    ? undefined
+                                    : { label: 'Nonaktifkan', run: () => updateErrorCategory(cat.id, { status: 'Nonaktif' }) }
+                                })
+                              }
+                              className={iconBtnDanger}
+                              title="Hapus kategori"
+                              aria-label={`Hapus kategori ${cat.name}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))
+            )}
           </table>
           </TableScroll>
         </div>
@@ -884,20 +1469,7 @@ export const MasterDataView: React.FC = () => {
               <h3 className="text-base font-bold text-slate-900">Rubrik penilaian</h3>
               <p className="text-[13px] text-slate-500 mt-0.5">Rubrik aktif menentukan bidang dan nilai maksimal tiap cabang.</p>
             </div>
-            <button
-              onClick={() => {
-                setNewRubricName('');
-                setNewRubricCode('');
-                setNewRubricBranch(cabangList[0]?.name || '');
-                setNewRubricBranchId(cabangList[0]?.id || '');
-                setNewRubricVersion('1.0');
-                setNewRubricStartingScore(100);
-                setNewRubricOfficialSource('');
-                setNewRubricDescription('');
-                setIsAddRubricOpen(true);
-              }}
-              className={ui.btnPrimary}
-            >
+            <button onClick={() => openRubricForm(null)} className={ui.btnPrimary}>
               <Plus className="w-4 h-4" />
               Buat Rubrik
             </button>
@@ -911,6 +1483,7 @@ export const MasterDataView: React.FC = () => {
               const totalFieldsMax = activeFieldsList.reduce((acc, f) => acc + f.maxScore, 0);
               const isActive = rubric.status === 'Aktif';
               const sortedFields = rubric.fields.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+              const usage = rubricUsage(rubric);
               return (
                 <div key={`${rubric.id}-${idx}`} className={`${ui.card} overflow-hidden`}>
                   <div className="px-5 py-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
@@ -926,40 +1499,45 @@ export const MasterDataView: React.FC = () => {
                         {rubric.branchName}
                         {rubric.officialSource ? ` · ${rubric.officialSource}` : ''}
                       </p>
+                      <p className="text-[13px] text-slate-700 font-semibold mt-0.5" data-testid="rubric-usage">
+                        {usage.branches.length > 0
+                          ? `Dipakai oleh ${usage.branches.join(', ')} · ${usage.sheetCount > 0 ? `${usage.sheetCount} lembar` : 'belum ada lembar'}`
+                          : 'Belum dipakai cabang mana pun'}
+                      </p>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        onClick={() => {
-                          setEditingRubric(rubric);
-                          setEditingField(null);
-                          setFieldName('');
-                          setFieldCode('');
-                          setFieldMaxScore(25);
-                          setFieldMinScore(0);
-                          setFieldWeight(1);
-                          setFieldOrder(rubric.fields.length + 1);
-                          setFieldDescription('');
-                          setIsEditFieldOpen(true);
-                        }}
-                        className={ui.btnSmall}
-                      >
+                      <button onClick={() => openFieldForm(rubric, null)} className={ui.btnSmall}>
                         <Plus className="w-3.5 h-3.5" />
                         Tambah Bidang
                       </button>
                       {!isActive && (
                         <button
-                          onClick={() => {
-                            const res = activateRubricVersion(rubric.id);
-                            setFeedbackMessage({ type: res.success ? 'success' : 'error', text: res.message });
+                          onClick={async () => {
+                            const res = await activateRubricVersion(rubric.id);
+                            setFeedbackMessage({ type: res.success ? 'success' : 'error', text: res.success ? res.message : friendlyDbError(res.message) });
                           }}
                           className={ui.btnSmallPrimary}
                         >
                           Aktifkan
                         </button>
                       )}
+                      <button
+                        onClick={() => openRubricForm(rubric)}
+                        className={iconBtn}
+                        title="Ubah rubrik"
+                        aria-label={`Ubah rubrik ${rubric.name}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
                       {rubric.status !== 'Arsip' && (
                         <button
-                          onClick={() => archiveRubricVersion(rubric.id)}
+                          onClick={async () => {
+                            const res = await archiveRubricVersion(rubric.id);
+                            setFeedbackMessage({
+                              type: res.success ? 'success' : 'error',
+                              text: res.success ? `Rubrik "${rubric.name}" diarsipkan.` : friendlyDbError(res.message)
+                            });
+                          }}
                           className={iconBtn}
                           title="Arsipkan rubrik"
                           aria-label={`Arsipkan rubrik ${rubric.name}`}
@@ -1013,18 +1591,7 @@ export const MasterDataView: React.FC = () => {
                                 <td className="px-5 py-2.5">
                                   <div className="flex items-center justify-end gap-1">
                                     <button
-                                      onClick={() => {
-                                        setEditingRubric(rubric);
-                                        setEditingField(fld);
-                                        setFieldName(fld.name);
-                                        setFieldCode(fld.code);
-                                        setFieldMaxScore(fld.maxScore);
-                                        setFieldMinScore(fld.minScore || 0);
-                                        setFieldWeight(fld.weight ?? 1);
-                                        setFieldOrder(fld.order || 1);
-                                        setFieldDescription(fld.description || '');
-                                        setIsEditFieldOpen(true);
-                                      }}
+                                      onClick={() => openFieldForm(rubric, fld)}
                                       className={iconBtn}
                                       title="Ubah bidang"
                                       aria-label={`Ubah bidang ${fld.name}`}
@@ -1032,7 +1599,7 @@ export const MasterDataView: React.FC = () => {
                                       <Pencil className="w-4 h-4" />
                                     </button>
                                     <button
-                                      onClick={() => handleToggleOrRemoveField(rubric, fld, 'toggle')}
+                                      onClick={() => void handleToggleOrRemoveField(rubric, fld, 'toggle')}
                                       className={iconBtn}
                                       title={isInactive ? 'Aktifkan bidang' : 'Nonaktifkan bidang'}
                                       aria-label={isInactive ? `Aktifkan bidang ${fld.name}` : `Nonaktifkan bidang ${fld.name}`}
@@ -1069,7 +1636,7 @@ export const MasterDataView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 3: Aturan Cabang & Tie-Break Dinamis (P0) */}
+      {/* Tab 3: Aturan Cabang — rubrik resmi tiap cabang & urutan penentu bila seri */}
       {activeTab === 'aturan_cabang' && (
         <div className={`${ui.card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
@@ -1077,24 +1644,7 @@ export const MasterDataView: React.FC = () => {
               <h3 className="text-base font-bold text-slate-900">Aturan cabang</h3>
               <p className="text-[13px] text-slate-500 mt-0.5">Urutan penentu peringkat bila nilai sama.</p>
             </div>
-            <button
-              onClick={() => {
-                setEditingRule(null);
-                setRuleBranchName(cabangList[0]?.name || '');
-                const defaultRubric = rubricVersions[0];
-                setRuleRubricId(defaultRubric?.id || '');
-                const defaultTieBreak = defaultRubric?.fields?.length
-                  ? ['total', ...defaultRubric.fields.map((f) => f.name)]
-                  : ['total'];
-                setRuleTieBreakList(defaultTieBreak);
-                setRuleQuotaPenyisihan(3);
-                setRuleQuotaFinal(3);
-                setRuleOfficialSource('');
-                setRuleIsVerified(true);
-                setIsEditRuleOpen(true);
-              }}
-              className={ui.btnSmallPrimary}
-            >
+            <button onClick={() => openRuleForm(null)} className={ui.btnSmallPrimary}>
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Aturan Cabang</span>
             </button>
@@ -1105,8 +1655,8 @@ export const MasterDataView: React.FC = () => {
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
                 <th className="px-5 py-2.5">Cabang</th>
+                <th className="px-4 py-2.5">Rubrik</th>
                 <th className="px-4 py-2.5">Urutan penentu bila seri</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Kuota lolos</th>
                 <th className="px-4 py-2.5">Sumber</th>
                 <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
               </tr>
@@ -1120,30 +1670,29 @@ export const MasterDataView: React.FC = () => {
                 </tr>
               ) : (
                 competitionRules.map((rule, idx) => {
-                  const branchStages = stages.filter(
-                    (s) =>
-                      (rule.branchId && s.branchId === rule.branchId) ||
-                      s.branchName === rule.branchName ||
-                      s.branchName.toLowerCase().includes(rule.branchName.toLowerCase()) ||
-                      rule.branchName.toLowerCase().includes(s.branchName.toLowerCase())
-                  );
-                  const resolvedQuotas: Record<string, number> = {
-                    ...(rule.quotaPerStage || {})
-                  };
-                  branchStages.forEach((bs) => {
-                    resolvedQuotas[bs.name] = bs.qualificationQuota;
-                  });
-
+                  const ruleRubric = rubricVersions.find((r) => r.id === rule.rubricVersionId);
+                  const ruleBranch = cabangList.find((c) => c.id === rule.branchId || c.name === rule.branchName);
+                  const otherBranchRubric =
+                    ruleRubric && ruleBranch && ruleRubric.branchId && ruleRubric.branchId !== ruleBranch.id;
                   return (
                     <tr key={`${rule.id}-${idx}`} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3 font-semibold text-slate-900">{rule.branchName}</td>
+                      <td data-label="Rubrik" className="px-4 py-3" data-testid="rule-rubric">
+                        {ruleRubric ? (
+                          <>
+                            <span className="font-semibold text-slate-900">{ruleRubric.name}</span>
+                            {otherBranchRubric && (
+                              <span className="block text-xs font-semibold text-amber-700 mt-0.5">
+                                Rubrik milik cabang {ruleRubric.branchName}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-xs font-semibold text-amber-700">Belum ada rubrik</span>
+                        )}
+                      </td>
                       <td data-label="Urutan penentu bila seri" className="px-4 py-3 text-slate-700">
                         {rule.tieBreakOrder.map((crit) => (crit === 'total' ? 'Nilai total' : crit)).join(' → ')}
-                      </td>
-                      <td data-label="Kuota lolos" className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                        {Object.entries(resolvedQuotas)
-                          .map(([stg, q]) => `${stg} ${q}`)
-                          .join(' · ')}
                       </td>
                       <td data-label="Sumber" className="px-4 py-3">
                         <p className="text-slate-700">{rule.officialSource || 'Standar'}</p>
@@ -1154,17 +1703,7 @@ export const MasterDataView: React.FC = () => {
                       <td className="px-5 py-3">
                         <div className="flex items-center justify-end gap-1">
                           <button
-                            onClick={() => {
-                              setEditingRule(rule);
-                              setRuleBranchName(rule.branchName);
-                              setRuleRubricId(rule.rubricVersionId);
-                              setRuleTieBreakList(rule.tieBreakOrder.length > 0 ? rule.tieBreakOrder : ['total']);
-                              setRuleQuotaPenyisihan(resolvedQuotas['Penyisihan'] || 3);
-                              setRuleQuotaFinal(resolvedQuotas['Final'] || 3);
-                              setRuleOfficialSource(rule.officialSource || '');
-                              setRuleIsVerified(Boolean(rule.isVerifiedOfficial));
-                              setIsEditRuleOpen(true);
-                            }}
+                            onClick={() => openRuleForm(rule)}
                             className={iconBtn}
                             title="Ubah aturan"
                             aria-label={`Ubah aturan ${rule.branchName}`}
@@ -1172,13 +1711,20 @@ export const MasterDataView: React.FC = () => {
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => {
-                              const res = deleteCompetitionRule(rule.id);
-                              setFeedbackMessage({
-                                type: res.success ? 'success' : 'error',
-                                text: res.message
-                              });
-                            }}
+                            onClick={() =>
+                              askConfirm({
+                                title: 'Hapus aturan cabang?',
+                                description: (
+                                  <>
+                                    Aturan cabang <strong>{rule.branchName}</strong> akan dihapus. Tanpa aturan, cabang ini
+                                    belum punya rubrik sampai aturannya dibuat lagi.
+                                  </>
+                                ),
+                                confirmLabel: 'Hapus',
+                                variant: 'danger',
+                                run: () => deleteCompetitionRule(rule.id)
+                              })
+                            }
                             className={iconBtnDanger}
                             title="Hapus aturan"
                             aria-label={`Hapus aturan ${rule.branchName}`}
@@ -1319,10 +1865,19 @@ export const MasterDataView: React.FC = () => {
                                   <button
                                     type="button"
                                     disabled={locked}
-                                    onClick={() => {
-                                      const res = deleteStage(stg.id);
-                                      setFeedbackMessage({ type: res.success ? 'success' : 'error', text: res.message });
-                                    }}
+                                    onClick={() =>
+                                      askConfirm({
+                                        title: 'Hapus babak?',
+                                        description: (
+                                          <>
+                                            Babak <strong>{stg.name}</strong> ({stg.branchName}) akan dihapus.
+                                          </>
+                                        ),
+                                        confirmLabel: 'Hapus',
+                                        variant: 'danger',
+                                        run: () => deleteStage(stg.id)
+                                      })
+                                    }
                                     title={locked ? 'Babak yang sudah disahkan tidak dapat dihapus' : 'Hapus babak'}
                                     aria-label={`Hapus babak ${stg.name}`}
                                     className="w-8 h-8 inline-flex items-center justify-center rounded-sm text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -1355,7 +1910,7 @@ export const MasterDataView: React.FC = () => {
         <div className={`${ui.card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
             <h3 className="text-base font-bold text-slate-900">Cabang &amp; golongan</h3>
-            <button onClick={() => setIsAddGenericOpen(true)} className={ui.btnPrimary}>
+            <button onClick={() => openCabangForm(null)} className={ui.btnPrimary}>
               <Plus className="w-4 h-4" />
               Tambah Cabang
             </button>
@@ -1389,18 +1944,39 @@ export const MasterDataView: React.FC = () => {
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
                     <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => updateCabang(item.id, { status: item.status === 'Aktif' ? 'Nonaktif' : 'Aktif' })}
-                        className="inline-flex items-center min-h-8 -my-1 px-1 rounded-md hover:bg-slate-100 cursor-pointer"
-                        title={item.status === 'Aktif' ? 'Klik untuk menonaktifkan cabang' : 'Klik untuk mengaktifkan cabang'}
-                        aria-label={`Status ${item.name}: ${item.status}. Klik untuk mengubah`}
-                      >
-                        <StatusPill tone={item.status === 'Aktif' ? 'green' : 'gray'}>{item.status}</StatusPill>
-                      </button>
+                      <StatusPill tone={item.status === 'Aktif' ? 'green' : 'gray'}>{item.status}</StatusPill>
                     </td>
                     <td className="px-5 py-3">
-                      <div className="flex justify-end">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => openCabangForm(item)}
+                          className={iconBtn}
+                          title="Ubah cabang"
+                          aria-label={`Ubah cabang ${item.name}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            const activate = item.status !== 'Aktif';
+                            askConfirm({
+                              title: activate ? 'Aktifkan cabang?' : 'Nonaktifkan cabang?',
+                              description: activate ? (
+                                <>Cabang <strong>{item.name}</strong> akan muncul lagi di pilihan.</>
+                              ) : (
+                                <>Cabang <strong>{item.name}</strong> tidak muncul di pilihan baru. Data yang sudah ada tetap aman.</>
+                              ),
+                              confirmLabel: activate ? 'Aktifkan' : 'Nonaktifkan',
+                              variant: 'primary',
+                              run: () => updateCabang(item.id, { status: activate ? 'Aktif' : 'Nonaktif' })
+                            });
+                          }}
+                          className={iconBtn}
+                          title={item.status === 'Aktif' ? 'Nonaktifkan cabang' : 'Aktifkan cabang'}
+                          aria-label={item.status === 'Aktif' ? `Nonaktifkan cabang ${item.name}` : `Aktifkan cabang ${item.name}`}
+                        >
+                          <Power className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => handleDeleteMasterItem('cabang', item)}
                           className={iconBtnDanger}
@@ -1450,42 +2026,108 @@ export const MasterDataView: React.FC = () => {
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
               <tr>
                 <th className="px-5 py-2.5">Hakim</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Babak</th>
-                <th className="px-4 py-2.5">Cabang</th>
                 <th className="px-4 py-2.5">Bidang</th>
-                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {judgeAssignments.length === 0 ? (
+            {assignmentGroups.length === 0 ? (
+              <tbody>
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-slate-500">
+                  <td colSpan={3} className="px-5 py-12 text-center text-slate-500">
                     Belum ada penugasan hakim.
                   </td>
                 </tr>
-              ) : (
-                judgeAssignments.map((ja, idx) => (
-                  <tr key={`${ja.id}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3 font-semibold text-slate-900">{ja.judgeName}</td>
-                    <td data-label="Babak" className="px-4 py-3 text-slate-700">{ja.stageName}</td>
-                    <td data-label="Cabang" className="px-4 py-3 text-slate-700">{ja.branchName}</td>
-                    <td data-label="Bidang" className="px-4 py-3"><span className={ui.grayChip}>{ja.judgeField}</span></td>
-                    <td className="px-5 py-3">
-                      <div className="flex justify-end">
-                        <button
-                          onClick={() => removeJudgeAssignment(ja.id)}
-                          className={iconBtnDanger}
-                          title="Hapus penugasan"
-                          aria-label={`Hapus penugasan ${ja.judgeName}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+              </tbody>
+            ) : (
+              assignmentGroups.map((group) => (
+                <tbody key={group.key} className="divide-y divide-slate-100" data-testid="assignment-group">
+                  <tr>
+                    <td colSpan={3} className="px-5 py-2.5 bg-slate-50">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <span className="text-[13px] font-bold text-slate-800">{group.title}</span>
+                        {group.rubric ? (
+                          <span className="text-[13px] text-slate-500">{group.rubric.name}</span>
+                        ) : (
+                          <span className="text-xs font-semibold text-amber-700">Belum ada rubrik</span>
+                        )}
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
+                  {group.items.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-5 py-3 text-[13px] text-slate-500">Belum ada hakim.</td>
+                    </tr>
+                  )}
+                  {group.items.map((ja, idx) => {
+                    const fieldId = ja.rubricFieldId || ja.judgeFieldId;
+                    const fromOtherRubric =
+                      Boolean(group.rubric && fieldId) && !group.rubric!.fields.some((f) => f.id === fieldId);
+                    const fieldName = (fieldId && fieldById.get(fieldId)?.name) || ja.judgeField;
+                    return (
+                      <tr key={`${ja.id}-${idx}`} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3 font-semibold text-slate-900">{ja.judgeName}</td>
+                        <td data-label="Bidang" className="px-4 py-3">
+                          <span className={ui.grayChip}>{fieldName}</span>
+                          {fromOtherRubric && (
+                            <span className="ml-2 text-xs font-semibold text-amber-700" data-testid="assignment-other-rubric">
+                              Bidang dari rubrik lain
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            {group.rubric && (
+                              <button
+                                onClick={() => {
+                                  setFormError('');
+                                  setEditAssignment({
+                                    ja,
+                                    rubric: group.rubric!,
+                                    fieldId: fromOtherRubric ? '' : fieldId || ''
+                                  });
+                                }}
+                                className={iconBtn}
+                                title="Ubah bidang"
+                                aria-label={`Ubah bidang ${ja.judgeName}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() =>
+                                askConfirm({
+                                  title: 'Hapus penugasan?',
+                                  description: (
+                                    <>
+                                      Penugasan <strong>{ja.judgeName}</strong> ({fieldName}, {group.title}) akan dihapus.
+                                    </>
+                                  ),
+                                  confirmLabel: 'Hapus',
+                                  variant: 'danger',
+                                  run: () => removeJudgeAssignment(ja.id)
+                                })
+                              }
+                              className={iconBtnDanger}
+                              title="Hapus penugasan"
+                              aria-label={`Hapus penugasan ${ja.judgeName}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {group.uncoveredFields.length > 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-5 py-2.5 text-xs font-semibold text-amber-700" data-testid="assignment-uncovered">
+                        Bidang {group.uncoveredFields.join(', ')} belum punya hakim.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              ))
+            )}
           </table>
           </TableScroll>
         </div>
@@ -1502,6 +2144,7 @@ export const MasterDataView: React.FC = () => {
         isOpen={isAddCategoryOpen}
         onClose={() => setIsAddCategoryOpen(false)}
         title={editingCategory ? 'Edit Kategori Kesalahan' : 'Tambah Kategori Kesalahan'}
+        isBusy={isSaving}
         size="sm"
         footer={
           <>
@@ -1515,25 +2158,47 @@ export const MasterDataView: React.FC = () => {
             <button
               type="submit"
               form="master-category-form"
+              disabled={isSaving}
               className={ui.btnPrimary}
             >
-              Simpan Kategori
+              {catLockedCount > 0 &&
+              editingCategory &&
+              (Math.round(Number(catDeduction) * 100) !== Math.round(editingCategory.defaultDeduction * 100) ||
+                catFieldId !== (editingCategory.fieldId || ''))
+                ? 'Lanjut ke Revisi'
+                : 'Simpan Kategori'}
             </button>
           </>
         }
       >
         <form id="master-category-form" onSubmit={handleSaveCategory} className="space-y-4">
+          {catLockedCount > 0 && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" data-testid="category-locked-note">
+              <p className="font-bold flex items-center gap-1">
+                <Lock className="w-3.5 h-3.5" /> Dipakai {catLockedCount} lembar terkunci
+              </p>
+              <p className="mt-0.5">
+                Nama dan cakupan bisa langsung disimpan. Perubahan potongan atau bidang dilakukan lewat <b>Revisi</b> agar
+                nilai lembar yang sudah dikunci dihitung ulang dengan tercatat.
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={ui.label}>Kode kategori</label>
               <input
                 type="text"
                 value={catCode}
-                onChange={(e) => setCatCode(e.target.value)}
+                onChange={(e) => {
+                  setCatCode(e.target.value);
+                  setCodeTouched(true);
+                }}
                 required
-                placeholder="Mis. MKH"
+                disabled={catLockedCount > 0}
+                placeholder="Mis. TJW-01"
                 className={`${ui.input} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
               />
+              <p className="text-xs text-slate-500 mt-1">Terisi otomatis dari bidang; boleh diubah.</p>
             </div>
             <div>
               <label className={ui.label}>
@@ -1564,28 +2229,56 @@ export const MasterDataView: React.FC = () => {
             />
           </div>
 
-          {/* P0 Relational Mapping: FieldId */}
-          <div>
-            <label className={`${ui.label} flex items-center gap-1.5`}>
-              <span>Bidang rubrik</span>
-              <span className="text-rose-500 font-bold">*</span>
-            </label>
-            <select
-              value={catFieldId}
-              onChange={(e) => setCatFieldId(e.target.value)}
-              required
-              className={ui.input}
-            >
-              <option value="">Pilih bidang</option>
-              {availableRubricFields.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name} ({f.code}) — {f.rubricName}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-slate-500 mt-1">
-              Potongan kategori ini mengurangi nilai bidang yang dipilih.
-            </p>
+          {/* Rubrik dulu, lalu bidangnya dari rubrik itu saja */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={ui.label}>
+                Rubrik <span className={ui.required}>*</span>
+              </label>
+              <select
+                value={catRubricId}
+                onChange={(e) => {
+                  setCatRubricId(e.target.value);
+                  setCatFieldId('');
+                }}
+                required
+                disabled={catLockedCount > 0}
+                className={ui.input}
+                data-testid="category-rubric-select"
+              >
+                <option value="">Pilih rubrik</option>
+                {rubricVersions
+                  .filter((r) => r.status !== 'Arsip' || r.id === catRubricId)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>
+                Bidang <span className={ui.required}>*</span>
+              </label>
+              <select
+                value={catFieldId}
+                onChange={(e) => {
+                  setCatFieldId(e.target.value);
+                  if (!codeTouched && !editingCategory) setCatCode(suggestCategoryCode(e.target.value));
+                }}
+                required
+                disabled={!catRubricId}
+                className={ui.input}
+                data-testid="category-field-select"
+              >
+                <option value="">{catRubricId ? 'Pilih bidang' : 'Pilih rubrik dulu'}</option>
+                {catRubricFields.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} ({f.code})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -1598,14 +2291,177 @@ export const MasterDataView: React.FC = () => {
               placeholder="Rincian kesalahan tajwid, waqf, dll..."
             />
           </div>
+          {editingCategory && catLockedCount === 0 && draftSheetsUsingCategory(editingCategory.id) > 0 && (
+            <p className="text-xs font-semibold text-amber-700" data-testid="running-change-warning">
+              Kategori ini dipakai {draftSheetsUsingCategory(editingCategory.id)} lembar yang belum dikunci. Perubahan potongan akan
+              menghitung ulang nilainya.
+            </p>
+          )}
+          {formError && (
+            <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+              {formError}
+            </div>
+          )}
         </form>
       </Modal>
+
+      {/* v1.4.0 Revisi kategori yang sudah dipakai lembar terkunci */}
+      {revision && (() => {
+        const pv = revision.preview;
+        const impact = pv.impact || [];
+        const shown = impact.slice(0, 8);
+        const changedCount = pv.changedParticipants ?? impact.length;
+        const fmt = (v: number | null | undefined) => (typeof v === 'number' ? v.toFixed(2) : '–');
+        const fieldChanged = Boolean(revision.newFieldId) && pv.newField !== pv.oldField;
+        const rubricName = rubricOfField(revision.category.fieldId)?.name;
+        const canApply = revisionReason.trim().length >= 10 && revisionAck && !isSaving;
+        return (
+          <Modal
+            isOpen
+            onClose={() => {
+              if (!isSaving) setRevision(null);
+            }}
+            title={`Revisi kategori ${revision.category.code} · ${revision.category.name}`}
+            subtitle={rubricName}
+            isBusy={isSaving}
+            size="md"
+            footer={
+              <>
+                <button type="button" onClick={() => setRevision(null)} className={ui.btnSecondary} disabled={isSaving}>
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplyRevision}
+                  disabled={!canApply}
+                  className={ui.btnPrimary}
+                  data-testid="apply-category-revision"
+                >
+                  Terapkan Revisi
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-4 text-[13px]" data-testid="category-revision-modal">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-md border border-slate-200 px-3 py-2">
+                  <p className="text-xs text-slate-500">Potongan sekarang</p>
+                  <p className="font-bold text-rose-600 tabular-nums">−{fmt(pv.oldDeduction)}</p>
+                  {fieldChanged && <p className="text-xs text-slate-500 mt-0.5">Bidang {pv.oldField || '–'}</p>}
+                </div>
+                <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2">
+                  <p className="text-xs text-emerald-800">Potongan baru</p>
+                  <p className="font-bold text-rose-600 tabular-nums">−{fmt(pv.newDeduction)}</p>
+                  {fieldChanged && <p className="text-xs text-emerald-800 mt-0.5">Bidang {pv.newField || '–'}</p>}
+                </div>
+              </div>
+
+              <label className="block">
+                <span className={ui.label}>
+                  Alasan revisi <span className={ui.required}>*</span>
+                </span>
+                <textarea
+                  rows={2}
+                  value={revisionReason}
+                  onChange={(e) => setRevisionReason(e.target.value)}
+                  className={ui.textarea}
+                  placeholder="Mis. keputusan pleno dewan hakim"
+                  data-testid="category-revision-reason"
+                />
+                <span className="block text-xs text-slate-500 mt-1">Tercatat di Log Aktivitas.</span>
+              </label>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.05em] text-slate-500 mb-1.5">
+                  Dampak · {changedCount} peserta, {pv.recalculatedSheets ?? 0} lembar
+                </p>
+                {impact.length === 0 ? (
+                  <p className="text-xs text-slate-500">Tidak ada nilai peserta yang berubah.</p>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 overflow-hidden">
+                    <TableScroll>
+                      <table className="w-full text-left">
+                        <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                          <tr>
+                            <th className="px-3 py-2">No.</th>
+                            <th className="px-3 py-2">Peserta</th>
+                            <th className="px-3 py-2">Babak</th>
+                            <th className="px-3 py-2 text-center">Nilai lama</th>
+                            <th className="px-3 py-2 text-center">Nilai baru</th>
+                            <th className="px-3 py-2 text-center">Selisih</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {shown.map((r) => {
+                            const diff = typeof r.newScore === 'number' && typeof r.oldScore === 'number' ? r.newScore - r.oldScore : null;
+                            return (
+                              <tr key={`${r.stageId}-${r.participantId}`} className="border-t border-slate-100">
+                                <td className="px-3 py-2">
+                                  <span className="font-mono font-bold text-emerald-800">{r.lotteryNumber || '–'}</span>
+                                </td>
+                                <td className="px-3 py-2 font-semibold text-slate-900">{r.participantName}</td>
+                                <td className="px-3 py-2 text-slate-600">{r.stageName}</td>
+                                <td className="px-3 py-2 text-center tabular-nums">{fmt(r.oldScore)}</td>
+                                <td className="px-3 py-2 text-center tabular-nums font-bold text-slate-900">{fmt(r.newScore)}</td>
+                                <td
+                                  className={`px-3 py-2 text-center tabular-nums font-semibold ${
+                                    diff !== null && diff < 0 ? 'text-rose-600' : 'text-emerald-700'
+                                  }`}
+                                >
+                                  {diff === null ? '–' : `${diff > 0 ? '+' : ''}${diff.toFixed(2)}`}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </TableScroll>
+                    {(impact.length > shown.length || (pv.rankChanges ?? 0) > 0) && (
+                      <p className="px-3 py-2 text-xs text-slate-500 border-t border-slate-100">
+                        {[
+                          impact.length > shown.length ? `dan ${impact.length - shown.length} peserta lainnya` : '',
+                          (pv.rankChanges ?? 0) > 0 ? `${pv.rankChanges} peringkat bergeser` : ''
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                Babak yang sudah disahkan tidak ikut berubah. Untuk mengubah hasil babak yang sudah disahkan, pakai <b>Revisi Hasil</b> di
+                Hasil &amp; Kelulusan.
+              </div>
+
+              <label className="flex items-start gap-2 font-semibold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={revisionAck}
+                  onChange={(e) => setRevisionAck(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-emerald-700"
+                  data-testid="category-revision-ack"
+                />
+                <span>Saya memahami nilai {changedCount} peserta akan dihitung ulang.</span>
+              </label>
+
+              {revisionError && (
+                <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert">
+                  {revisionError}
+                </div>
+              )}
+            </div>
+          </Modal>
+        );
+      })()}
 
       {/* Add New Rubric Version Modal */}
       <Modal
         isOpen={isAddRubricOpen}
         onClose={() => setIsAddRubricOpen(false)}
-        title="Buat Rubrik Baru"
+        title={editingRubricMeta ? 'Ubah Rubrik' : 'Buat Rubrik Baru'}
+        isBusy={isSaving}
         size="md"
         footer={
           <>
@@ -1619,9 +2475,10 @@ export const MasterDataView: React.FC = () => {
             <button
               type="submit"
               form="master-rubric-form"
+              disabled={isSaving}
               className={ui.btnPrimary}
             >
-              Simpan Rubrik
+              {editingRubricMeta ? 'Simpan Perubahan' : 'Simpan Rubrik'}
             </button>
           </>
         }
@@ -1633,11 +2490,16 @@ export const MasterDataView: React.FC = () => {
               <input
                 type="text"
                 value={newRubricCode}
-                onChange={(e) => setNewRubricCode(e.target.value)}
+                onChange={(e) => {
+                  setNewRubricCode(e.target.value);
+                  setCodeTouched(true);
+                }}
                 required
-                placeholder="Mis. RUBRIC-TLW-2026"
+                placeholder="Mis. RBR-TLW-DWS"
                 className={`${ui.input} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
+                data-testid="rubric-code-input"
               />
+              <p className="text-xs text-slate-500 mt-1">Terisi otomatis dari nama; boleh diubah.</p>
             </div>
             <div>
               <label className={ui.label}>Versi</label>
@@ -1657,7 +2519,17 @@ export const MasterDataView: React.FC = () => {
             <input
               type="text"
               value={newRubricName}
-              onChange={(e) => setNewRubricName(e.target.value)}
+              onChange={(e) => {
+                setNewRubricName(e.target.value);
+                if (!codeTouched)
+                  setNewRubricCode(
+                    generateCode(
+                      e.target.value,
+                      rubricVersions.filter((r) => r.id !== editingRubricMeta?.id).map((r) => r.code)
+                    )
+                  );
+              }}
+              data-testid="rubric-name-input"
               required
               placeholder="Mis. Rubrik Resmi Seni Baca Al-Qur'an"
               className={ui.input}
@@ -1665,10 +2537,14 @@ export const MasterDataView: React.FC = () => {
           </div>
 
           <div>
-            <label className={ui.label}>Cabang</label>
+            <label className={ui.label}>
+              Cabang <span className={ui.required}>*</span>
+            </label>
             {cabangList.length > 0 ? (
               <select
                 value={newRubricBranch}
+                disabled={Boolean(editingRubricMeta) && editingRubricLockedSheets > 0}
+                data-testid="rubric-branch-select"
                 onChange={(e) => {
                   const val = e.target.value;
                   setNewRubricBranch(val);
@@ -1695,6 +2571,11 @@ export const MasterDataView: React.FC = () => {
                 className={ui.input}
               />
             )}
+            {editingRubricMeta && editingRubricLockedSheets > 0 && (
+              <p className="text-xs text-slate-500 mt-1" data-testid="rubric-branch-locked">
+                Cabang tidak bisa diubah karena rubrik ini sudah dipakai {editingRubricLockedSheets} lembar terkunci.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1704,6 +2585,7 @@ export const MasterDataView: React.FC = () => {
                 type="number"
                 value={newRubricStartingScore}
                 onChange={(e) => setNewRubricStartingScore(Number(e.target.value))}
+                disabled={Boolean(editingRubricMeta) && editingRubricLockedSheets > 0}
                 required
                 className={`${ui.input} tabular-nums`}
               />
@@ -1719,6 +2601,11 @@ export const MasterDataView: React.FC = () => {
               />
             </div>
           </div>
+          {formError && (
+            <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+              {formError}
+            </div>
+          )}
         </form>
       </Modal>
 
@@ -1741,6 +2628,7 @@ export const MasterDataView: React.FC = () => {
               <button
                 type="submit"
                 form="master-field-form"
+                disabled={isSaving}
                 className={ui.btnPrimary}
               >
                 {editingField ? 'Simpan Perubahan' : 'Tambah Bidang'}
@@ -1756,7 +2644,17 @@ export const MasterDataView: React.FC = () => {
               <input
                 type="text"
                 value={fieldName}
-                onChange={(e) => setFieldName(e.target.value)}
+                onChange={(e) => {
+                  setFieldName(e.target.value);
+                  if (!codeTouched && editingRubric)
+                    setFieldCode(
+                      generateCode(
+                        e.target.value,
+                        editingRubric.fields.filter((f) => f.id !== editingField?.id).map((f) => f.code),
+                        1
+                      )
+                    );
+                }}
                 required
                 placeholder="Mis. Tajwid"
                 className={ui.input}
@@ -1769,7 +2667,10 @@ export const MasterDataView: React.FC = () => {
                 <input
                   type="text"
                   value={fieldCode}
-                  onChange={(e) => setFieldCode(e.target.value)}
+                  onChange={(e) => {
+                    setFieldCode(e.target.value);
+                    setCodeTouched(true);
+                  }}
                   required
                   placeholder="Mis. TJW"
                   className={`${ui.input} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
@@ -1836,6 +2737,16 @@ export const MasterDataView: React.FC = () => {
                 className={ui.textarea}
               />
             </div>
+            {editingRubric && draftSheetsUsingRubric(editingRubric.id) > 0 && (
+              <p className="sm:col-span-6 sm:order-last text-xs font-semibold text-amber-700" data-testid="running-change-warning">
+                Rubrik ini dipakai {draftSheetsUsingRubric(editingRubric.id)} lembar yang belum dikunci. Perubahan nilai maksimal atau bobot akan menghitung ulang nilainya.
+              </p>
+            )}
+            {formError && (
+              <div className="sm:col-span-6 sm:order-last px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+                {formError}
+              </div>
+            )}
           </form>
         </Modal>
       )}
@@ -1858,6 +2769,7 @@ export const MasterDataView: React.FC = () => {
             <button
               type="submit"
               form="master-rule-form"
+              disabled={isSaving}
               className={ui.btnPrimary}
             >
               Simpan Aturan
@@ -1874,7 +2786,12 @@ export const MasterDataView: React.FC = () => {
             {cabangList.length > 0 ? (
               <select
                 value={ruleBranchName}
-                onChange={(e) => setRuleBranchName(e.target.value)}
+                onChange={(e) => {
+                  setRuleBranchName(e.target.value);
+                  const nextBranch = cabangList.find((c) => c.name === e.target.value);
+                  const current = rubricVersions.find((r) => r.id === ruleRubricId);
+                  if (current?.branchId && nextBranch && current.branchId !== nextBranch.id) setRuleRubricId('');
+                }}
                 required
                 className={ui.input}
               >
@@ -1915,9 +2832,10 @@ export const MasterDataView: React.FC = () => {
               className={ui.input}
             >
               <option value="">— Pilih rubrik —</option>
-              {rubricVersions.map((r) => (
+              {rubricOptionsForRule.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({r.status})
+                  {r.name}
+                  {r.status === 'Arsip' ? ' (Arsip)' : ''}
                 </option>
               ))}
             </select>
@@ -1937,8 +2855,7 @@ export const MasterDataView: React.FC = () => {
                   const selectedRubric = rubricVersions.find((r) => r.id === ruleRubricId);
                   const candidateFields = [
                     'total',
-                    ...(selectedRubric?.fields?.map((f) => f.name) ||
-                      availableRubricFields.map((f) => f.name))
+                    ...(selectedRubric?.fields?.map((f) => f.name) || [])
                   ];
                   const nextUnused = candidateFields.find((cf) => !ruleTieBreakList.includes(cf)) || candidateFields[0] || 'total';
                   setRuleTieBreakList((prev) => [...prev, nextUnused]);
@@ -1957,7 +2874,6 @@ export const MasterDataView: React.FC = () => {
                   new Set([
                     'total',
                     ...(selectedRubric?.fields?.map((f) => f.name) || []),
-                    ...availableRubricFields.map((f) => f.name),
                     ...ruleTieBreakList
                   ])
                 ).filter(Boolean);
@@ -2007,33 +2923,8 @@ export const MasterDataView: React.FC = () => {
 
           <div className={ui.sectionTitle}>
             <span className={ui.sectionNumber}>2</span>
-            Kuota dan sumber aturan
+            Sumber aturan
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 -mt-2">
-            <div>
-              <label className={ui.label}>Kuota lolos penyisihan</label>
-              <input
-                type="number"
-                min={1}
-                value={ruleQuotaPenyisihan}
-                onChange={(e) => setRuleQuotaPenyisihan(Number(e.target.value))}
-                required
-                className={`${ui.input} tabular-nums`}
-              />
-            </div>
-            <div>
-              <label className={ui.label}>Kuota juara final</label>
-              <input
-                type="number"
-                min={1}
-                value={ruleQuotaFinal}
-                onChange={(e) => setRuleQuotaFinal(Number(e.target.value))}
-                required
-                className={`${ui.input} tabular-nums`}
-              />
-            </div>
-          </div>
-
           <div>
             <label className={ui.label}>Sumber regulasi</label>
             <input
@@ -2057,6 +2948,16 @@ export const MasterDataView: React.FC = () => {
               Regulasi resmi terverifikasi LPTQ
             </label>
           </div>
+          {editingRule && ruleRubricId && ruleRubricId !== editingRule.rubricVersionId && sheetsInBranch(ruleBranchName) > 0 && (
+            <p className="text-xs font-semibold text-amber-700" data-testid="running-change-warning">
+              `Babak cabang ini sudah punya ${sheetsInBranch(ruleBranchName)} lembar penilaian. Lembar yang sudah dibuat tetap memakai rubrik lama; hanya lembar baru yang memakai rubrik ini.`
+            </p>
+          )}
+          {formError && (
+            <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+              {formError}
+            </div>
+          )}
         </form>
       </Modal>
 
@@ -2079,6 +2980,7 @@ export const MasterDataView: React.FC = () => {
               type="submit"
               form="master-stage-form"
               data-testid="save-stage-btn"
+              disabled={isSaving}
               className={ui.btnPrimary}
             >
               Simpan Babak
@@ -2266,7 +3168,8 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isAddGenericOpen}
         onClose={() => setIsAddGenericOpen(false)}
-        title="Tambah Cabang"
+        title={editingCabangId ? 'Ubah Cabang' : 'Tambah Cabang'}
+        isBusy={isSaving}
         size="sm"
         footer={
           <>
@@ -2280,6 +3183,7 @@ export const MasterDataView: React.FC = () => {
             <button
               type="submit"
               form="master-generic-form"
+              disabled={isSaving}
               className={ui.btnPrimary}
             >
               Simpan
@@ -2293,23 +3197,43 @@ export const MasterDataView: React.FC = () => {
             <input
               type="text"
               value={genericCode}
-              onChange={(e) => setGenericCode(e.target.value)}
+              onChange={(e) => {
+                setGenericCode(e.target.value);
+                setCodeTouched(true);
+              }}
               required
-              placeholder="Mis. TLW-PI"
+              placeholder="Mis. TLW-DWS-PTR"
               className={`${ui.input} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
+              data-testid="cabang-code-input"
             />
+            <p className="text-xs text-slate-500 mt-1">Terisi otomatis dari nama; boleh diubah.</p>
           </div>
           <div>
             <label className={ui.label}>Nama</label>
             <input
               type="text"
               value={genericName}
-              onChange={(e) => setGenericName(e.target.value)}
+              onChange={(e) => {
+                setGenericName(e.target.value);
+                if (!codeTouched)
+                  setGenericCode(
+                    generateCode(
+                      e.target.value,
+                      cabangList.filter((c) => c.id !== editingCabangId).map((c) => c.code)
+                    )
+                  );
+              }}
               required
               placeholder="Mis. Tilawah Dewasa Putri"
               className={ui.input}
+              data-testid="cabang-name-input"
             />
           </div>
+          {formError && (
+            <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+              {formError}
+            </div>
+          )}
         </form>
       </Modal>
 
@@ -2331,6 +3255,7 @@ export const MasterDataView: React.FC = () => {
             <button
               type="submit"
               form="master-assign-judge-form"
+              disabled={isSaving}
               className={ui.btnPrimary}
             >
               Simpan Penugasan
@@ -2452,10 +3377,17 @@ export const MasterDataView: React.FC = () => {
             </div>
             {availableFieldsForAssignment.length === 0 && (
               <p className="text-xs text-amber-700 mt-1">
-                Belum ada bidang penilaian. Tambahkan rubrik dan bidangnya dulu di tab Rubrik & Bidang.
+                {assignBranchName && assignBranchName !== 'Semua Cabang' && !assignmentRubric
+                  ? 'Cabang ini belum punya rubrik. Tentukan rubriknya di tab Aturan Cabang.'
+                  : 'Belum ada bidang penilaian. Tambahkan bidangnya dulu di tab Rubrik.'}
               </p>
             )}
           </div>
+          {formError && (
+            <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+              {formError}
+            </div>
+          )}
         </form>
       </Modal>
 
@@ -2527,12 +3459,12 @@ export const MasterDataView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const res = deleteRubricVersion(rubricToDelete.id);
+                onClick={async () => {
+                  const res = await deleteRubricVersion(rubricToDelete.id);
                   setRubricToDelete(null);
                   setFeedbackMessage({
                     type: res.success ? 'success' : 'error',
-                    text: res.message
+                    text: res.success ? res.message : friendlyDbError(res.message)
                   });
                 }}
                 className={ui.btnDanger}
@@ -2572,9 +3504,13 @@ export const MasterDataView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  handleToggleOrRemoveField(fieldToDelete.rubric, fieldToDelete.field, 'remove');
+                onClick={async () => {
+                  const res = await handleToggleOrRemoveField(fieldToDelete.rubric, fieldToDelete.field, 'remove');
                   setFieldToDelete(null);
+                  setFeedbackMessage({
+                    type: res.success ? 'success' : 'error',
+                    text: res.success ? res.message : friendlyDbError(res.message)
+                  });
                 }}
                 className={ui.btnDanger}
               >
@@ -2589,6 +3525,77 @@ export const MasterDataView: React.FC = () => {
           </p>
         </Modal>
       )}
+      {/* Ubah bidang penugasan hakim */}
+      <Modal
+        isOpen={Boolean(editAssignment)}
+        onClose={() => setEditAssignment(null)}
+        title="Ubah bidang penugasan"
+        subtitle={editAssignment ? editAssignment.ja.judgeName : undefined}
+        size="sm"
+        isBusy={isSaving}
+        footer={
+          <>
+            <button type="button" onClick={() => setEditAssignment(null)} className={ui.btnSecondary}>
+              Batal
+            </button>
+            <button type="submit" form="master-edit-assignment-form" disabled={isSaving} className={ui.btnPrimary}>
+              Simpan Perubahan
+            </button>
+          </>
+        }
+      >
+        {editAssignment && (
+          <form id="master-edit-assignment-form" onSubmit={handleSaveEditAssignment} className="space-y-4">
+            <div>
+              <label className={ui.label}>Bidang penilaian</label>
+              <select
+                value={editAssignment.fieldId}
+                onChange={(e) => setEditAssignment({ ...editAssignment, fieldId: e.target.value })}
+                required
+                className={ui.input}
+                data-testid="edit-assignment-field"
+              >
+                <option value="">Pilih bidang</option>
+                {editAssignment.rubric.fields
+                  .filter((f) => f.status !== 'Nonaktif' && f.status !== 'Arsip')
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+              </select>
+              <p className="text-xs text-slate-500 mt-1">Bidang dari rubrik "{editAssignment.rubric.name}".</p>
+            </div>
+            {formError && (
+              <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert" data-testid="form-error">
+                {formError}
+              </div>
+            )}
+          </form>
+        )}
+      </Modal>
+
+      {/* Konfirmasi umum: hapus / nonaktifkan, dengan alasan yang jelas bila ditolak database */}
+      <ConfirmDialog
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => !confirmBusy && setPendingConfirm(null)}
+        onConfirm={() => void runConfirm(Boolean(confirmError && pendingConfirm?.fallback))}
+        title={pendingConfirm?.title || ''}
+        description={pendingConfirm?.description}
+        confirmLabel={
+          confirmError && pendingConfirm?.fallback ? pendingConfirm.fallback.label : pendingConfirm?.confirmLabel || 'Ya'
+        }
+        variant={confirmError && pendingConfirm?.fallback ? 'primary' : pendingConfirm?.variant || 'danger'}
+        isLoading={confirmBusy}
+        confirmDisabled={Boolean(confirmError) && !pendingConfirm?.fallback}
+      >
+        {confirmError && (
+          <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900" role="alert" data-testid="confirm-error">
+            <p className="font-bold">{pendingConfirm?.variant === 'danger' ? 'Gagal menghapus' : 'Gagal menyimpan'}</p>
+            <p className="mt-0.5">{confirmError}</p>
+          </div>
+        )}
+      </ConfirmDialog>
     </div>
   );
 };

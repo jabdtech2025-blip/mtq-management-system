@@ -41,7 +41,7 @@ Pada proyek Supabase baru (atau instance PostgreSQL 16):
 
 1. Jalankan skema dasar:
    - `supabase/schema.sql`
-2. Jalankan **seluruh** file migrasi di folder `supabase/migrations/` secara berurutan sesuai nama file (saat ini 29 file, dari `20261027_production_hardening.sql` sampai `20261216_fix_lottery_manual_safeupdate.sql`). Semua migrasi aman dijalankan ulang di atas `schema.sql`; rantai lengkap ini diuji otomatis (`npm test`).
+2. Jalankan **seluruh** file migrasi di folder `supabase/migrations/` secara berurutan sesuai nama file (saat ini 30 file, dari `20261027_production_hardening.sql` sampai `20261222_revisions.sql`). Semua migrasi aman dijalankan ulang di atas `schema.sql`; rantai lengkap ini diuji otomatis (`npm test`).
    - `20261027_production_hardening.sql`
    - `20261029_security_and_crud_hardening.sql`
    - `20261030_auth_provisioning_and_bootstrap.sql`
@@ -71,6 +71,7 @@ Pada proyek Supabase baru (atau instance PostgreSQL 16):
    - `20261201_stage_lottery_manual.sql`
    - `20261202_live_branding_settings.sql`
    - `20261216_fix_lottery_manual_safeupdate.sql`
+   - `20261222_revisions.sql`
 
    Untuk database yang **sudah berjalan**, cukup jalankan migrasi yang lebih baru dari yang terakhir pernah Anda jalankan.
 3. (Opsional untuk lingkungan uji/demo) Jalankan data awal:

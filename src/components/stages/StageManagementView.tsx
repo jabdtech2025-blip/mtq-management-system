@@ -61,12 +61,12 @@ export const StageManagementView: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveStage = (e: React.FormEvent) => {
+  const handleSaveStage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName) return;
 
     // Aturan & validasi babak sama dengan Master Data & Rubrik (di MtqContext)
-    const res = editingStage
+    const res = await (editingStage
       ? updateStage(editingStage.id, {
           name: formName,
           order: Number(formOrder),
@@ -84,7 +84,7 @@ export const StageManagementView: React.FC = () => {
           championCount: Number(formChampionCount) || 3,
           qualificationMethod: 'top_n',
           isFinalized: false
-        });
+        }));
     setFeedback({ type: res.success ? 'success' : 'error', message: res.message });
     if (res.success) setIsModalOpen(false);
   };

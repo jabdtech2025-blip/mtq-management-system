@@ -583,6 +583,30 @@ function scopedTotal(fieldAvgs: Record<string, number>, scope: FieldScopedAggreg
 }
 
 /**
+ * Nilai sementara: lembar yang belum dikunci (draf) kadang belum menyimpan nilai per bidang.
+ * Agar nilai sementara sama dengan nilai resmi saat lembar dikunci, nilai bidang lembar draf
+ * dihitung ulang dari catatan kesalahannya dengan cara yang sama seperti saat dikunci.
+ * Lembar yang sudah dikunci tidak diubah.
+ */
+export function withDraftFieldScores(
+  sheets: JudgeAssessment[],
+  rubric: RubricVersion | null | undefined,
+  errorCategories: ErrorCategory[]
+): JudgeAssessment[] {
+  if (!rubric) return sheets;
+  const fields = getActiveRubricFields(rubric);
+  if (fields.length === 0) return sheets;
+  return sheets.map((sheet) => {
+    if (sheet.status === 'finalized') return sheet;
+    const hasAll = fields.every((f) => typeof sheet.fieldScores?.[f.name] === 'number');
+    if (hasAll) return sheet;
+    const calc = calculateAssessmentScore(sheet.errorCounts || {}, errorCategories, rubric, rubric.startingScore);
+    if (Object.keys(calc.fieldScores).length === 0) return sheet;
+    return { ...sheet, fieldScores: { ...calc.fieldScores, ...(sheet.fieldScores || {}) } };
+  });
+}
+
+/**
  * Agregasi penilaian multi-hakim dan multi-maqra untuk satu peserta pada satu babak.
  * Mendukung isolasi ketat berdasarkan stageId, stageParticipationId, dan questionId/assignedMaqraId
  * agar tidak mencampur penilaian dari cabang, babak, atau maqra lain (P0-04).

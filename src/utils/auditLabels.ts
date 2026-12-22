@@ -12,6 +12,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SUPERVISION_ENDED: 'Supervisi diakhiri',
   STAGE_QUALIFICATION_ADVANCE: 'Peserta diloloskan',
   STAGE_FINALIZED: 'Babak disahkan',
+  STAGE_RESULT_REVISED: 'Hasil pengesahan direvisi',
+  ERROR_CATEGORY_REVISED: 'Kategori kesalahan direvisi',
   STAGE_CONFIG_CHANGED: 'Pengaturan babak diubah',
   CHAMPIONSHIP_FINALIZED: 'Juara disahkan',
   RATIFICATION_UNSAVED_SHEETS_ACKNOWLEDGED: 'Pengesahan dengan lembar belum disimpan',

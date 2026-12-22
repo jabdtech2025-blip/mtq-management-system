@@ -23,13 +23,21 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { Participant } from '../../types/mtq';
 import { RankingService } from '../../services/rankingService';
+import {
+  mergeServerRankings,
+  parseServerRankings,
+  type ServerRankingMeta,
+  type ServerRankingRow
+} from '../../services/serverRankingMerge';
 import { resolveSnapshotForStage } from '../../services/stageResolver';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { buildViewFilterKey, readViewFilters, writeViewFilters } from '../../utils/viewFilterStorage';
-import { collectUnsavedSheets, formatUnsavedSheetsForLog } from '../../utils/unsavedSheets';
+import { collectJudgeLockStatus, formatUnlockedJudgesForLog } from '../../utils/unsavedSheets';
+import { setRekapFocus } from '../../utils/rekapFocus';
 import { buildCombinedScoringContext } from '../../utils/combinedScoring';
 import { ConfirmDialog, Modal, Badge, Button, Select, Textarea, Input, Card, PageHeader, StatCard } from '../ui';
 import { ui } from '../ui/formStyles';
+import { formatDateTimeWIB } from '../../utils/dateTime';
 import { StatusPill } from '../ui/StatusPill';
 
 const DEFAULT_HASIL_FILTERS = {
@@ -56,7 +64,8 @@ export const HasilKelulusanView: React.FC = () => {
     advanceQualifiers,
     setCurrentView,
     setSelectedParticipantId,
-    refreshSupabaseConnection
+    refreshSupabaseConnection,
+    reviseStageResult
   } = useMtq();
 
   // Sekali muat ulang saat halaman Hasil & Kelulusan dibuka (data pengesahan harus paling mutakhir).
@@ -356,12 +365,28 @@ export const HasilKelulusanView: React.FC = () => {
   // Confirmation modal & feedback
   const [isConfirmAdvancementOpen, setIsConfirmAdvancementOpen] = useState(false);
   // Persetujuan admin untuk tetap mengesahkan walau ada lembar penilaian yang belum disimpan hakim
-  const [unsavedAcknowledged, setUnsavedAcknowledged] = useState(false);
+  const [reviewAcknowledged, setReviewAcknowledged] = useState(false);
   useEffect(() => {
-    if (isConfirmAdvancementOpen) setUnsavedAcknowledged(false);
+    if (isConfirmAdvancementOpen) setReviewAcknowledged(false);
   }, [isConfirmAdvancementOpen]);
   const [advancementSuccessMessage, setAdvancementSuccessMessage] = useState('');
   const [advancementErrorMessage, setAdvancementErrorMessage] = useState('');
+
+  // v1.4.0 Revisi Hasil Pengesahan (babak yang sudah disahkan)
+  const [isRevisionOpen, setIsRevisionOpen] = useState(false);
+  const [revisionOutId, setRevisionOutId] = useState('');
+  const [revisionInId, setRevisionInId] = useState('');
+  const [revisionReason, setRevisionReason] = useState('');
+  const [revisionAck, setRevisionAck] = useState(false);
+  const [revisionPreview, setRevisionPreview] = useState<{
+    ok: boolean;
+    message: string;
+    nextStageName?: string;
+    nextLotteryNumber?: string;
+    nextMaqraCount?: number;
+  } | null>(null);
+  const [revisionSaving, setRevisionSaving] = useState(false);
+  const [revisionError, setRevisionError] = useState('');
 
   // Quota configuration (P1-04: Centralized from branch-specific CompetitionStage)
   const quota = currentStage?.qualificationQuota || 3;
@@ -399,18 +424,58 @@ export const HasilKelulusanView: React.FC = () => {
     rubricVersions
   ]);
 
+  // ===========================================================================
+  // Peringkat resmi dari server (compute_stage_rankings) & resolusi seri pleno.
+  // Server adalah sumber kebenaran: seri penuh pada batas kuota / podium juara
+  // wajib diputuskan admin (urutan + alasan) dan dikirim sebagai p_tie_resolution.
+  // ===========================================================================
+  type ServerRankRow = ServerRankingRow & { score: number | null };
+  const isLiveRanking = supabaseDataService.isLive();
+  const [serverRankings, setServerRankings] = useState<ServerRankRow[] | null>(null);
+  const [serverRankingMeta, setServerRankingMeta] = useState<ServerRankingMeta | null>(null);
+  const [serverRankingError, setServerRankingError] = useState('');
+  const finalizedAssessmentKey = useMemo(
+    () =>
+      `${assessments.filter((a) => a.status === 'finalized').length}:${stageParticipations.length}`,
+    [assessments, stageParticipations]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isLiveRanking || !currentStage?.id || !effectiveBranchName || currentStage.isFinalized) {
+      setServerRankings(null);
+      setServerRankingMeta(null);
+      setServerRankingError('');
+      return;
+    }
+    void supabaseDataService.computeStageRankingsRpc(currentStage.id).then((res) => {
+      if (cancelled) return;
+      if (!res.success) {
+        setServerRankings(null);
+        setServerRankingMeta(null);
+        setServerRankingError(res.message);
+        return;
+      }
+      const parsed = parseServerRankings(res.data);
+      setServerRankings(
+        parsed.rows.map((r) => ({ ...r, score: parsed.meta.hasCombinedScoring ? r.combinedScore : r.stageScore }))
+      );
+      setServerRankingMeta(parsed.meta);
+      setServerRankingError('');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLiveRanking, currentStage?.id, currentStage?.isFinalized, effectiveBranchName, finalizedAssessmentKey]);
+
+  const serverRankMap = useMemo(() => {
+    const map = new Map<string, ServerRankRow>();
+    (serverRankings || []).forEach((r) => map.set(r.participantId, r));
+    return map;
+  }, [serverRankings]);
+
   // Use centralized RankingService for scoring, multi-maqra aggregation, and official tie-break resolution
-  const {
-    evaluatedParticipants,
-    allFinalized: allAssessmentsFinalized,
-    incompleteCount,
-    podiumTies,
-    boundaryTie: hasBoundaryTie,
-    unresolvedTiesCount,
-    canFinalize,
-    blockingReason,
-    blockingReasonDetail
-  } = useMemo(() => {
+  const clientEvaluation = useMemo(() => {
     return RankingService.evaluateStageParticipants({
       tenantId: currentTenant.id,
       stageId: effectiveBranchName ? currentStage?.id : undefined,
@@ -452,72 +517,53 @@ export const HasilKelulusanView: React.FC = () => {
     rubricVersions
   ]);
 
+  // Satu sumber: bila peringkat server tersedia, nilai/kelengkapan/urutan diambil dari server.
+  const serverMerged = useMemo(() => {
+    if (!serverRankings || !serverRankingMeta) return null;
+    return mergeServerRankings(clientEvaluation.evaluatedParticipants, serverRankings, serverRankingMeta, {
+      quota,
+      manualOverrides,
+      overrideReasons
+    });
+  }, [clientEvaluation, serverRankings, serverRankingMeta, quota, manualOverrides, overrideReasons]);
+
+  const {
+    podiumTies,
+    boundaryTie: hasBoundaryTie,
+    unresolvedTiesCount
+  } = clientEvaluation;
+  // Babak yang sudah disahkan: status Lolos / Tidak lolos mengikuti hasil resmi yang tersimpan
+  // (termasuk keputusan pleno dan Revisi Hasil), bukan dihitung ulang dari peringkat.
+  const officialQualified = useMemo(() => {
+    if (!currentStage?.isFinalized || !nextStage) return null;
+    const map = new Map<string, boolean>();
+    stageParticipations
+      .filter((sp) => sp.stageId === currentStage.id)
+      .forEach((sp) => map.set(sp.participantId, Boolean(sp.isQualified)));
+    return map.size > 0 ? map : null;
+  }, [currentStage?.isFinalized, currentStage?.id, nextStage, stageParticipations]);
+  const evaluatedParticipants = useMemo(() => {
+    const base = serverMerged ? serverMerged.evaluatedParticipants : clientEvaluation.evaluatedParticipants;
+    if (!officialQualified) return base;
+    return base.map((item) =>
+      officialQualified.has(item.participant.id)
+        ? { ...item, isQualified: officialQualified.get(item.participant.id)!, isOverridden: false, hasOverrideConflict: false }
+        : item
+    );
+  }, [serverMerged, clientEvaluation, officialQualified]);
+  const allAssessmentsFinalized = serverMerged ? serverMerged.allFinalized : clientEvaluation.allFinalized;
+  const incompleteCount = serverMerged ? serverMerged.incompleteCount : clientEvaluation.incompleteCount;
+  const serverCanFinalize = serverMerged?.canFinalize;
+  const canFinalize = typeof serverCanFinalize === 'boolean' ? serverCanFinalize : clientEvaluation.canFinalize;
+  const blockingReason = serverCanFinalize === true ? undefined : clientEvaluation.blockingReason;
+  const blockingReasonDetail = serverCanFinalize === true ? null : clientEvaluation.blockingReasonDetail;
+
   const incompleteParticipants = useMemo(() => {
     return evaluatedParticipants.filter((item) => !item.isFullyFinalized);
   }, [evaluatedParticipants]);
 
   const rankedParticipants = evaluatedParticipants;
 
-  // ===========================================================================
-  // Peringkat resmi dari server (compute_stage_rankings) & resolusi seri pleno.
-  // Server adalah sumber kebenaran: seri penuh pada batas kuota / podium juara
-  // wajib diputuskan admin (urutan + alasan) dan dikirim sebagai p_tie_resolution.
-  // ===========================================================================
-  type ServerRankRow = {
-    participantId: string;
-    rank: number | null;
-    displayOrder: number;
-    isTied: boolean;
-    score: number | null;
-  };
-  const isLiveRanking = supabaseDataService.isLive();
-  const [serverRankings, setServerRankings] = useState<ServerRankRow[] | null>(null);
-  const [serverRankingError, setServerRankingError] = useState('');
-  const finalizedAssessmentKey = useMemo(
-    () =>
-      `${assessments.filter((a) => a.status === 'finalized').length}:${stageParticipations.length}`,
-    [assessments, stageParticipations]
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!isLiveRanking || !currentStage?.id || !effectiveBranchName || currentStage.isFinalized) {
-      setServerRankings(null);
-      setServerRankingError('');
-      return;
-    }
-    void supabaseDataService.computeStageRankingsRpc(currentStage.id).then((res) => {
-      if (cancelled) return;
-      if (!res.success) {
-        setServerRankings(null);
-        setServerRankingError(res.message);
-        return;
-      }
-      const raw = (res.data as { rankings?: Array<Record<string, unknown>> } | null)?.rankings;
-      setServerRankings(
-        Array.isArray(raw)
-          ? raw.map((r) => ({
-              participantId: String(r.participant_id),
-              rank: r.rank === null || r.rank === undefined ? null : Number(r.rank),
-              displayOrder: Number(r.display_order),
-              isTied: Boolean(r.is_tied),
-              score:
-                r.computed_score === null || r.computed_score === undefined ? null : Number(r.computed_score)
-            }))
-          : []
-      );
-      setServerRankingError('');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isLiveRanking, currentStage?.id, currentStage?.isFinalized, effectiveBranchName, finalizedAssessmentKey]);
-
-  const serverRankMap = useMemo(() => {
-    const map = new Map<string, ServerRankRow>();
-    (serverRankings || []).forEach((r) => map.set(r.participantId, r));
-    return map;
-  }, [serverRankings]);
 
   const championCount = currentStage?.championCount || 3;
 
@@ -669,6 +715,80 @@ export const HasilKelulusanView: React.FC = () => {
     });
   }, [evaluatedParticipants, searchQuery]);
 
+  const revisionQualified = useMemo(
+    () => evaluatedParticipants.filter((x) => x.isQualified).sort((a, b) => a.rank - b.rank),
+    [evaluatedParticipants]
+  );
+  const revisionNotQualified = useMemo(
+    () =>
+      evaluatedParticipants
+        .filter((x) => !x.isQualified && x.participant.verificationStatus !== 'Ditolak')
+        .sort((a, b) => a.rank - b.rank),
+    [evaluatedParticipants]
+  );
+  const canReviseResult =
+    Boolean(currentStage?.isFinalized && nextStage && effectiveBranchName) &&
+    ['admin', 'superadmin'].includes(String(currentUser?.role || '').toLowerCase()) &&
+    revisionQualified.length > 0 &&
+    revisionNotQualified.length > 0;
+
+  const openRevision = () => {
+    setRevisionOutId(revisionQualified[revisionQualified.length - 1]?.participant.id || '');
+    setRevisionInId(revisionNotQualified[0]?.participant.id || '');
+    setRevisionReason('');
+    setRevisionAck(false);
+    setRevisionError('');
+    setRevisionPreview(null);
+    setIsRevisionOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isRevisionOpen || !currentStage?.id || !revisionOutId || !revisionInId) return;
+    let alive = true;
+    setRevisionPreview(null);
+    void reviseStageResult({
+      stageId: currentStage.id,
+      outParticipantId: revisionOutId,
+      inParticipantId: revisionInId,
+      reason: '',
+      apply: false
+    }).then((res) => {
+      if (!alive) return;
+      setRevisionPreview({
+        ok: res.success,
+        message: res.message,
+        nextStageName: res.nextStageName,
+        nextLotteryNumber: res.nextLotteryNumber,
+        nextMaqraCount: res.nextMaqraCount
+      });
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRevisionOpen, currentStage?.id, revisionOutId, revisionInId]);
+
+  const handleApplyRevision = async () => {
+    if (!currentStage?.id) return;
+    setRevisionError('');
+    setRevisionSaving(true);
+    const res = await reviseStageResult({
+      stageId: currentStage.id,
+      outParticipantId: revisionOutId,
+      inParticipantId: revisionInId,
+      reason: revisionReason.trim(),
+      apply: true
+    });
+    setRevisionSaving(false);
+    if (!res.success) {
+      setRevisionError(res.message);
+      return;
+    }
+    setIsRevisionOpen(false);
+    setAdvancementErrorMessage('');
+    setAdvancementSuccessMessage(res.message);
+  };
+
   // Manual Override Handler
   const handleOpenOverride = (p: Participant, currentQualified: boolean) => {
     setOverrideModalParticipant(p);
@@ -707,36 +827,53 @@ export const HasilKelulusanView: React.FC = () => {
 
   // P0-02 & P1-05: Confirm Advancement to Next Stage OR Finalize Championship with explicit stageId, nextStageId, branchId, branchName, and manualOverrides
   // Lembar yang sudah dibuka hakim tetapi belum dikunci: nilainya TIDAK ikut dihitung saat babak disahkan
-  const unsavedSheets = useMemo(
+  // Hakim yang belum mengunci lembar (draf atau belum dibuka). Hanya peringatan: babak tetap bisa disahkan
+  // (mis. sistem juri per tim); nilai peserta dihitung dari hakim yang sudah mengunci.
+  const judgeLock = useMemo(
     () =>
-      collectUnsavedSheets({
+      collectJudgeLockStatus({
         tenantId: currentTenant.id,
         stageId: currentStage?.id,
         stageName: selectedStageName,
+        branchId: currentStage?.branchId,
         entries: evaluatedParticipants,
         assessments,
         users,
         judgeAssignments
       }),
-    [currentTenant.id, currentStage?.id, selectedStageName, evaluatedParticipants, assessments, users, judgeAssignments]
+    [currentTenant.id, currentStage?.id, currentStage?.branchId, selectedStageName, evaluatedParticipants, assessments, users, judgeAssignments]
   );
-  const hasUnsavedSheets = unsavedSheets.sheetCount > 0 && !currentStage?.isFinalized;
+  const hasUnlockedJudges = judgeLock.groups.length > 0 && !currentStage?.isFinalized;
+
+  // Selisih tipis (> 0 dan <= 0,05) tepat di batas kelolosan / posisi juara: peringatan untuk dewan hakim.
+  const thinMargin = useMemo(() => {
+    const boundary = nextStage ? quota : championCount;
+    if (!Number.isInteger(boundary) || boundary <= 0 || evaluatedParticipants.length <= boundary) return null;
+    const inside = evaluatedParticipants[boundary - 1];
+    const outside = evaluatedParticipants[boundary];
+    if (inside?.displayScore == null || outside?.displayScore == null) return null;
+    const diff = Math.round((inside.displayScore - outside.displayScore) * 100) / 100;
+    return diff > 0 && diff <= 0.05 ? { boundary, diff } : null;
+  }, [evaluatedParticipants, nextStage, quota, championCount]);
+  const thinMarginText = thinMargin
+    ? `Peringkat ${thinMargin.boundary} dan ${thinMargin.boundary + 1} hanya berselisih ${thinMargin.diff.toFixed(2).replace('.', ',')}.`
+    : '';
 
   const handleConfirmAdvancement = async () => {
-    if (hasUnsavedSheets && !unsavedAcknowledged) return;
-    if (hasUnsavedSheets) {
+    if (!reviewAcknowledged) return;
+    if (hasUnlockedJudges) {
       // Jejak audit: admin mengesahkan walau ada lembar yang belum disimpan (gagal mencatat tidak menghalangi)
       try {
         await supabaseDataService.appendAuditLog({
           id: '',
           timestamp: new Date().toISOString(),
           actor: currentUser.name,
-          action: 'RATIFICATION_UNSAVED_SHEETS_ACKNOWLEDGED',
+          action: 'RATIFICATION_UNLOCKED_JUDGES_ACKNOWLEDGED',
           target: `Babak ${selectedStageName}${effectiveBranchName ? ` · ${effectiveBranchName}` : ''}`,
           tenantName: currentTenant.name,
           tenantId: currentTenant.id,
-          summary: `Pengesahan dengan ${unsavedSheets.sheetCount} lembar belum disimpan (${unsavedSheets.participantCount} peserta): ${formatUnsavedSheetsForLog(unsavedSheets)}`,
-          reason: 'Admin mencentang persetujuan: nilai dari lembar yang belum disimpan tidak dihitung dalam hasil resmi.',
+          summary: `Pengesahan dengan hakim yang belum mengunci lembar (${judgeLock.participantCount} peserta): ${formatUnlockedJudgesForLog(judgeLock)}`,
+          reason: 'Admin mencentang konfirmasi: nilai peserta dihitung dari hakim yang sudah mengunci.',
           outcome: 'Warning'
         });
       } catch {
@@ -788,23 +925,42 @@ export const HasilKelulusanView: React.FC = () => {
                           const done = useFields ? item.coveredFieldUnits ?? 0 : item.finalizedJudgeCount;
                           const total = useFields ? item.requiredFieldUnits ?? 0 : item.totalAssignedJudges;
                           const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                          const lock = judgeLock.perParticipant[item.participant.id];
                           return (
-                            <div className="flex items-center gap-2">
-                              <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${done >= total && total > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                                  style={{ width: `${pct}%` }}
-                                />
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${done >= total && total > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                                  {done}/{total} {useFields ? 'bidang' : 'hakim'}
+                                </span>
                               </div>
-                              <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                                {done}/{total} {useFields ? 'bidang' : 'hakim'}
-                              </span>
+                              {useFields && lock && lock.total > 0 && (
+                                <p
+                                  className={`text-xs tabular-nums whitespace-nowrap mt-1 ${
+                                    lock.locked >= lock.total ? 'text-slate-500' : 'text-amber-700 font-semibold'
+                                  }`}
+                                  data-testid="judge-lock-count"
+                                >
+                                  {lock.locked}/{lock.total} hakim mengunci
+                                </p>
+                              )}
                             </div>
                           );
                         })()}
                       </>);
   const renderHasilStatus = (item: HasilItem) => (<>
-                        {item.isOverridden ? (
+                        {officialQualified ? (
+                          item.isQualified ? (
+                            <StatusPill tone="green">Lolos</StatusPill>
+                          ) : (
+                            <StatusPill tone="gray">Tidak lolos</StatusPill>
+                          )
+                        ) : item.isOverridden ? (
                           <StatusPill tone={item.isQualified ? 'green' : 'red'}>
                             {item.isQualified ? 'Lolos (manual)' : 'Gugur (manual)'}
                           </StatusPill>
@@ -825,15 +981,20 @@ export const HasilKelulusanView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            setSelectedParticipantId(p.id);
-                            setCurrentView('penilaian_dual_panel');
+                            setRekapFocus({
+                              query: p.participantId || p.name,
+                              stageName: selectedStageName,
+                              branchName: effectiveBranchName || undefined
+                            });
+                            setCurrentView('rekap_nilai');
                           }}
                           className={ui.iconBtn}
-                          title="Buka lembar penilaian"
-                          aria-label={`Buka lembar penilaian ${p.name}`}
+                          title="Lihat di Rekap Nilai"
+                          aria-label={`Lihat nilai ${p.name} di Rekap Nilai`}
                         >
                           <Eye className="w-4 h-4" />
                         </button>
+                        {!currentStage?.isFinalized && (<>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -852,6 +1013,7 @@ export const HasilKelulusanView: React.FC = () => {
                             <RefreshCw className="w-4 h-4" />
                           </button>
                         )}
+                        </>)}
                         </div>
                       </>);
 
@@ -1138,28 +1300,6 @@ export const HasilKelulusanView: React.FC = () => {
               action: { label: 'Lihat di Monitoring', onClick: () => setCurrentView('penilaian_hakim') }
             });
           }
-          if (hasUnsavedSheets) {
-            items.push({
-              key: 'unsaved',
-              title: `${unsavedSheets.participantCount} peserta punya lembar penilaian yang belum disimpan hakim.`,
-              detail: (
-                <span data-testid="unsaved-sheets-warning" role="alert">
-                  {unsavedSheets.groups.map((g, gi) => (
-                    <span key={g.judgeId} className="block">
-                      {g.judgeName} ({g.judgeField}):{' '}
-                      {g.items
-                        .slice(0, 5)
-                        .map((i) => `#${i.lotteryNumber} ${i.participantName}`)
-                        .join(', ')}
-                      {g.items.length > 5 ? `, +${g.items.length - 5} lainnya` : ''}
-                      {gi < unsavedSheets.groups.length - 1 ? '' : ''}
-                    </span>
-                  ))}
-                </span>
-              ),
-              action: { label: 'Lihat di Rekap', onClick: () => setCurrentView('rekap_nilai') }
-            });
-          }
           if (allAssessmentsFinalized && unresolvedCriticalTies.length > 0) {
             items.push({
               key: 'ties',
@@ -1169,12 +1309,47 @@ export const HasilKelulusanView: React.FC = () => {
           } else if (allAssessmentsFinalized && !canFinalize && !isMultiBranchBlocked) {
             items.push({ key: 'other', title: blockingReason || 'Selesaikan nilai seri atau kelengkapan hakim terlebih dahulu.' });
           }
+          const blockerCount = items.length;
+          // Peringatan (tidak menghalangi pengesahan)
+          if (hasUnlockedJudges) {
+            items.push({
+              key: 'unlocked',
+              title: 'Ada hakim yang belum mengunci lembar penilaian.',
+              detail: (
+                <span data-testid="unlocked-judges-warning" role="alert">
+                  {judgeLock.groups.map((g) => (
+                    <span key={g.judgeId} className="block">
+                      {g.judgeName} ({g.judgeField}):{' '}
+                      {g.items
+                        .slice(0, 5)
+                        .map((i) => `#${i.lotteryNumber} ${i.participantName}`)
+                        .join(', ')}
+                      {g.items.length > 5 ? `, +${g.items.length - 5} lainnya` : ''}
+                    </span>
+                  ))}
+                  <span className="block mt-1">
+                    Nilai peserta ini dihitung dari hakim yang sudah mengunci. Bila memakai juri per tim, abaikan peringatan ini.
+                  </span>
+                </span>
+              ),
+              action: { label: 'Lihat di Rekap', onClick: () => setCurrentView('rekap_nilai') }
+            });
+          }
+          if (thinMargin) {
+            items.push({
+              key: 'thin-margin',
+              title: nextStage ? 'Selisih nilai di batas kelolosan sangat tipis.' : 'Selisih nilai di batas juara sangat tipis.',
+              detail: `${thinMarginText} Sebaiknya diperiksa dewan hakim.`
+            });
+          }
           if (items.length === 0) return null;
           return (
             <div className="rounded-lg border border-amber-200 bg-white overflow-hidden" data-testid="ratification-blockers">
               <div className="flex items-center gap-2.5 px-4 py-3 bg-amber-50 border-b border-amber-200 text-[13px] font-bold text-amber-900">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                Babak belum bisa disahkan · {items.length} hal perlu diselesaikan
+                {blockerCount > 0
+                  ? `Babak belum bisa disahkan · ${items.length} hal perlu diselesaikan`
+                  : `Perlu diperhatikan sebelum mengesahkan · ${items.length} hal`}
               </div>
               {items.map((it, i) => (
                 <div key={it.key} className="flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1.5 px-4 py-3 text-[13px] border-t border-amber-100 first:border-t-0">
@@ -1212,7 +1387,14 @@ export const HasilKelulusanView: React.FC = () => {
 
           <div>
             {currentStage?.isFinalized ? (
-              <StatusPill tone="green">{nextStage ? 'Babak sudah disahkan' : 'Juara sudah disahkan'}</StatusPill>
+              <div className="flex items-center gap-2">
+                <StatusPill tone="green">{nextStage ? 'Babak sudah disahkan' : 'Juara sudah disahkan'}</StatusPill>
+                {canReviseResult && (
+                  <button type="button" onClick={openRevision} className={ui.btnSmall} data-testid="open-result-revision">
+                    Revisi Hasil
+                  </button>
+                )}
+              </div>
             ) : (() => {
               const isMultiBranchBlocked = selectedBranch === 'Semua Cabang' && branchOptions.length > 2;
               const isButtonDisabled =
@@ -1386,7 +1568,11 @@ export const HasilKelulusanView: React.FC = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <div
-                        className="w-9 h-9 shrink-0 rounded-full bg-slate-100 inline-flex items-center justify-center text-base font-extrabold tabular-nums text-slate-900"
+                        className={`w-9 h-9 shrink-0 rounded-full inline-flex items-center justify-center text-base font-extrabold tabular-nums ${
+                          currentStage?.isFinalized && rank !== null && rank <= 3
+                            ? 'bg-amber-100 border border-amber-300 text-amber-900'
+                            : 'bg-slate-100 text-slate-900'
+                        }`}
                         title="Peringkat"
                         aria-label={rank ? `Peringkat ${rank}` : 'Peringkat belum ada'}
                       >
@@ -1467,7 +1653,20 @@ export const HasilKelulusanView: React.FC = () => {
                     >
                       {/* Rank */}
                       <td className="px-5 py-3 tabular-nums font-extrabold text-[15px] text-slate-900">
-                        {item.isFullyFinalized ? serverRankMap.get(p.id)?.rank ?? item.rank : <span className="text-slate-300 font-normal">—</span>}
+                        {item.isFullyFinalized ? (
+                          currentStage?.isFinalized && (serverRankMap.get(p.id)?.rank ?? item.rank) <= 3 ? (
+                            <span
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-full bg-amber-100 border border-amber-300 text-amber-900"
+                              data-testid="rank-gold"
+                            >
+                              {serverRankMap.get(p.id)?.rank ?? item.rank}
+                            </span>
+                          ) : (
+                            serverRankMap.get(p.id)?.rank ?? item.rank
+                          )
+                        ) : (
+                          <span className="text-slate-300 font-normal">—</span>
+                        )}
                         {serverRankMap.get(p.id)?.isTied && (
                           <span
                             className={`block text-xs font-bold ${decisiveTieIds.has(p.id) ? 'text-rose-700' : 'text-slate-500'}`}
@@ -1670,51 +1869,35 @@ export const HasilKelulusanView: React.FC = () => {
         }
         confirmLabel={nextStage ? 'Ya, Loloskan Peserta' : 'Sahkan Juara Sekarang'}
         cancelLabel="Batal"
-        confirmDisabled={hasUnsavedSheets && !unsavedAcknowledged}
+        confirmDisabled={!reviewAcknowledged}
       >
-        {hasUnsavedSheets && (
-          <div className="rounded-md border border-rose-200 bg-rose-50 p-3 space-y-2 text-xs text-rose-900">
+        {(hasUnlockedJudges || thinMargin) && (
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-1.5 text-xs text-amber-900" data-testid="ratification-warnings">
             <p className="flex items-start gap-1.5 font-bold">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                Ada {unsavedSheets.sheetCount} lembar penilaian ({unsavedSheets.participantCount} peserta) yang sudah dibuka
-                hakim tetapi BELUM disimpan. Nilai dari lembar ini TIDAK akan dihitung dalam hasil resmi.
-              </span>
+              <span>Masih ada {(hasUnlockedJudges ? 1 : 0) + (thinMargin ? 1 : 0)} hal yang perlu diperhatikan</span>
             </p>
-            <div className="space-y-1.5 rounded-sm bg-white/70 border border-rose-100 p-2">
-              {unsavedSheets.groups.map((g) => (
-                <div key={g.judgeId}>
-                  <p className="font-semibold">
-                    {g.judgeName} ({g.judgeField}) · {g.items.length} lembar
-                  </p>
-                  <ul className="pl-3 list-disc">
-                    {g.items.map((i) => (
-                      <li key={i.assessmentId}>
-                        #{i.lotteryNumber} {i.participantName}
-                        {i.isEmpty ? ' (lembar kosong)' : ' (sudah berisi catatan)'}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-            <p className="text-rose-800">
-              Sebaiknya minta hakim tersebut menekan <strong>Simpan Penilaian</strong> terlebih dahulu. Setelah disahkan,
-              hasil tidak dapat diubah.
-            </p>
-            <label className="flex items-start gap-2 font-semibold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={unsavedAcknowledged}
-                onChange={(e) => setUnsavedAcknowledged(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-rose-700"
-                data-testid="unsaved-sheets-ack"
-              />
-              <span>
-                Saya memahami bahwa nilai dari lembar yang belum disimpan tidak akan dihitung, dan saya tetap ingin
-                mengesahkan hasil ini.
-              </span>
-            </label>
+            {hasUnlockedJudges && (
+              <p>
+                {hasUnlockedJudges && thinMargin ? '1. ' : ''}Ada hakim yang belum mengunci lembar:{' '}
+                {judgeLock.groups
+                  .map(
+                    (g) =>
+                      `${g.judgeName} (${g.items
+                        .slice(0, 3)
+                        .map((i) => `#${i.lotteryNumber} ${i.participantName}`)
+                        .join(', ')}${g.items.length > 3 ? `, +${g.items.length - 3} lainnya` : ''})`
+                  )
+                  .join('; ')}
+                .
+              </p>
+            )}
+            {thinMargin && (
+              <p>
+                {hasUnlockedJudges ? '2. ' : ''}
+                {thinMarginText}
+              </p>
+            )}
           </div>
         )}
         {combinedScoring && (
@@ -1738,12 +1921,148 @@ export const HasilKelulusanView: React.FC = () => {
             </div>
           ))}
         </div>
+        <label className="flex items-start gap-2 text-[13px] font-semibold text-slate-800 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={reviewAcknowledged}
+            onChange={(e) => setReviewAcknowledged(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-emerald-700"
+            data-testid="ratification-review-ack"
+          />
+          <span>Saya sudah memeriksa peringkat di atas bersama dewan hakim.</span>
+        </label>
         <p className="text-xs text-slate-500 leading-relaxed">
           {nextStage
             ? `Peserta yang lolos akan memasuki Babak ${nextStage.name} dengan paket maqra dan lembar penilaian baru. Rekam jejak babak sebelumnya tetap tersimpan rapi.`
             : 'Pengesahan ini bersifat final dan mengikat. Rekam jejak nilai, peringkat podium, dan riwayat seluruh babak akan dibekukan secara permanen.'}
         </p>
       </ConfirmDialog>
+
+      {/* v1.4.0 Revisi Hasil Pengesahan */}
+      {isRevisionOpen && currentStage && (() => {
+        const outItem = revisionQualified.find((x) => x.participant.id === revisionOutId);
+        const inItem = revisionNotQualified.find((x) => x.participant.id === revisionInId);
+        const label = (x: (typeof evaluatedParticipants)[number]) =>
+          `#${x.participation?.lotteryNumber || x.participant.lotteryNumber || '–'} ${x.participant.name} · peringkat ${x.rank}`;
+        const finalizedLabel = currentStage.finalizedAt ? formatDateTimeWIB(currentStage.finalizedAt) : '-';
+        const previewOk = Boolean(revisionPreview?.ok);
+        const nextName = revisionPreview?.nextStageName || nextStage?.name || '';
+        const canSave = previewOk && revisionReason.trim().length >= 10 && revisionAck && !revisionSaving;
+        return (
+          <Modal
+            isOpen
+            onClose={() => {
+              if (!revisionSaving) setIsRevisionOpen(false);
+            }}
+            title="Revisi Hasil Pengesahan"
+            subtitle={`${effectiveBranchName} · Babak ${currentStage.name}${finalizedLabel !== '-' ? ` (disahkan ${finalizedLabel})` : ''}`}
+            isBusy={revisionSaving}
+            size="md"
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setIsRevisionOpen(false)} disabled={revisionSaving}>
+                  Batal
+                </Button>
+                <Button variant="primary" onClick={handleApplyRevision} disabled={!canSave} loading={revisionSaving} data-testid="apply-result-revision">
+                  Simpan Revisi
+                </Button>
+              </>
+            }
+          >
+            <div className="space-y-4" data-testid="result-revision-modal">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Peserta keluar (gugur) <span className={ui.required}>*</span>
+                  </span>
+                  <select value={revisionOutId} onChange={(e) => setRevisionOutId(e.target.value)} className={ui.input} data-testid="revision-out">
+                    {revisionQualified.map((x) => (
+                      <option key={x.participant.id} value={x.participant.id}>
+                        {label(x)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block min-w-0">
+                  <span className={ui.label}>
+                    Peserta masuk (lolos) <span className={ui.required}>*</span>
+                  </span>
+                  <select value={revisionInId} onChange={(e) => setRevisionInId(e.target.value)} className={ui.input} data-testid="revision-in">
+                    {revisionNotQualified.map((x) => (
+                      <option key={x.participant.id} value={x.participant.id}>
+                        {label(x)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {revisionPreview === null ? (
+                <p className="text-xs text-slate-500">Memeriksa…</p>
+              ) : previewOk ? (
+                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700" data-testid="result-revision-preview">
+                  <p className="font-bold text-slate-900">Yang akan berubah</p>
+                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                    <li>
+                      {outItem?.participant.name} menjadi <b>Tidak lolos</b>; {inItem?.participant.name} menjadi <b>Lolos</b>.
+                    </li>
+                    <li>
+                      Di Babak {nextName}, {inItem?.participant.name} mengambil{' '}
+                      {revisionPreview.nextLotteryNumber ? (
+                        <>
+                          nomor undian <b>{revisionPreview.nextLotteryNumber}</b> dan{' '}
+                        </>
+                      ) : null}
+                      <b>{revisionPreview.nextMaqraCount ?? 0} maqra</b> yang sudah ditetapkan untuk {outItem?.participant.name}.
+                    </li>
+                    <li>Hasil pengesahan lama tetap tersimpan di riwayat.</li>
+                  </ul>
+                </div>
+              ) : (
+                <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900" role="alert">
+                  {revisionPreview.message}
+                </div>
+              )}
+
+              <label className="block">
+                <span className={ui.label}>
+                  Alasan revisi <span className={ui.required}>*</span>
+                </span>
+                <textarea
+                  rows={3}
+                  value={revisionReason}
+                  onChange={(e) => setRevisionReason(e.target.value)}
+                  className={ui.textarea}
+                  placeholder="Mis. kelalaian admin saat pengesahan"
+                  data-testid="revision-reason"
+                />
+                <span className="block text-xs text-slate-500 mt-1">Tercatat di Log Aktivitas.</span>
+              </label>
+
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                Revisi ditolak bila peserta keluar sudah mulai dinilai di Babak {nextName}.
+              </div>
+
+              <label className="flex items-start gap-2 text-[13px] font-semibold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={revisionAck}
+                  onChange={(e) => setRevisionAck(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-emerald-700"
+                  data-testid="revision-ack"
+                />
+                <span>Saya sudah memeriksa perubahan ini bersama dewan hakim.</span>
+              </label>
+
+              {revisionError && (
+                <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert">
+                  {revisionError}
+                </div>
+              )}
+            </div>
+          </Modal>
+        );
+      })()}
     </div>
   );
 };

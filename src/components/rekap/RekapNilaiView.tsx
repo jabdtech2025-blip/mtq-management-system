@@ -17,7 +17,8 @@ import { useMtq } from '../../context/MtqContext';
 import { buildStageOrderLookup, sortParticipantsForDisplay, applyStageLotteryNumbers } from '../../utils/participantSort';
 import { buildViewFilterKey, readViewFilters, writeViewFilters } from '../../utils/viewFilterStorage';
 import { Participant, JudgeAssessment, AssignedMaqraItem } from '../../types/mtq';
-import { aggregateParticipantScores, getActiveRubricFields } from '../../services/scoringEngine';
+import { aggregateParticipantScores, getActiveRubricFields, withDraftFieldScores } from '../../services/scoringEngine';
+import { clearRekapFocus, peekRekapFocus } from '../../utils/rekapFocus';
 import { resolveFinalizedStageJudgeIds, resolveRequiredJudgeIdsForStage } from '../../services/completion';
 import { resolveRekapJudgeColumns } from '../../utils/judgeAssignmentLabels';
 import { StatusPill, progressTone } from '../ui/StatusPill';
@@ -157,7 +158,11 @@ export const RekapNilaiView: React.FC = () => {
             startingScore: rubric.startingScore ?? 100
           }
         : undefined;
-    const tenantAssessments = assessments.filter((a) => a.tenantId === currentTenant.id && a.participantId === p.id);
+    const tenantAssessments = withDraftFieldScores(
+      assessments.filter((a) => a.tenantId === currentTenant.id && a.participantId === p.id),
+      rubric,
+      errorCategories
+    );
     const agg = aggregateParticipantScores(
       p.id,
       p.stageName,
@@ -183,17 +188,23 @@ export const RekapNilaiView: React.FC = () => {
   const filterKey = buildViewFilterKey('rekap_nilai', currentTenant.id, currentUser.id);
   const loadedFilterKeyRef = useRef(filterKey);
 
-  const [searchQuery, setSearchQuery] = useState('');
+  // Dibuka dari tombol mata di Hasil & Kelulusan: langsung tersaring ke peserta itu.
+  const [incomingFocus] = useState(() => peekRekapFocus());
+  useEffect(() => {
+    if (incomingFocus) clearRekapFocus();
+  }, [incomingFocus]);
+  const [searchQuery, setSearchQuery] = useState(() => incomingFocus?.query || '');
   const [selectedStage, setSelectedStage] = useState<string>(
-    () => readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedStage || 'Semua Babak'
+    () => incomingFocus?.stageName || readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedStage || 'Semua Babak'
   );
   const [selectedBranch, setSelectedBranch] = useState<string>(
-    () => readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedBranch || 'Semua Cabang'
+    () => incomingFocus?.branchName || readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedBranch || 'Semua Cabang'
   );
   const [selectedKafilah, setSelectedKafilah] = useState<string>(
-    () => readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedKafilah || 'Semua Kafilah'
+    () => (incomingFocus ? 'Semua Kafilah' : readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedKafilah || 'Semua Kafilah')
   );
   const [selectedStatus, setSelectedStatus] = useState<string>(() => {
+    if (incomingFocus) return 'Semua Status';
     const saved = readViewFilters(filterKey, DEFAULT_REKAP_FILTERS).selectedStatus;
     return (ALLOWED_REKAP_STATUSES as readonly string[]).includes(saved) ? saved : 'Semua Status';
   });
@@ -899,11 +910,11 @@ export const RekapNilaiView: React.FC = () => {
               <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
                 {activeJudges.map((j, jIdx) => (
                   <React.Fragment key={`${j.id}-${jIdx}`}>
-                    <th className="px-2.5 py-2 text-right border-b border-l border-slate-200 whitespace-nowrap">Potongan</th>
-                    <th className="px-2.5 py-2 text-right border-b border-slate-200 whitespace-nowrap">Nilai</th>
+                    <th className="px-2.5 py-2 text-center border-b border-l border-slate-200 whitespace-nowrap">Potongan</th>
+                    <th className="px-2.5 py-2 text-center border-b border-slate-200 whitespace-nowrap">Nilai</th>
                   </React.Fragment>
                 ))}
-                <th className="z-40 bg-slate-50 px-2.5 py-2 text-right border-b border-l border-slate-200 whitespace-nowrap">Nilai akhir</th>
+                <th className="z-40 bg-slate-50 px-2.5 py-2 text-center border-b border-l border-slate-200 whitespace-nowrap">Nilai akhir</th>
                 <th className="z-40 bg-slate-50 px-3 py-2 border-b border-slate-200 whitespace-nowrap">Status</th>
               </tr>
             </thead>
@@ -960,12 +971,12 @@ export const RekapNilaiView: React.FC = () => {
                       const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
                       return (
                         <React.Fragment key={`${j.id}-${jIdx}`}>
-                          <td className={`px-2.5 py-3 text-right tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap ${asm && asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                          <td className={`px-2.5 py-3 text-center tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap ${asm && asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
                             {asm ? (asm.totalDeductions > 0 ? `−${asm.totalDeductions.toFixed(2)}` : '0.00') : <span className="text-slate-300">—</span>}
                           </td>
-                          <td className="px-2.5 py-3 text-right tabular-nums font-bold text-slate-900 border-b border-slate-100 align-top whitespace-nowrap">
+                          <td className="px-2.5 py-3 text-center tabular-nums font-bold text-slate-900 border-b border-slate-100 align-top whitespace-nowrap">
                             {asm ? (
-                              <span className={asm.status === 'finalized' ? '' : 'text-slate-500'} title={asm.status === 'finalized' ? 'Terkunci' : 'Belum dikunci'}>
+                              <span className={asm.status === 'finalized' ? '' : 'text-[#b8965a]'} title={asm.status === 'finalized' ? 'Terkunci' : 'Belum dikunci'} data-draft={asm.status === 'finalized' ? undefined : 'true'}>
                                 {asm.finalScore.toFixed(2)}
                               </span>
                             ) : (
@@ -977,7 +988,7 @@ export const RekapNilaiView: React.FC = () => {
                     });
 
                   const scoreCell = (score: { value: number | null; isFinal: boolean }, hasAny: boolean, big: boolean) => (
-                    <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-right tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap">
+                    <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-center tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap">
                       {hasAny && score.value !== null ? (
                         <>
                           <span className={`font-extrabold text-emerald-800 ${big ? 'text-base' : 'text-sm'}`}>{score.value.toFixed(2)}</span>
@@ -1012,11 +1023,11 @@ export const RekapNilaiView: React.FC = () => {
                         </td>
                         {activeJudges.map((j, jIdx) => (
                           <React.Fragment key={`${j.id}-${jIdx}`}>
-                            <td className="px-3 py-3 text-right text-slate-300 border-b border-l border-slate-100">—</td>
-                            <td className="px-3 py-3 text-right text-slate-300 border-b border-slate-100">—</td>
+                            <td className="px-3 py-3 text-center text-slate-300 border-b border-l border-slate-100">—</td>
+                            <td className="px-3 py-3 text-center text-slate-300 border-b border-slate-100">—</td>
                           </React.Fragment>
                         ))}
-                        <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-right text-slate-300 border-b border-l border-slate-100">—</td>
+                        <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-center text-slate-300 border-b border-l border-slate-100">—</td>
                         <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 border-b border-slate-100">
                           <StatusPill tone="amber">Maqra belum ditetapkan</StatusPill>
                         </td>
@@ -1082,14 +1093,14 @@ export const RekapNilaiView: React.FC = () => {
                           const jAvg = judgeScores.length > 0 ? judgeScores.reduce((x, y) => x + y, 0) / judgeScores.length : null;
                           return (
                             <React.Fragment key={`${j.id}-${jIdx}`}>
-                              <td className="px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-right text-xs text-slate-500">rata-rata</td>
-                              <td className="px-2.5 py-2.5 border-b-2 border-slate-200 text-right tabular-nums font-extrabold text-emerald-950">
+                              <td className="px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-center text-xs text-slate-500">rata-rata</td>
+                              <td className="px-2.5 py-2.5 border-b-2 border-slate-200 text-center tabular-nums font-extrabold text-emerald-950">
                                 {jAvg !== null ? jAvg.toFixed(2) : <span className="text-slate-300 font-normal">—</span>}
                               </td>
                             </React.Fragment>
                           );
                         })}
-                        <td className="z-10 bg-emerald-50 px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-right tabular-nums whitespace-nowrap">
+                        <td className="z-10 bg-emerald-50 px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-center tabular-nums whitespace-nowrap">
                           {overallScore.value !== null ? (
                             <>
                               <span className="font-extrabold text-base text-emerald-800">{overallScore.value.toFixed(2)}</span>

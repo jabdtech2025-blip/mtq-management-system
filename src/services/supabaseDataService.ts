@@ -265,25 +265,64 @@ function isMissingColumnError(error: { message?: string; code?: string } | null 
   return Boolean(error) && (error?.code === '42703' || (m.includes(column) && (m.includes('does not exist') || m.includes('could not find'))));
 }
 
+/**
+ * Supabase (PostgREST) membatasi jumlah baris per permintaan (bawaan 1.000). Tanpa pembagian halaman,
+ * data di atas batas itu terpotong diam-diam. Fungsi ini mengambil semua baris per halaman sampai habis.
+ * Urutan stabil wajib (kolom id sebagai urutan terakhir) agar tidak ada baris yang terlewat/terulang.
+ */
+export const WORKSPACE_PAGE_SIZE = 1000;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RangeableQuery = { range: (from: number, to: number) => PromiseLike<{ data: any; error: any }> };
+export async function fetchAllRows(
+  makeQuery: () => RangeableQuery,
+  pageSize: number = WORKSPACE_PAGE_SIZE
+): Promise<WorkspaceQueryResult> {
+  const rows: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const res = await makeQuery().range(from, from + pageSize - 1);
+    if (res.error) return { data: null, error: res.error };
+    const chunk = (res.data || []) as Record<string, unknown>[];
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
+
+/** Status pemuatan workspace untuk notifikasi kecil "Memuat data…" / "Sebagian data gagal dimuat". */
+export type WorkspaceLoadState = 'idle' | 'loading' | 'failed';
+const workspaceLoadListeners = new Set<(state: WorkspaceLoadState) => void>();
+let workspaceLoadState: WorkspaceLoadState = 'idle';
+function setWorkspaceLoadState(state: WorkspaceLoadState): void {
+  workspaceLoadState = state;
+  workspaceLoadListeners.forEach((cb) => cb(state));
+}
+export function getWorkspaceLoadState(): WorkspaceLoadState {
+  return workspaceLoadState;
+}
+export function subscribeWorkspaceLoad(cb: (state: WorkspaceLoadState) => void): () => void {
+  workspaceLoadListeners.add(cb);
+  return () => {
+    workspaceLoadListeners.delete(cb);
+  };
+}
+
 /** Lembar penilaian untuk muat penuh, TANPA kolom coretan mushaf (hemat egress). */
 async function fetchAssessmentsForWorkspace(client: WorkspaceClient, tenantUuid: string): Promise<WorkspaceQueryResult> {
-  const slim = (await client
-    .from('judge_assessments')
-    .select(ASSESSMENT_LIST_COLUMNS)
-    .eq('tenant_id', tenantUuid)) as WorkspaceQueryResult;
+  const slim = await fetchAllRows(() =>
+    client.from('judge_assessments').select(ASSESSMENT_LIST_COLUMNS).eq('tenant_id', tenantUuid).order('id', { ascending: true })
+  );
   if (!slim.error || !isMissingColumnError(slim.error, 'annotation_count')) return slim;
   // Migrasi 20261125 belum dijalankan: unduh lengkap seperti sebelumnya
-  return (await client.from('judge_assessments').select('*').eq('tenant_id', tenantUuid)) as WorkspaceQueryResult;
+  return fetchAllRows(() => client.from('judge_assessments').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true }));
 }
 
 /** Snapshot hasil babak untuk muat penuh, TANPA daftar peringkat (dimuat di halaman Hasil). */
 async function fetchSnapshotsForWorkspace(client: WorkspaceClient, tenantUuid: string): Promise<WorkspaceQueryResult> {
-  const slim = (await client
-    .from('stage_result_snapshots')
-    .select(SNAPSHOT_LIST_COLUMNS)
-    .eq('tenant_id', tenantUuid)) as WorkspaceQueryResult;
+  const slim = await fetchAllRows(() =>
+    client.from('stage_result_snapshots').select(SNAPSHOT_LIST_COLUMNS).eq('tenant_id', tenantUuid).order('id', { ascending: true })
+  );
   if (!slim.error) return slim;
-  return (await client.from('stage_result_snapshots').select('*').eq('tenant_id', tenantUuid)) as WorkspaceQueryResult;
+  return fetchAllRows(() => client.from('stage_result_snapshots').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true }));
 }
 
 export const supabaseDataService = {
@@ -897,6 +936,19 @@ export const supabaseDataService = {
    * dengan pemeriksaan error eksplisit untuk setiap tabel.
    */
   async fetchTenantWorkspaceResult(rawTenantId: string): Promise<WorkspaceHydrationResult> {
+    if (!this.isLive() || !getActiveClient()) return this.fetchTenantWorkspaceResultInner(rawTenantId);
+    setWorkspaceLoadState('loading');
+    try {
+      const res = await this.fetchTenantWorkspaceResultInner(rawTenantId);
+      setWorkspaceLoadState(res.success ? 'idle' : 'failed');
+      return res;
+    } catch (err) {
+      setWorkspaceLoadState('failed');
+      throw err;
+    }
+  },
+
+  async fetchTenantWorkspaceResultInner(rawTenantId: string): Promise<WorkspaceHydrationResult> {
     const client = getActiveClient();
     if (!this.isLive() || !client) {
       return {
@@ -967,24 +1019,40 @@ export const supabaseDataService = {
       snapshotsRes,
       auditRes
     ] = await Promise.all([
-      client.from('tenants').select('*').neq('id', SYSTEM_TENANT_UUID),
-      client.from('profiles').select('id, username, name, email, role'),
-      client.from('tenant_memberships').select('*, profiles(id, username, name, email, role)'),
-      client.from('branches').select('*').eq('tenant_id', tenantUuid),
-      client.from('levels').select('*').eq('tenant_id', tenantUuid),
-      client.from('kafilahs').select('*').eq('tenant_id', tenantUuid),
-      client.from('stages').select('*').eq('tenant_id', tenantUuid).order('stage_order', { ascending: true }),
-      client.from('questions').select('*').eq('tenant_id', tenantUuid),
-      client.from('participants').select('*').eq('tenant_id', tenantUuid),
-      client.from('stage_participations').select('*').eq('tenant_id', tenantUuid),
-      client.from('assigned_maqras').select('*').eq('tenant_id', tenantUuid),
-      client.from('error_categories').select('*').eq('tenant_id', tenantUuid).order('sort_order', { ascending: true }),
-      client.from('rubric_versions').select('*').eq('tenant_id', tenantUuid),
-      client.from('rubric_fields').select('*').order('field_order', { ascending: true }),
-      client.from('rubric_criteria').select('*').order('sort_order', { ascending: true }),
-      client.from('deduction_rules').select('*'),
-      client.from('competition_rule_configs').select('*').eq('tenant_id', tenantUuid),
-      client.from('judge_assignments').select('*, profiles(name)').eq('tenant_id', tenantUuid),
+      fetchAllRows(() => client.from('tenants').select('*').neq('id', SYSTEM_TENANT_UUID).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('profiles').select('id, username, name, email, role').order('id', { ascending: true })),
+      fetchAllRows(() =>
+        client.from('tenant_memberships').select('*, profiles(id, username, name, email, role)').order('id', { ascending: true })
+      ),
+      fetchAllRows(() => client.from('branches').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('levels').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('kafilahs').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() =>
+        client
+          .from('stages')
+          .select('*')
+          .eq('tenant_id', tenantUuid)
+          .order('stage_order', { ascending: true })
+          .order('id', { ascending: true })
+      ),
+      fetchAllRows(() => client.from('questions').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('participants').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('stage_participations').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('assigned_maqras').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() =>
+        client
+          .from('error_categories')
+          .select('*')
+          .eq('tenant_id', tenantUuid)
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true })
+      ),
+      fetchAllRows(() => client.from('rubric_versions').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('rubric_fields').select('*').order('field_order', { ascending: true }).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('rubric_criteria').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('deduction_rules').select('*').order('id', { ascending: true })),
+      fetchAllRows(() => client.from('competition_rule_configs').select('*').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
+      fetchAllRows(() => client.from('judge_assignments').select('*, profiles(name)').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
       fetchAssessmentsForWorkspace(client, tenantUuid),
       fetchSnapshotsForWorkspace(client, tenantUuid),
       client.from('audit_logs').select('*').eq('tenant_id', tenantUuid).order('created_at', { ascending: false }).limit(50)
@@ -2158,6 +2226,75 @@ export const supabaseDataService = {
       message: (data as { message?: string })?.message || 'Babak berhasil disahkan melalui RPC.',
       data
     };
+  },
+
+  /**
+   * v1.4.0: Revisi kategori kesalahan yang sudah dipakai lembar terkunci.
+   * apply=false hanya menghitung dampak (tidak ada yang berubah); apply=true menyimpan, menghitung
+   * ulang lembar terkunci pada babak yang belum disahkan, dan mencatat ke Log Aktivitas.
+   */
+  async reviseErrorCategoryRpc(params: {
+    categoryId: string;
+    newDeduction: number;
+    rubricFieldId?: string | null;
+    reason: string;
+    apply: boolean;
+  }): Promise<RpcServiceResult> {
+    const uuidCheck = this.validateReferences({
+      p_category_id: params.categoryId,
+      ...(params.rubricFieldId ? { p_rubric_field_id: params.rubricFieldId } : {})
+    });
+    if (!uuidCheck.valid) {
+      return { success: false, mode: this.isLive() ? 'supabase_live' : 'local_offline_fallback', message: uuidCheck.message! };
+    }
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, mode: 'local_offline_fallback', message: 'Mode lokal aktif.' };
+    }
+    const { data, error } = await client.rpc('revise_error_category', {
+      p_category_id: params.categoryId,
+      p_default_deduction: params.newDeduction,
+      p_rubric_field_id: params.rubricFieldId || null,
+      p_reason: params.reason,
+      p_apply: params.apply
+    });
+    if (error) {
+      return { success: false, mode: 'supabase_live', message: error.message || 'Gagal merevisi kategori.' };
+    }
+    return { success: true, mode: 'supabase_live', message: 'OK', data: data as Record<string, any> };
+  },
+
+  /** v1.4.0: Revisi hasil pengesahan babak (tukar satu peserta lolos dengan satu peserta gugur). */
+  async reviseStageResultRpc(params: {
+    stageId: string;
+    outParticipantId: string;
+    inParticipantId: string;
+    reason: string;
+    apply: boolean;
+  }): Promise<RpcServiceResult> {
+    const uuidCheck = this.validateReferences({
+      p_stage_id: params.stageId,
+      p_out_participant_id: params.outParticipantId,
+      p_in_participant_id: params.inParticipantId
+    });
+    if (!uuidCheck.valid) {
+      return { success: false, mode: this.isLive() ? 'supabase_live' : 'local_offline_fallback', message: uuidCheck.message! };
+    }
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, mode: 'local_offline_fallback', message: 'Mode lokal aktif.' };
+    }
+    const { data, error } = await client.rpc('revise_stage_result', {
+      p_stage_id: params.stageId,
+      p_out_participant_id: params.outParticipantId,
+      p_in_participant_id: params.inParticipantId,
+      p_reason: params.reason,
+      p_apply: params.apply
+    });
+    if (error) {
+      return { success: false, mode: 'supabase_live', message: error.message || 'Gagal merevisi hasil pengesahan.' };
+    }
+    return { success: true, mode: 'supabase_live', message: 'OK', data: data as Record<string, any> };
   },
 
   /**
@@ -3536,9 +3673,16 @@ export const supabaseDataService = {
       deleteQuery = deleteQuery.eq('question_id', params.questionId);
     }
 
-    const { error } = await deleteQuery;
+    const { data: deletedRows, error } = await deleteQuery.select('id');
     if (error) {
       return { success: false, mode: 'supabase_live', message: error.message };
+    }
+    if (!deletedRows || deletedRows.length === 0) {
+      return {
+        success: false,
+        mode: 'supabase_live',
+        message: 'Penetapan maqra tidak ditemukan di database atau Anda tidak berwenang melepasnya.'
+      };
     }
 
     const { data: remainingRows } = await client

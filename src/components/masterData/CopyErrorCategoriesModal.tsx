@@ -60,14 +60,15 @@ export const CopyErrorCategoriesModal: React.FC<{
   const copyable = plan.filter((p) => p.status === 'copy');
   const chosen = copyable.filter((p) => selected.has(p.source.id));
 
-  const runCopy = () => {
+  const runCopy = async () => {
     if (!target || chosen.length === 0) return;
     setBusy(true);
     try {
-      chosen.forEach((item, i) => {
-        addErrorCategory({
+      const failures: string[] = [];
+      for (const [i, item] of chosen.entries()) {
+        const res = await addErrorCategory({
           code: item.newCode,
-          name: item.source.name,
+          name: item.source.name.trim(),
           scope: item.source.scope,
           fieldId: item.targetFieldId,
           defaultDeduction: item.source.defaultDeduction,
@@ -76,8 +77,14 @@ export const CopyErrorCategoriesModal: React.FC<{
           status: item.source.status,
           order: categories.length + i + 1
         });
-      });
-      onDone(`${chosen.length} kategori kesalahan disalin ke rubrik "${target.name}".`);
+        if (!res.success) failures.push(`${item.source.name}: ${res.message}`);
+      }
+      const saved = chosen.length - failures.length;
+      onDone(
+        failures.length === 0
+          ? `${saved} kategori kesalahan disalin ke rubrik "${target.name}".`
+          : `${saved} kategori disalin, ${failures.length} gagal: ${failures.join('; ')}`
+      );
       onClose();
     } finally {
       setBusy(false);

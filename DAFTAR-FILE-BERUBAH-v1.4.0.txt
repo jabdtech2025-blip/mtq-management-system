@@ -1,0 +1,39 @@
+Manajemen MTQ v1.4.0 — daftar file yang berubah (dibanding GitHub origin/main = v1.2.3, commit cc84750)
+Zip ini SUDAH mencakup v1.2.4 (Tahap 1) dan v1.3.0 (Tahap 2), jadi cukup pasang zip ini saja.
+Timpa ke repo dengan struktur folder yang sama.
+
+LANGKAH DATABASE (wajib untuk fitur Revisi):
+  Supabase -> SQL Editor -> jalankan seluruh isi supabase/migrations/20261222_revisions.sql
+  (aman dijalankan ulang; tidak mengubah data, hanya menambah/memperbarui fungsi & pemicu).
+
+Tahap 3 — Pengaman bertingkat & Revisi (v1.4.0):
+  supabase/migrations/20261222_revisions.sql      (baru: revise_error_category, revise_stage_result)
+  src/components/bankSoal/BankSoalView.tsx        (penanda terkunci, edit terkunci, lepas maqra, pratinjau bersusun)
+  src/components/masterData/MasterDataView.tsx    (kategori terkunci -> Revisi; perbaikan teks peringatan)
+  src/components/stages/HasilKelulusanView.tsx    (Revisi Hasil; status resmi babak yang disahkan)
+  src/context/MtqContext.tsx                      (revisi, lepas/hapus maqra menunggu database)
+  src/services/supabaseDataService.ts             (RPC revisi; lepas maqra memeriksa hasil hapus)
+  src/utils/auditLabels.ts                        (label log revisi)
+  src/tests/tahap3.test.ts                        (baru: tes T3-01 s.d. T3-06)
+  README.md                                       (daftar migrasi)
+
+Tahap 2 — Master Data & Rubrik (v1.3.0):
+  src/components/masterData/CopyErrorCategoriesModal.tsx
+  src/components/stages/StageManagementView.tsx
+  src/services/competitionRules.ts                (rubrik cabang hanya dari Aturan Cabang)
+  src/utils/autoCode.ts                           (baru: kode otomatis)
+  src/tests/tahap2.test.ts                        (baru: tes T2-01 s.d. T2-05)
+
+Tahap 1 — Akurasi Hasil & Rekap (v1.2.4):
+  src/components/pwa/WorkspaceLoadToast.tsx       (baru)
+  src/services/serverRankingMerge.ts              (baru)
+  src/utils/rekapFocus.ts                         (baru)
+  src/tests/tahap1.test.ts                        (baru)
+  src/components/rekap/RekapNilaiView.tsx
+  src/services/scoringEngine.ts
+  src/utils/unsavedSheets.ts
+  src/App.tsx
+
+Bersama:
+  src/tests/runAllTests.ts, src/tests/supabaseRules.test.ts
+  CHANGELOG.md, package.json, package-lock.json (versi 1.4.0)

@@ -125,6 +125,10 @@ function createPgliteSupabaseAdapter(
         orderClause = orderClause ? `${orderClause}, ${col} ${dir}` : `ORDER BY ${col} ${dir}`;
         return builder;
       },
+      range(from: number, to: number) {
+        limitClause = `LIMIT ${to - from + 1} OFFSET ${from}`;
+        return builder;
+      },
       limit(n: number) {
         limitClause = `LIMIT ${n}`;
         return builder;
@@ -596,6 +600,10 @@ export async function runSupabaseTests(): Promise<{
     path.resolve(process.cwd(), 'supabase/migrations/20261216_fix_lottery_manual_safeupdate.sql'),
     'utf-8'
   );
+  const revisions20261222Sql = fs.readFileSync(
+    path.resolve(process.cwd(), 'supabase/migrations/20261222_revisions.sql'),
+    'utf-8'
+  );
   const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8');
 
   // 36. Honest connection state & schema_missing detection
@@ -729,6 +737,7 @@ export async function runSupabaseTests(): Promise<{
       await pg.exec(stageLottery20261201Sql);
       await pg.exec(liveBranding20261202Sql);
       await pg.exec(lotterySafeupdate20261216Sql);
+      await pg.exec(revisions20261222Sql);
       // Data uji lama menyisipkan stage_participations langsung (sebagai superuser) ke babak-babak acak.
       // Flag sesi ini mengizinkan setup tersebut; tes K1 mematikannya secara eksplisit.
       await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
@@ -4016,6 +4025,7 @@ export async function runSupabaseTests(): Promise<{
       await asSuper(stageLottery20261201Sql);
       await asSuper(liveBranding20261202Sql);
       await asSuper(lotterySafeupdate20261216Sql);
+      await asSuper(revisions20261222Sql);
     } catch (e: any) {
       t7RerunOk = false;
       t7RerunError = String(e?.message || e);
@@ -4989,6 +4999,108 @@ export async function runSupabaseTests(): Promise<{
         healthItems.map((i) => ({ key: i.key, status: i.status, count: i.count }))
       )}`
     );
+
+    // ---------- 95. v1.4.0 Revisi kategori kesalahan (pratinjau, alasan wajib, hitung ulang, log) ----------
+    {
+      const rvStage = await makeStage('RV Penyisihan Kategori', 1, 1);
+      await makeStage('RV Final Kategori', 2, 1);
+      await asSuper(`INSERT INTO judge_assignments (tenant_id, judge_profile_id, stage_id, branch_id, judge_field, status)
+        VALUES ('${tenantJabarId}', '${igJudgeAllId}', '${rvStage}', '${igBranchId}', 'Dewan Hakim', 'Aktif');`);
+      const rvCatId = generateUuid();
+      await asSuper(`INSERT INTO error_categories (id, tenant_id, rubric_field_id, code, name, scope, default_deduction, status)
+        VALUES ('${rvCatId}', '${tenantJabarId}', '${tjwFieldId}', 'RVK', 'Kategori Revisi Uji', 'Tajwid', 1.00, 'Aktif');`);
+      const rvA = await makeEntrant(rvStage, '9951', 'RV Satu');
+      const rvB = await makeEntrant(rvStage, '9952', 'RV Dua');
+      const rvSheetA = await addSheet(igJudgeAllId, rvA, { [rvCatId]: 1 });
+      const rvSheetB = await addSheet(igJudgeAllId, rvB, { [rvCatId]: 3 });
+      await runAs(igJudgeAllId, `SELECT finalize_judge_assessment('${rvSheetA}'::uuid)`);
+      await runAs(igJudgeAllId, `SELECT finalize_judge_assessment('${rvSheetB}'::uuid)`);
+      const scoreOf = async (id: string) =>
+        Number((await pg.query<{ s: string }>(`SELECT final_score::text AS s FROM judge_assessments WHERE id = '${id}'`)).rows[0]?.s);
+      const before = { a: await scoreOf(rvSheetA), b: await scoreOf(rvSheetB) };
+
+      const directEdit = await runAs(igAdminId, `UPDATE error_categories SET default_deduction = 0.25 WHERE id = '${rvCatId}'`);
+      const judgeTry = await runAs(igJudgeAllId, `SELECT revise_error_category('${rvCatId}'::uuid, 0.25, NULL, 'alasan uji coba', false) AS r`);
+      const dry = await runAs(igAdminId, `SELECT revise_error_category('${rvCatId}'::uuid, 0.25, NULL, '', false) AS r`);
+      const afterDry = {
+        a: await scoreOf(rvSheetA),
+        ded: Number((await pg.query<{ d: string }>(`SELECT default_deduction::text AS d FROM error_categories WHERE id = '${rvCatId}'`)).rows[0]?.d)
+      };
+      const noReason = await runAs(igAdminId, `SELECT revise_error_category('${rvCatId}'::uuid, 0.25, NULL, 'pendek', true) AS r`);
+      const applied = await runAs(igAdminId, `SELECT revise_error_category('${rvCatId}'::uuid, 0.25, NULL, 'Keputusan pleno dewan hakim', true) AS r`);
+      const after = { a: await scoreOf(rvSheetA), b: await scoreOf(rvSheetB) };
+      const log = await pg.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM audit_logs WHERE action = 'ERROR_CATEGORY_REVISED' AND reason = 'Keputusan pleno dewan hakim' AND metadata ? 'impact'`
+      );
+      const dryRes = dry.rows[0]?.r || {};
+      const impact: any[] = dryRes.impact || [];
+      assert(
+        '97. v1.4.0 Revisi Kategori: ubah langsung ditolak; hakim ditolak; pratinjau menghitung dampak tanpa mengubah data; alasan wajib; terapkan menghitung ulang lembar terkunci dan tercatat di Log',
+        directEdit.ok === false && directEdit.error.includes('ERROR_CATEGORY_LOCKED') &&
+          judgeTry.ok === false &&
+          dry.ok === true && dryRes.applied === false && Number(dryRes.recalculated_sheets) === 2 &&
+          impact.length === 2 && impact.every((x) => Number(x.new_score) > Number(x.old_score)) &&
+          afterDry.a === before.a && afterDry.ded === 1 &&
+          noReason.ok === false && noReason.error.includes('REVISION_REASON_REQUIRED') &&
+          applied.ok === true &&
+          after.a === before.a + 0.75 && after.b === before.b + 2.25 &&
+          log.rows[0]?.n === '1',
+        `direct=${directEdit.error} judge=${judgeTry.ok} dry=${dry.ok} ${dry.error} ${JSON.stringify(dryRes).slice(0, 400)} afterDry=${JSON.stringify(afterDry)} noReason=${noReason.error} applied=${applied.ok} ${applied.error} before=${JSON.stringify(before)} after=${JSON.stringify(after)} log=${log.rows[0]?.n}`
+      );
+    }
+
+    // ---------- 96. v1.4.0 Revisi hasil pengesahan (tukar lolos/gugur, ambil alih tempat babak berikutnya) ----------
+    {
+      const rsStage = await makeStage('RS Penyisihan Hasil', 1, 1);
+      const rsNext = await makeStage('RS Final Hasil', 2, 1);
+      await asSuper(`INSERT INTO judge_assignments (tenant_id, judge_profile_id, stage_id, branch_id, judge_field, status)
+        VALUES ('${tenantJabarId}', '${igJudgeAllId}', '${rsStage}', '${igBranchId}', 'Dewan Hakim', 'Aktif');`);
+      const rsX = await makeEntrant(rsStage, '9961', 'RS Lolos');
+      const rsY = await makeEntrant(rsStage, '9962', 'RS Gugur');
+      const sx = await addSheet(igJudgeAllId, rsX, {});
+      const sy = await addSheet(igJudgeAllId, rsY, { MKH: 2 });
+      await runAs(igJudgeAllId, `SELECT finalize_judge_assessment('${sx}'::uuid)`);
+      await runAs(igJudgeAllId, `SELECT finalize_judge_assessment('${sy}'::uuid)`);
+      const adv = await runAs(igAdminId, `SELECT advance_stage_qualifiers('${rsStage}'::uuid, '${rsNext}'::uuid, ARRAY['${rsX.pId}']::uuid[], '{}'::jsonb, '[]'::jsonb, '{}'::jsonb) AS r`);
+      const nextSp = (await pg.query<{ id: string }>(`SELECT id::text FROM stage_participations WHERE stage_id = '${rsNext}' AND participant_id = '${rsX.pId}'`)).rows[0]?.id;
+      await asSuper(`UPDATE stage_participations SET lottery_number = '07' WHERE id = '${nextSp}';
+        INSERT INTO assigned_maqras (tenant_id, stage_participation_id, question_id) VALUES ('${tenantJabarId}', '${nextSp}', '${questionPenyisihanId}');`);
+
+      const notQualifiedOut = await runAs(igAdminId, `SELECT revise_stage_result('${rsStage}'::uuid, '${rsY.pId}'::uuid, '${rsX.pId}'::uuid, '', false) AS r`);
+      const dry = await runAs(igAdminId, `SELECT revise_stage_result('${rsStage}'::uuid, '${rsX.pId}'::uuid, '${rsY.pId}'::uuid, '', false) AS r`);
+      const unchanged = (await pg.query<{ q: boolean }>(`SELECT is_qualified AS q FROM stage_participations WHERE id = '${rsX.spId}'`)).rows[0]?.q;
+      const directSnapTry = await runAs(igAdminId, `UPDATE stage_result_snapshots SET quota = 9 WHERE stage_id = '${rsStage}'`);
+      const directSnapSuper = await asSuper(`UPDATE stage_result_snapshots SET quota = 9 WHERE stage_id = '${rsStage}'`).then(() => true, () => false);
+      const quotaNow = (await pg.query<{ q: number }>(`SELECT quota AS q FROM stage_result_snapshots WHERE stage_id = '${rsStage}'`)).rows[0]?.q;
+      const directSnap = { ok: directSnapSuper || quotaNow === 9, tried: directSnapTry.ok };
+      const applied = await runAs(igAdminId, `SELECT revise_stage_result('${rsStage}'::uuid, '${rsX.pId}'::uuid, '${rsY.pId}'::uuid, 'Kelalaian admin saat pengesahan', true) AS r`);
+      const qx = (await pg.query<{ q: boolean }>(`SELECT is_qualified AS q FROM stage_participations WHERE id = '${rsX.spId}'`)).rows[0]?.q;
+      const qy = (await pg.query<{ q: boolean }>(`SELECT is_qualified AS q FROM stage_participations WHERE id = '${rsY.spId}'`)).rows[0]?.q;
+      const nextRow = (await pg.query<{ participant_id: string; lottery_number: string; m: string }>(
+        `SELECT participant_id::text, lottery_number, (SELECT count(*)::text FROM assigned_maqras am WHERE am.stage_participation_id = sp.id) AS m
+           FROM stage_participations sp WHERE id = '${nextSp}'`
+      )).rows[0];
+      const snap = (await pg.query<{ r: any }>(`SELECT rankings_snapshot AS r FROM stage_result_snapshots WHERE stage_id = '${rsStage}'`)).rows[0]?.r || [];
+      const snapY = (snap as any[]).find((e) => e.participant_id === rsY.pId);
+      const log = (await pg.query<{ m: any }>(`SELECT metadata AS m FROM audit_logs WHERE action = 'STAGE_RESULT_REVISED' AND target LIKE '%${rsStage}%'`)).rows;
+      // Setelah Y mulai dinilai di Final, revisi balik ditolak
+      await asSuper(`INSERT INTO judge_assessments (tenant_id, stage_participation_id, assigned_maqra_id, judge_profile_id, rubric_version_id, status, is_locked, error_counts)
+        SELECT '${tenantJabarId}', '${nextSp}', am.id, '${igJudgeAllId}', '${rubricSeniBacaId}', 'in_progress', false, '{}'::jsonb FROM assigned_maqras am WHERE am.stage_participation_id = '${nextSp}' LIMIT 1;`);
+      const startedBack = await runAs(igAdminId, `SELECT revise_stage_result('${rsStage}'::uuid, '${rsY.pId}'::uuid, '${rsX.pId}'::uuid, 'Kembalikan seperti semula', true) AS r`);
+      assert(
+        '98. v1.4.0 Revisi Hasil Pengesahan: pratinjau tanpa perubahan; peserta masuk mengambil alih nomor undian & maqra di babak berikutnya; arsip hasil diperbarui dan arsip lama disimpan di Log; ditolak bila babak berikutnya sudah mulai dinilai',
+        adv.ok === true &&
+          notQualifiedOut.ok === false &&
+          dry.ok === true && dry.rows[0]?.r?.next_lottery_number === '07' && Number(dry.rows[0]?.r?.next_maqra_count) === 1 && unchanged === true &&
+          directSnap.ok === false &&
+          applied.ok === true && qx === false && qy === true &&
+          nextRow?.participant_id === rsY.pId && nextRow?.lottery_number === '07' && nextRow?.m === '1' &&
+          snapY?.is_qualified === true &&
+          log.length === 1 && Array.isArray(log[0]?.m?.previous_snapshot) &&
+          startedBack.ok === false && startedBack.error.includes('REVISION_NEXT_STARTED'),
+        `adv=${adv.ok} ${adv.error} notQ=${notQualifiedOut.error} dry=${dry.ok} ${dry.error} ${JSON.stringify(dry.rows[0]?.r)} unchanged=${unchanged} directSnap=${directSnap.ok} applied=${applied.ok} ${applied.error} qx=${qx} qy=${qy} next=${JSON.stringify(nextRow)} snapY=${JSON.stringify(snapY)} log=${log.length} back=${startedBack.error}`
+      );
+    }
 
     await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
     currentAuthUser = savedAuthUserBeforeIntegrity;

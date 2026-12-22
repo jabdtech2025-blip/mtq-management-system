@@ -17,15 +17,14 @@ import {
   FileSpreadsheet,
   History,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ZoomIn,
   ZoomOut,
   BookOpen,
   Shuffle,
   Check,
   Minus,
-  Info
+  Info,
+  Lock
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { CompetitionStage, Question } from '../../types/mtq';
@@ -107,6 +106,8 @@ const MushafPreviewImage: React.FC<{ page: number; zoom: number }> = ({ page, zo
   );
 };
 
+const babakLabel = (name: string) => (/^babak\b/i.test((name || '').trim()) ? name : `Babak ${name}`);
+
 export const BankSoalView: React.FC = () => {
   const {
     currentTenant,
@@ -151,7 +152,6 @@ export const BankSoalView: React.FC = () => {
 
   // Preview Modal
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
-  const [previewPageIdx, setPreviewPageIdx] = useState(0);
   const [previewZoom, setPreviewZoom] = useState(100);
   const [manualAssignSearch, setManualAssignSearch] = useState('');
 
@@ -216,6 +216,18 @@ export const BankSoalView: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [deletingQuestion, setDeletingQuestion] = useState<Question | null>(null);
+  const [pendingRelease, setPendingRelease] = useState<{
+    participantId: string;
+    participantNo: string;
+    participantName: string;
+    questionId: string;
+    questionCode: string;
+    questionLabel: string;
+    stageName: string;
+  } | null>(null);
+  const [releaseError, setReleaseError] = useState('');
+  const [isReleasing, setIsReleasing] = useState(false);
+  const [isSavingQuestion, setIsSavingQuestion] = useState(false);
   const [formCode, setFormCode] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formSurah, setFormSurah] = useState('Maryam');
@@ -296,6 +308,19 @@ export const BankSoalView: React.FC = () => {
   }, [questions, searchQuery, selectedBranch, selectedStage]);
 
   // Assigned Maqra Rows for Tab 2 (Setiap satu maqra satu baris)
+  // Jumlah lembar penilaian per maqra. Maqra yang sudah dipakai lembar penilaian terkunci rentangnya (aturan database).
+  const sheetsByQuestion = useMemo(() => {
+    const map = new Map<string, number>();
+    assessments.forEach((a) => {
+      if (!a.questionId) return;
+      if (currentTenant && a.tenantId !== currentTenant.id) return;
+      map.set(a.questionId, (map.get(a.questionId) || 0) + 1);
+    });
+    return map;
+  }, [assessments, currentTenant]);
+  const editSheetCount = editingQuestion ? sheetsByQuestion.get(editingQuestion.id) || 0 : 0;
+  const rangeLocked = editSheetCount > 0;
+
   const assignedMaqraRows = useMemo(() => {
     interface MaqraRowItem {
       rowKey: string;
@@ -688,12 +713,31 @@ export const BankSoalView: React.FC = () => {
   };
 
   // Save Add / Edit
-  const handleSaveQuestion = (e: React.FormEvent) => {
+  const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (isSavingQuestion) return;
 
     if (!formCode || !formTitle) {
       setFormError('Kode dan Judul Maqra wajib diisi.');
+      return;
+    }
+
+    // Maqra yang sudah dipakai lembar penilaian: hanya kode, judul, dan catatan yang disimpan.
+    if (editingQuestion && rangeLocked) {
+      setIsSavingQuestion(true);
+      const res = await updateQuestion(editingQuestion.id, {
+        code: formCode.toUpperCase(),
+        title: formTitle,
+        description: formDesc
+      });
+      setIsSavingQuestion(false);
+      if (res && !res.success) {
+        setFormError(`Gagal menyimpan: ${plainErrorMessage(res.message)}`);
+        return;
+      }
+      setFeedbackMessage({ type: 'success', text: `Soal ${formCode.toUpperCase()} berhasil diperbarui.` });
+      setIsAddModalOpen(false);
       return;
     }
 
@@ -729,8 +773,10 @@ export const BankSoalView: React.FC = () => {
     const matchedBranch = cabangList.find((c) => c.name === formBranchName);
     const combinedBranchAndLevel = formBranchName;
 
+    setIsSavingQuestion(true);
+    let persisted: Awaited<ReturnType<typeof updateQuestion>>;
     if (editingQuestion) {
-      updateQuestion(editingQuestion.id, {
+      persisted = await updateQuestion(editingQuestion.id, {
         code: formCode.toUpperCase(),
         title: formTitle,
         surahName: validation.surahNameLatin || formSurah,
@@ -748,9 +794,8 @@ export const BankSoalView: React.FC = () => {
         status: 'Aktif',
         description: formDesc
       });
-      setFeedbackMessage({ type: 'success', text: `Soal ${formCode.toUpperCase()} berhasil diperbarui.` });
     } else {
-      addQuestion({
+      persisted = await addQuestion({
         code: formCode.toUpperCase(),
         title: formTitle,
         surahName: validation.surahNameLatin || formSurah,
@@ -768,9 +813,18 @@ export const BankSoalView: React.FC = () => {
         status: 'Aktif',
         description: formDesc
       });
-      setFeedbackMessage({ type: 'success', text: `Soal ${formCode.toUpperCase()} berhasil ditambahkan.` });
     }
-
+    setIsSavingQuestion(false);
+    if (persisted && !persisted.success) {
+      setFormError(`Gagal menyimpan: ${plainErrorMessage(persisted.message)}`);
+      return;
+    }
+    setFeedbackMessage({
+      type: 'success',
+      text: editingQuestion
+        ? `Soal ${formCode.toUpperCase()} berhasil diperbarui.`
+        : `Soal ${formCode.toUpperCase()} berhasil ditambahkan.`
+    });
     setIsAddModalOpen(false);
   };
 
@@ -931,7 +985,6 @@ export const BankSoalView: React.FC = () => {
   );
 
   useEffect(() => {
-    setPreviewPageIdx(0);
     setPreviewZoom(100);
   }, [previewQuestion]);
 
@@ -1226,6 +1279,11 @@ export const BankSoalView: React.FC = () => {
                           <StatusPill tone="gray">Belum ditetapkan</StatusPill>
                         )}
                         {assignedCount > 0 && <p className="text-xs text-slate-500 mt-1">{assignedCount} peserta</p>}
+                        {(sheetsByQuestion.get(q.id) || 0) > 0 && (
+                          <p className="text-xs text-slate-500 mt-1 whitespace-nowrap inline-flex items-center gap-1" data-testid="maqra-locked-badge">
+                            <Lock className="w-3 h-3" /> Terkunci · {sheetsByQuestion.get(q.id)} lembar
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -1301,6 +1359,11 @@ export const BankSoalView: React.FC = () => {
                           )}
                           {assignedParts.length > 0 && (
                             <p className="text-xs text-slate-500 mt-1">{assignedParts.length} peserta</p>
+                          )}
+                          {(sheetsByQuestion.get(q.id) || 0) > 0 && (
+                            <p className="text-xs text-slate-500 mt-1 whitespace-nowrap flex items-center gap-1" data-testid="maqra-locked-badge">
+                              <Lock className="w-3 h-3" /> Terkunci · {sheetsByQuestion.get(q.id)} lembar
+                            </p>
                           )}
                         </td>
                         <td className="px-5 py-3">
@@ -1387,10 +1450,15 @@ export const BankSoalView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        removeQuestionFromParticipant(row.participantId, row.questionId);
-                        setFeedbackMessage({
-                          type: 'success',
-                          text: `Penetapan maqra ${row.questionCode} telah dilepaskan dari peserta ${row.participantName}.`
+                        setReleaseError('');
+                        setPendingRelease({
+                          participantId: row.participantId,
+                          participantNo: row.participantNo,
+                          participantName: row.participantName,
+                          questionId: row.questionId,
+                          questionCode: row.questionCode,
+                          questionLabel: row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle,
+                          stageName: row.stageName
                         });
                       }}
                       className={`${ui.iconBtnDanger} !w-10 !h-10`}
@@ -1460,10 +1528,15 @@ export const BankSoalView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              removeQuestionFromParticipant(row.participantId, row.questionId);
-                              setFeedbackMessage({
-                                type: 'success',
-                                text: `Penetapan maqra ${row.questionCode} telah dilepaskan dari peserta ${row.participantName}.`
+                              setReleaseError('');
+                              setPendingRelease({
+                                participantId: row.participantId,
+                                participantNo: row.participantNo,
+                                participantName: row.participantName,
+                                questionId: row.questionId,
+                                questionCode: row.questionCode,
+                                questionLabel: row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle,
+                                stageName: row.stageName
                               });
                             }}
                             className={ui.iconBtnDanger}
@@ -1707,7 +1780,10 @@ export const BankSoalView: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => removeQuestionFromParticipant(p.id, q.id, q.stageName)}
+                          onClick={async () => {
+                            const res = await removeQuestionFromParticipant(p.id, q.id, q.stageName);
+                            setManualAssignFeedback({ type: res.success ? 'success' : 'error', message: res.message });
+                          }}
                           className={ui.iconBtnDanger}
                           title="Lepas maqra ini dari peserta"
                           aria-label={`Lepas maqra dari ${p.name}`}
@@ -1806,15 +1882,36 @@ export const BankSoalView: React.FC = () => {
         );
       })()}
 
-      {/* Pratinjau Mushaf: satu halaman per tampilan, navigasi halaman & zoom */}
+      {/* Pratinjau Mushaf: semua halaman maqra bersusun (gulir ke bawah), dengan zoom */}
       {previewQuestion && (() => {
         const q = previewQuestion;
         const total = previewPages.length;
-        const idx = Math.min(previewPageIdx, Math.max(0, total - 1));
-        const pageNum = previewPages[idx];
-        const summary = pageNum ? getPageVerseRangeSummary(pageNum) : null;
+        const firstSummary = previewPages[0] ? getPageVerseRangeSummary(previewPages[0]) : null;
         const pageStart = q.pageStart || q.pageNumber;
         const pageEnd = q.pageEnd || q.pageNumber;
+        const zoomControls = (minZoom: number, btnClass: string, wrapClass: string, labelClass: string) => (
+          <div className={wrapClass}>
+            <button
+              type="button"
+              onClick={() => setPreviewZoom((z) => Math.max(minZoom, z - 25))}
+              disabled={previewZoom <= minZoom}
+              className={btnClass}
+              aria-label="Perkecil"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <span className={labelClass}>{previewZoom}%</span>
+            <button
+              type="button"
+              onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
+              disabled={previewZoom >= 200}
+              className={btnClass}
+              aria-label="Perbesar"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+          </div>
+        );
         return (
           <div className="relative z-[60]">
             <AppModal
@@ -1833,102 +1930,29 @@ export const BankSoalView: React.FC = () => {
               bodyClassName="bg-slate-100 p-3 sm:p-5"
               headerExtra={
                 <div className="hidden sm:flex items-center gap-2">
-                  <div className="flex items-center h-9 rounded-[10px] border border-slate-200 bg-white">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPageIdx(Math.max(0, idx - 1))}
-                      disabled={idx === 0}
-                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
-                      aria-label="Halaman sebelumnya"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <span className="px-1 text-xs font-bold text-slate-800 whitespace-nowrap" data-testid="mushaf-preview-page">
-                      Hal. {pageNum} · {idx + 1}/{total}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPageIdx(Math.min(total - 1, idx + 1))}
-                      disabled={idx >= total - 1}
-                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
-                      aria-label="Halaman berikutnya"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="flex items-center h-9 rounded-[10px] border border-slate-200 bg-white">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom((z) => Math.max(75, z - 25))}
-                      disabled={previewZoom <= 75}
-                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
-                      aria-label="Perkecil"
-                    >
-                      <ZoomOut className="w-4 h-4" />
-                    </button>
-                    <span className="w-11 text-center text-xs font-bold text-slate-800">{previewZoom}%</span>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
-                      disabled={previewZoom >= 200}
-                      className="px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
-                      aria-label="Perbesar"
-                    >
-                      <ZoomIn className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {zoomControls(
+                    75,
+                    'px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer',
+                    'flex items-center h-9 rounded-[10px] border border-slate-200 bg-white',
+                    'w-11 text-center text-xs font-bold text-slate-800'
+                  )}
                 </div>
               }
               footerStart={
-                summary ? <span>Halaman {pageNum} memuat {summary.label}</span> : <span>Mushaf Madinah</span>
+                total > 1 ? (
+                  <span>{total} halaman · gulir ke bawah untuk halaman berikutnya</span>
+                ) : firstSummary ? (
+                  <span>
+                    Halaman {previewPages[0]} memuat {firstSummary.label}
+                  </span>
+                ) : (
+                  <span>Mushaf Madinah</span>
+                )
               }
               footer={
                 <>
                   <div className="flex sm:hidden flex-wrap items-center gap-1.5 mr-auto">
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewPageIdx(Math.max(0, idx - 1))}
-                        disabled={idx === 0}
-                        className={ui.btnSmall}
-                        aria-label="Halaman sebelumnya"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <span className="text-xs font-bold px-1">
-                        {idx + 1}/{total}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewPageIdx(Math.min(total - 1, idx + 1))}
-                        disabled={idx >= total - 1}
-                        className={ui.btnSmall}
-                        aria-label="Halaman berikutnya"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewZoom((z) => Math.max(50, z - 25))}
-                        disabled={previewZoom <= 50}
-                        className={ui.btnSmall}
-                        aria-label="Perkecil"
-                      >
-                        <ZoomOut className="w-4 h-4" />
-                      </button>
-                      <span className="text-xs font-bold px-1">{previewZoom}%</span>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewZoom((z) => Math.min(200, z + 25))}
-                        disabled={previewZoom >= 200}
-                        className={ui.btnSmall}
-                        aria-label="Perbesar"
-                      >
-                        <ZoomIn className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {zoomControls(50, ui.btnSmall, 'inline-flex items-center gap-1', 'text-xs font-bold px-1')}
                   </div>
                   <button type="button" onClick={() => setPreviewQuestion(null)} className={ui.btnSecondary}>
                     Tutup
@@ -1936,9 +1960,22 @@ export const BankSoalView: React.FC = () => {
                 </>
               }
             >
-              {pageNum ? (
-                <div className="overflow-auto">
-                  <MushafPreviewImage key={pageNum} page={pageNum} zoom={previewZoom} />
+              {total > 0 ? (
+                <div className="overflow-auto space-y-6" data-testid="mushaf-preview-stack">
+                  {previewPages.map((pageNum) => {
+                    const summary = getPageVerseRangeSummary(pageNum);
+                    return (
+                      <div key={pageNum} className="space-y-2" data-testid="mushaf-preview-page">
+                        {total > 1 && (
+                          <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
+                            <span className="font-semibold text-slate-700">Halaman {pageNum}</span>
+                            {summary && <span className="truncate">{summary.label}</span>}
+                          </div>
+                        )}
+                        <MushafPreviewImage page={pageNum} zoom={previewZoom} />
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-center text-sm text-slate-500 py-10">Halaman mushaf tidak tersedia.</p>
@@ -2472,7 +2509,7 @@ export const BankSoalView: React.FC = () => {
               <button type="button" onClick={() => setIsAddModalOpen(false)} className={ui.btnSecondary}>
                 Batal
               </button>
-              <button type="submit" form="question-form" className={ui.btnPrimary}>
+              <button type="submit" form="question-form" className={ui.btnPrimary} disabled={isSavingQuestion}>
                 {editingQuestion ? <CheckCircle2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 {editingQuestion ? 'Simpan Perubahan' : 'Simpan Maqra'}
               </button>
@@ -2513,6 +2550,7 @@ export const BankSoalView: React.FC = () => {
                       }
                     }}
                     required
+                    disabled={rangeLocked}
                     aria-label="Surah"
                     className={ui.input}
                   >
@@ -2543,6 +2581,7 @@ export const BankSoalView: React.FC = () => {
                       syncCalculatedPages(Number(formSurahNum), nextStart, nextEnd);
                     }}
                     required
+                    disabled={rangeLocked}
                     aria-label="Ayat awal"
                     className={`${ui.input} tabular-nums`}
                   />
@@ -2562,6 +2601,7 @@ export const BankSoalView: React.FC = () => {
                       syncCalculatedPages(Number(formSurahNum), Number(formStartAyah), nextEnd);
                     }}
                     required
+                    disabled={rangeLocked}
                     aria-label="Ayat akhir"
                     className={`${ui.input} tabular-nums`}
                   />
@@ -2577,13 +2617,13 @@ export const BankSoalView: React.FC = () => {
                     </b>{' '}
                     · dihitung otomatis dari Mushaf Madinah
                   </span>
-                  <button
+                  {!rangeLocked && <button
                     type="button"
                     onClick={() => setAllowManualPageOverride(true)}
                     className="ml-auto text-[12.5px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
                   >
                     Atur halaman manual
-                  </button>
+                  </button>}
                 </div>
               ) : (
                 <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
@@ -2593,7 +2633,7 @@ export const BankSoalView: React.FC = () => {
                       Halaman manual · standar Mushaf Madinah: hal. {liveMaqraValidation.computedPageStart}–
                       {liveMaqraValidation.computedPageEnd}
                     </span>
-                    <button
+                    {!rangeLocked && <button
                       type="button"
                       onClick={() => {
                         setAllowManualPageOverride(false);
@@ -2608,7 +2648,7 @@ export const BankSoalView: React.FC = () => {
                       className="ml-auto text-[12.5px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
                     >
                       Pakai halaman otomatis
-                    </button>
+                    </button>}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block">
@@ -2624,6 +2664,7 @@ export const BankSoalView: React.FC = () => {
                           if (formPageEnd < v) setFormPageEnd(v);
                         }}
                         required
+                        disabled={rangeLocked}
                         aria-label="Halaman awal"
                         className={`${ui.input} tabular-nums`}
                       />
@@ -2637,6 +2678,7 @@ export const BankSoalView: React.FC = () => {
                         value={formPageEnd}
                         onChange={(e) => setFormPageEnd(Number(e.target.value))}
                         required
+                        disabled={rangeLocked}
                         aria-label="Halaman akhir"
                         className={`${ui.input} tabular-nums`}
                       />
@@ -2645,7 +2687,15 @@ export const BankSoalView: React.FC = () => {
                 </div>
               )}
 
-              {liveMaqraValidation.warnings.length > 0 && (
+              {rangeLocked && (
+                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600" data-testid="maqra-range-locked">
+                  <Lock className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />
+                  Rentang ayat &amp; halaman terkunci karena maqra ini sudah dipakai <b>{editSheetCount} lembar penilaian</b>. Kode,
+                  judul, dan catatan tetap bisa diubah.
+                </div>
+              )}
+
+              {!rangeLocked && liveMaqraValidation.warnings.length > 0 && (
                 <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-[13px] rounded-lg flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{liveMaqraValidation.warnings.join(' ')}</span>
@@ -2669,6 +2719,7 @@ export const BankSoalView: React.FC = () => {
                     value={formBranchName}
                     onChange={(e) => setFormBranchName(e.target.value)}
                     required
+                    disabled={rangeLocked}
                     aria-label="Cabang"
                     className={ui.input}
                   >
@@ -2686,7 +2737,7 @@ export const BankSoalView: React.FC = () => {
                   <span className={ui.label}>
                     Babak <span className={ui.required}>*</span>
                   </span>
-                  <select value={formStage} onChange={(e) => setFormStage(e.target.value)} aria-label="Babak" className={ui.input}>
+                  <select value={formStage} onChange={(e) => setFormStage(e.target.value)} disabled={rangeLocked} aria-label="Babak" className={ui.input}>
                     {formStageOptions.length === 0 && <option value="">Cabang ini belum punya babak</option>}
                     {formStageOptions.map((name) => (
                       <option key={name} value={name}>
@@ -3100,11 +3151,63 @@ export const BankSoalView: React.FC = () => {
       />
 
       <ConfirmDialog
+        isOpen={Boolean(pendingRelease)}
+        onClose={() => {
+          if (isReleasing) return;
+          setPendingRelease(null);
+          setReleaseError('');
+        }}
+        onConfirm={async () => {
+          if (!pendingRelease) return;
+          setIsReleasing(true);
+          const res = await removeQuestionFromParticipant(
+            pendingRelease.participantId,
+            pendingRelease.questionId,
+            pendingRelease.stageName
+          );
+          setIsReleasing(false);
+          if (!res.success) {
+            setReleaseError(res.message);
+            return;
+          }
+          setFeedbackMessage({ type: 'success', text: `Maqra ${pendingRelease.questionCode} dilepas dari ${pendingRelease.participantName} di ${babakLabel(pendingRelease.stageName)}.` });
+          setPendingRelease(null);
+        }}
+        title="Lepas maqra dari peserta?"
+        description={
+          pendingRelease ? (
+            <>
+              Maqra{' '}
+              <strong>
+                {pendingRelease.questionCode} · {pendingRelease.questionLabel}
+              </strong>{' '}
+              akan dilepas dari{' '}
+              <strong>
+                #{pendingRelease.participantNo} {pendingRelease.participantName}
+              </strong>{' '}
+              di <strong>{babakLabel(pendingRelease.stageName)}</strong>.
+            </>
+          ) : null
+        }
+        confirmLabel="Lepas maqra"
+        variant="danger"
+        isLoading={isReleasing}
+        confirmDisabled={Boolean(releaseError)}
+      >
+        {releaseError && (
+          <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900" data-testid="release-maqra-error">
+            <p className="font-bold">Gagal melepas</p>
+            <p className="mt-0.5">{releaseError}</p>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
         isOpen={Boolean(deletingQuestion)}
         onClose={() => setDeletingQuestion(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deletingQuestion) return;
-          const res = deleteQuestion(deletingQuestion.id);
+          const res = await deleteQuestion(deletingQuestion.id);
           setFeedbackMessage({
             type: res.success ? 'success' : 'error',
             text: res.message
