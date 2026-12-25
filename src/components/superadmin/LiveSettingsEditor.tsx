@@ -1,12 +1,68 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, AlertTriangle, Info, RotateCcw, Save } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, AlertTriangle, Info, RotateCcw, Save, Upload } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { supabaseDataService } from '../../services/supabaseDataService';
 import { LiveFrame } from '../../live/LiveFrame';
 import { LiveDisplayCard } from '../../live/LiveDisplayCard';
-import { DEFAULT_LIVE_SETTINGS, LiveScale, LiveSettings, normalizeLiveSettings } from '../../live/liveSettings';
+import { LiveCoverScreen } from '../../live/LiveCoverScreen';
+import {
+  DEFAULT_LIVE_SETTINGS,
+  LIVE_BACKGROUND_MAX_LENGTH,
+  LIVE_BACKGROUND_PRESETS,
+  LiveScale,
+  LiveSettings,
+  normalizeLiveSettings,
+  safeLiveBackgroundUrl
+} from '../../live/liveSettings';
 import { LiveDisplay } from '../../services/liveScoring';
 import { ui } from '../ui/formStyles';
+
+/** Contoh acara untuk pratinjau layar pembuka (bukan data nyata). */
+const SAMPLE_COVER = {
+  eventName: "Musabaqah Hifzhil & Tilawatil Qur'an",
+  organizerName: 'Nama Penyelenggara',
+  region: 'Kabupaten Contoh',
+  period: '5–7 Januari 2027',
+  branchName: 'Marhalah Ibtidaiyyah',
+  stageName: 'Penyisihan'
+};
+
+/** Perkecil foto latar (maks. 1600 px, JPEG) menjadi data URI di bawah batas penyimpanan. */
+async function resizeBackgroundFile(file: File): Promise<string> {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Format gambar latar harus JPG, PNG, atau WebP.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran berkas gambar latar maksimal 10 MB.');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Berkas tidak dapat dibaca sebagai gambar.'));
+      el.src = url;
+    });
+    for (const [side, quality] of [
+      [1600, 0.8],
+      [1280, 0.72],
+      [1024, 0.65]
+    ] as const) {
+      const w = img.naturalWidth || side;
+      const h = img.naturalHeight || side;
+      const scale = Math.min(1, side / Math.max(w, h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Peramban tidak mendukung pengolahan gambar.');
+      ctx.fillStyle = '#022c22';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const out = canvas.toDataURL('image/jpeg', quality);
+      if (out.length <= LIVE_BACKGROUND_MAX_LENGTH) return out;
+    }
+    throw new Error('Gambar latar terlalu besar setelah diperkecil. Gunakan gambar lain.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 /** Contoh peserta untuk pratinjau (bukan data nyata). */
 const SAMPLE_DISPLAY = (withMaqra: boolean): LiveDisplay => ({
@@ -15,6 +71,8 @@ const SAMPLE_DISPLAY = (withMaqra: boolean): LiveDisplay => ({
   hideNames: false,
   position: 1,
   total: 10,
+  cover: false,
+  coverMessage: null,
   participant: {
     lotteryNumber: '07',
     name: 'Nama Peserta Contoh',
@@ -89,7 +147,10 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
   const [draft, setDraft] = useState<LiveSettings>(DEFAULT_LIVE_SETTINGS);
   const [saved, setSaved] = useState<LiveSettings>(DEFAULT_LIVE_SETTINGS);
   const [saving, setSaving] = useState(false);
-  const [previewMaqra, setPreviewMaqra] = useState(true);
+  const [previewMode, setPreviewMode] = useState<'peserta' | 'pembuka'>('peserta');
+  const [bgLink, setBgLink] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   useEffect(() => {
@@ -100,6 +161,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
         const next = normalizeLiveSettings(res.data.content);
         setDraft(next);
         setSaved(next);
+        setBgLink(next.background.imageUrl.startsWith('data:') ? '' : next.background.imageUrl);
       }
     });
     return () => {
@@ -110,6 +172,28 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
   const set = <K extends keyof LiveSettings>(key: K, value: LiveSettings[K]) => {
     setMessage(null);
     setDraft((d) => ({ ...d, [key]: value }));
+  };
+  const setBackgroundImage = (imageUrl: string) => set('background', { preset: 'gambar', imageUrl });
+  const onBgLinkChange = (v: string) => {
+    setBgLink(v);
+    const t = v.trim();
+    if (!t) setBackgroundImage('');
+    else if (safeLiveBackgroundUrl(t)) setBackgroundImage(t);
+  };
+  const bgLinkInvalid = bgLink.trim() !== '' && !safeLiveBackgroundUrl(bgLink.trim());
+  const onUploadBackground = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const dataUrl = await resizeBackgroundFile(file);
+      setBgLink('');
+      setBackgroundImage(dataUrl);
+    } catch (e) {
+      setMessage({ type: 'error', text: (e as Error).message });
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
   };
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
 
@@ -142,6 +226,66 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" data-testid="live-settings-editor">
       <div className="space-y-5">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3" data-testid="live-background-card">
+          <h3 className="text-sm font-bold text-slate-900">Latar layar</h3>
+          <div className="flex flex-wrap gap-4" role="radiogroup" aria-label="Latar layar">
+            {LIVE_BACKGROUND_PRESETS.map((bg) => {
+              const active = draft.background.preset === bg.id;
+              const img = safeLiveBackgroundUrl(draft.background.imageUrl);
+              const swatch = bg.id === 'gambar' ? (img ? `center / cover no-repeat url("${img}")` : '#e2e8f0') : bg.swatch;
+              return (
+                <button
+                  key={bg.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => set('background', { ...draft.background, preset: bg.id })}
+                  data-testid={`live-bg-${bg.id}`}
+                  className="flex flex-col items-center gap-1.5 text-xs text-slate-700 cursor-pointer"
+                >
+                  <span
+                    className={`block w-14 h-9 rounded-lg ${active ? 'ring-2 ring-offset-2 ring-emerald-800' : 'border border-slate-200'}`}
+                    style={{ background: swatch }}
+                  />
+                  {bg.label}
+                </button>
+              );
+            })}
+          </div>
+          {draft.background.preset === 'gambar' && (
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-slate-600">Gambar latar</span>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={bgLink}
+                  placeholder={draft.background.imageUrl.startsWith('data:') ? 'Gambar terunggah dipakai' : 'https://…/latar-aula.jpg'}
+                  onChange={(e) => onBgLinkChange(e.target.value)}
+                  data-testid="live-bg-link"
+                  className={ui.input}
+                />
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => void onUploadBackground(e.target.files?.[0])}
+                  data-testid="live-bg-file"
+                />
+                <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()} className={ui.btnSmall}>
+                  <Upload className="w-4 h-4" />
+                  {uploading ? 'Memproses…' : 'Unggah'}
+                </button>
+              </div>
+              {bgLinkInvalid ? (
+                <p className="text-xs text-rose-700">Tautan gambar harus diawali https:// dan tanpa spasi.</p>
+              ) : (
+                <p className="text-xs text-slate-500">Lapisan gelap ditambahkan otomatis agar tulisan tetap terbaca.</p>
+              )}
+            </div>
+          )}
+        </section>
+
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Ukuran tampilan</h3>
           <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" role="radiogroup" aria-label="Ukuran tampilan">
@@ -172,8 +316,51 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
             <Toggle label="Usia" checked={draft.show.age} onChange={(v) => set('show', { ...draft.show, age: v })} testId="live-show-age" />
             <Toggle label="Asal instansi" checked={draft.show.origin} onChange={(v) => set('show', { ...draft.show, origin: v })} />
             <Toggle label="Logo pendukung" checked={draft.show.sponsors} onChange={(v) => set('show', { ...draft.show, sponsors: v })} />
+            <Toggle label="Nama peserta" checked={draft.show.name} onChange={(v) => set('show', { ...draft.show, name: v })} testId="live-show-name" />
+            <Toggle label="Cabang & babak" checked={draft.show.branch} onChange={(v) => set('show', { ...draft.show, branch: v })} testId="live-show-branch" />
+            <Toggle label="Maqra" checked={draft.show.maqra} onChange={(v) => set('show', { ...draft.show, maqra: v })} testId="live-show-maqra" />
+            <Toggle
+              label={'Label maqra (mis. "Maqra 1 dari 2")'}
+              checked={draft.show.maqraLabel}
+              onChange={(v) => set('show', { ...draft.show, maqraLabel: v })}
+              testId="live-show-maqra-label"
+            />
           </div>
-          <p className="text-xs text-slate-500">Nama peserta selalu tampil (kecuali disembunyikan panitia di halaman Sesi Live). Nilai tidak pernah tampil.</p>
+          <p className="text-xs text-slate-500">
+            Matikan Nama peserta untuk lomba yang perlu menjaga privasi, misalnya lomba anak. Mushaf tetap tampil saat panitia menampilkan maqra. Nilai tidak pernah tampil.
+          </p>
+        </section>
+
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3" data-testid="live-cover-card">
+          <h3 className="text-sm font-bold text-slate-900">Layar pembuka</h3>
+          <TextField
+            label="Teks sambutan"
+            value={draft.cover.greeting}
+            max={60}
+            onChange={(v) => set('cover', { ...draft.cover, greeting: v })}
+            testId="live-cover-greeting-input"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              ['logo', 'Logo penyelenggara'],
+              ['eventName', 'Nama acara'],
+              ['details', 'Penyelenggara, wilayah & periode'],
+              ['session', 'Cabang & babak sesi'],
+              ['clock', 'Jam'],
+              ['sponsors', 'Logo pendukung']
+            ] as const).map(([key, label]) => (
+              <Toggle
+                key={key}
+                label={label}
+                checked={draft.cover.show[key]}
+                onChange={(v) => set('cover', { ...draft.cover, show: { ...draft.cover.show, [key]: v } })}
+                testId={`live-cover-show-${key}`}
+              />
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">
+            Tampil saat sesi baru dimulai dan saat panitia mengalihkan layar (mis. istirahat). Logo, nama acara, wilayah, dan periode diambil dari data penyelenggara.
+          </p>
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
@@ -244,19 +431,41 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
       <div className="space-y-2 xl:sticky xl:top-4 self-start">
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold text-slate-800">Pratinjau</span>
-          <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-            <input type="checkbox" checked={previewMaqra} onChange={(e) => setPreviewMaqra(e.target.checked)} className="accent-emerald-700" />
-            Maqra tampil
-          </label>
+          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" role="radiogroup" aria-label="Pratinjau">
+            {([
+              ['peserta', 'Peserta'],
+              ['pembuka', 'Layar pembuka']
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={previewMode === id}
+                onClick={() => setPreviewMode(id)}
+                data-testid={`live-preview-${id}`}
+                className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                  previewMode === id ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <LiveFrame
           organizerName="Nama Penyelenggara"
           sponsorLogos={SAMPLE_SPONSORS}
-          sponsorAlign={previewMaqra ? 'info' : 'center'}
+          sponsorAlign="info"
           settings={draft}
+          showHeader={previewMode === 'peserta'}
+          showSponsors={previewMode === 'pembuka' ? draft.cover.show.sponsors : undefined}
           compact
         >
-          <LiveDisplayCard display={SAMPLE_DISPLAY(previewMaqra)} settings={draft} showMushaf={false} compact />
+          {previewMode === 'peserta' ? (
+            <LiveDisplayCard display={SAMPLE_DISPLAY(true)} settings={draft} showMushaf={false} compact />
+          ) : (
+            <LiveCoverScreen info={SAMPLE_COVER} settings={draft} compact />
+          )}
         </LiveFrame>
         <p className="text-xs text-slate-500">
           Pratinjau diperkecil dan memakai data contoh. Logo penyelenggara dan logo pendukung diatur per penyelenggara di Manajemen Penyelenggara → Edit.

@@ -13,6 +13,7 @@ import {
   subscribeLiveSessions
 } from '../services/liveScoring';
 import { LiveDisplayCard } from './LiveDisplayCard';
+import { LiveCoverScreen } from './LiveCoverScreen';
 import { LiveFrame } from './LiveFrame';
 import { LiveSettings } from './liveSettings';
 
@@ -167,18 +168,23 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
       </nav>
     ) : null;
 
-  const hasMaqra = Boolean(selected?.display?.participant?.maqra);
+  const isCover = Boolean(selected?.display?.cover);
+  const hasMaqra = !isCover && Boolean(selected?.display?.participant?.maqra);
   const sponsorLogos = branding?.sponsorLogos || [];
-  const hasSponsors = settings.show.sponsors && sponsorLogos.length > 0;
+  const showSponsors = isCover ? settings.cover.show.sponsors : settings.show.sponsors;
+  const hasSponsors = showSponsors && sponsorLogos.length > 0;
+  const logoUrl = branding?.logoUrl || state?.tenantLogoUrl;
 
   return (
     <LiveFrame
       organizerName={state?.tenantName}
-      organizerLogoUrl={branding?.logoUrl || state?.tenantLogoUrl}
+      organizerLogoUrl={logoUrl}
       sponsorLogos={sponsorLogos}
       sponsorAlign={hasMaqra ? 'info' : 'center'}
       settings={settings}
       headerExtra={sessionNav}
+      showHeader={!isCover}
+      showSponsors={showSponsors}
     >
       {!isLiveScoringConfigured() ? (
         <Notice text="Live scoring belum tersedia." />
@@ -188,6 +194,22 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
         <Notice text={settings.messages.offline} />
       ) : !state?.found || !selected?.display ? (
         <Notice text={settings.messages.noSession} />
+      ) : isCover ? (
+        <LiveCoverScreen
+          info={{
+            eventName: state.eventName,
+            organizerName: state.tenantName,
+            region: state.region,
+            edition: state.edition,
+            period: state.period,
+            logoUrl,
+            branchName: selected.display.branchName,
+            stageName: selected.display.stageName,
+            message: selected.display.coverMessage
+          }}
+          settings={settings}
+          reserveFooter={hasSponsors}
+        />
       ) : (
         <LiveDisplayCard display={selected.display} settings={settings} reserveFooter={hasSponsors} />
       )}

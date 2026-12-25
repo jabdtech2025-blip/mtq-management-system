@@ -39,9 +39,10 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     intro: 'Halaman ini menentukan apa yang dinilai: cabang lomba, rubrik dan bidangnya, kategori kesalahan, babak, serta hakim yang memegang tiap bidang.',
     steps: [
       'Tab Cabang: tambah cabang (mis. Hifzh 10 Juz Putra). Kodenya terisi otomatis.',
-      'Tab Rubrik: buat rubrik, lalu tambahkan bidang beserta nilai maksimalnya.',
+      'Tab Rubrik: buat rubrik, lalu tambahkan bidang beserta nilai maksimalnya. Rubrik pertama otomatis menjadi rubrik bawaan untuk semua cabang.',
       'Tab Kategori: tambahkan kategori kesalahan dan besar potongannya untuk tiap bidang. Bisa disalin dari rubrik lain.',
-      'Tab Aturan Cabang: pilih rubrik untuk setiap cabang. Tab Babak: atur babak dan kuota lolos.',
+      'Tab Aturan Cabang (opsional): hanya untuk cabang yang memakai rubrik lain atau urutan penentu nilai seri dari juknis. Tanpa aturan cabang, nilai seri di batas kuota atau posisi juara diputuskan sidang pleno.',
+      'Tab Babak: atur babak dan kuota lolos.',
       'Tab Penugasan Hakim: tugaskan hakim ke bidang pada babak tertentu.',
       'Kotak "Siap lomba?" di atas tab menunjukkan hal yang masih kurang.'
     ],
@@ -122,10 +123,11 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
   },
   live_scoring: {
     title: 'Sesi Live Scoring',
-    intro: 'Mengatur layar Live untuk aula dan penonton: nomor tampil dan skor tampil langsung di alamat /live/<kode penyelenggara>.',
+    intro: 'Mengatur layar Live untuk aula dan penonton: layar pembuka, nomor tampil, dan maqra peserta di alamat /live/<kode penyelenggara>. Nilai tidak pernah ditampilkan.',
     steps: [
-      'Pilih cabang dan babak, lalu tekan Mulai Sesi Live.',
+      'Pilih cabang dan babak, lalu tekan Mulai Sesi Live. Layar pembuka tampil lebih dulu.',
       'Buka alamat layar Live di komputer yang tersambung ke proyektor.',
+      'Pilih Peserta untuk menampilkan peserta, atau Layar Pembuka saat jeda (boleh ditambah pesan, mis. waktu istirahat).',
       'Atur peserta yang sedang tampil dan maqra yang ditampilkan dari halaman ini.'
     ],
     guideHref: '/panduan/admin'
@@ -225,7 +227,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     title: 'Master Data & Rubrik',
     group: 'Persiapan',
-    body: 'Tentukan apa yang dinilai: cabang, rubrik dan bidang, kategori kesalahan, aturan cabang, babak dan kuota lolos, serta penugasan hakim.',
+    body: 'Tentukan apa yang dinilai: cabang, rubrik dan bidang, kategori kesalahan, aturan cabang (opsional), babak dan kuota lolos, serta penugasan hakim.',
     illustration: 'siapkan',
     nav: ['master_data']
   },
@@ -253,7 +255,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     title: 'Hari lomba',
     group: 'Pelaksanaan',
-    body: 'Dewan hakim menilai di tablet. Pantau lembar yang belum dikunci di Monitoring Penilaian, lihat nilai masuk di Rekap Nilai Real-Time, dan tampilkan skor di layar aula lewat Sesi Live Scoring.',
+    body: 'Dewan hakim menilai di tablet. Pantau lembar yang belum dikunci di Monitoring Penilaian, lihat nilai masuk di Rekap Nilai Real-Time, dan tampilkan nomor tampil serta maqra di layar aula lewat Sesi Live Scoring.',
     illustration: 'rekap',
     nav: ['penilaian_hakim', 'rekap_nilai', 'live_scoring']
   },

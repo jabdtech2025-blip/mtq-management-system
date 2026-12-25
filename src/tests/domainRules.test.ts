@@ -5,7 +5,7 @@ import {
 } from '../services/scoringEngine';
 import { RankingService } from '../services/rankingService';
 import { buildCombinedScoringContext, eligibleCombinedSourceStages, normalizeCombinedScoring } from '../utils/combinedScoring';
-import { OFFICIAL_SENI_BACA_RUBRIC, getBranchRuleConfig } from '../services/competitionRules';
+import { DEFAULT_COMPETITION_RULES, OFFICIAL_SENI_BACA_RUBRIC, getBranchRuleConfig } from '../services/competitionRules';
 import {
   ErrorCategory,
   Participant,
@@ -42,6 +42,34 @@ import { pageHref, slugFromPath } from '../content/publicRoutes';
 import { LANDING_SEO } from '../content/seo';
 import fs from 'fs';
 import path from 'path';
+
+// v1.5.2: tidak ada lagi aturan templat tersembunyi. Pengujian peringkat lama memodelkan penyelenggara
+// yang sudah mengisi Aturan Cabang (Tilawah: Tajwid > Lagu > Fashahah; Tahfizh: Tahfizh > Tajwid > Fashahah).
+const legacyRules = (tenantId: string): CompetitionRuleConfig[] => [
+  ...['br-tilawah', 'br-pa'].map((id) => ({
+    ...DEFAULT_COMPETITION_RULES['Tilawah'],
+    id: `legacy-${id}`,
+    tenantId,
+    branchId: id,
+    branchName: 'Tilawah Dewasa Putra',
+    status: 'Aktif' as const
+  })),
+  ...[
+    ['br-tahfizh', 'Tahfizh 30 Juz'],
+    ['br-tahfizh-10', 'Tahfizh 10 Juz Putri']
+  ].map(([id, name]) => ({
+    ...DEFAULT_COMPETITION_RULES['Tahfizh'],
+    id: `legacy-${id}`,
+    tenantId,
+    branchId: id,
+    branchName: name,
+    status: 'Aktif' as const
+  }))
+];
+const evalWithRules = (p: Parameters<typeof RankingService.evaluateStageParticipants>[0]) =>
+  RankingService.evaluateStageParticipants({ ...p, customRuleConfigs: p.customRuleConfigs ?? legacyRules(p.tenantId) });
+const snapshotWithRules = (p: Parameters<typeof RankingService.createStageResultSnapshot>[0]) =>
+  RankingService.createStageResultSnapshot({ ...p, customRuleConfigs: p.customRuleConfigs ?? legacyRules(p.tenantId) });
 
 
 
@@ -155,15 +183,20 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
     `Tajwid score: ${calc2.fieldScores['Tajwid']}, finalScore: ${calc2.finalScore}`
   );
 
-  // 3. Perbedaan rubrik dan tie-break order antar cabang (Tilawah vs Tahfizh)
-  const tilawahRule = getBranchRuleConfig('Tilawah Dewasa Putra');
-  const tahfizhRule = getBranchRuleConfig('Tahfizh 5 Juz dan Tilawah');
+  // 3. Urutan penentu nilai seri hanya dari Aturan Cabang (opsional); tanpa aturan tidak ada urutan tersembunyi
+  const v152Rules = [
+    { id: 'def', tenantId: 't-1', branchName: '', rubricVersionId: 'rb-def', tieBreakOrder: ['total'], quotaPerStage: {}, status: 'Aktif' },
+    { id: 'thf', tenantId: 't-1', branchId: 'b-thf', branchName: 'Tahfizh 5 Juz', rubricVersionId: 'rb-thf', tieBreakOrder: ['total', 'Tahfizh', 'Tajwid'], quotaPerStage: {}, status: 'Aktif' }
+  ] as CompetitionRuleConfig[];
+  const noRules = getBranchRuleConfig('Tilawah Dewasa Putra', 't-1', [], 'b-tlw');
+  const viaDefault = getBranchRuleConfig('Tilawah Dewasa Putra', 't-1', v152Rules, 'b-tlw');
+  const viaBranch = getBranchRuleConfig('Tahfizh 5 Juz', 't-1', v152Rules, 'b-thf');
   assert(
-    '3. Perbedaan rubrik dan konfigurasi tie-break antar cabang',
-    tilawahRule.tieBreakOrder[1] === 'Tajwid' &&
-    tilawahRule.tieBreakOrder[2] === 'Lagu' &&
-    tahfizhRule.tieBreakOrder[1] === 'Tahfizh',
-    `Tilawah order: ${tilawahRule.tieBreakOrder.join(',')}, Tahfizh order: ${tahfizhRule.tieBreakOrder.join(',')}`
+    '3. Tanpa Aturan Cabang tidak ada urutan penentu tersembunyi (nilai seri → sidang pleno); rubrik bawaan dipakai cabang lain; Aturan Cabang memakai urutannya sendiri',
+    noRules.rubricVersionId === '' && noRules.tieBreakOrder.join(',') === 'total' &&
+      viaDefault.id === 'def' && viaDefault.tieBreakOrder.join(',') === 'total' &&
+      viaBranch.id === 'thf' && viaBranch.tieBreakOrder[1] === 'Tahfizh',
+    `noRules=${noRules.tieBreakOrder.join(',')} default=${viaDefault.id} branch=${viaBranch.id}`
   );
 
   // 4. Penilaian multi-soal / multi-maqra
@@ -286,7 +319,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
     }
   ];
 
-  const evalBranchIsolated = RankingService.evaluateStageParticipants({
+  const evalBranchIsolated = evalWithRules({
     tenantId: 't-1',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra', // Strict branch filter
@@ -411,7 +444,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
     }
   ];
 
-  const evalTieBreak = RankingService.evaluateStageParticipants({
+  const evalTieBreak = evalWithRules({
     tenantId: 't-1',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -436,7 +469,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 7. Deteksi nilai seri pada batas kuota kelulusan
-  const evalBoundary = RankingService.evaluateStageParticipants({
+  const evalBoundary = evalWithRules({
     tenantId: 't-1',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -475,7 +508,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
       // p-tie-2: snapshot babak gabungan lama -> pakai stageScore (nilai babak itu sendiri), bukan totalScore
       snapshots: cgSnap([{ participantId: 'p-tie-1', totalScore: 80 }, { participantId: 'p-tie-2', stageScore: 95, totalScore: 50 }])
     });
-    const cgRun = (ctx: any, assessments = tieAssessments) => RankingService.evaluateStageParticipants({
+    const cgRun = (ctx: any, assessments = tieAssessments) => evalWithRules({
       tenantId: 't-1',
       stageName: 'Penyisihan',
       branchName: 'Tilawah Dewasa Putra',
@@ -510,7 +543,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
       stage: cgStages[1], stages: cgStages, snapshots: cgSnap([{ participantId: 'p-tie-1', totalScore: 80 }])
     });
     const cgMissing = cgRun(cgMissingCtx).evaluatedParticipants.find((e) => e.participant.id === 'p-tie-2');
-    const cgSnapshot = RankingService.createStageResultSnapshot({
+    const cgSnapshot = snapshotWithRules({
       tenantId: 't-1', stageId: 'stg-1', stageName: 'Penyisihan', branchName: 'Tilawah Dewasa Putra', quota: 1,
       finalizedBy: 'Admin', evaluatedParticipants: cgEval.evaluatedParticipants
     });
@@ -540,7 +573,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   }
 
   // 8. Snapshot kelulusan resmi tersimpan lengkap dan tidak dapat berubah
-  const snapshot = RankingService.createStageResultSnapshot({
+  const snapshot = snapshotWithRules({
     tenantId: 't-1',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -587,7 +620,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 12. Dukungan Override Kualifikasi Manual dengan Pencatatan Alasan
-  const manualEval = RankingService.evaluateStageParticipants({
+  const manualEval = evalWithRules({
     tenantId: 't-1',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -803,7 +836,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
       quotaPerStage: { 'Penyisihan': 1 }
     }
   ];
-  const laguFirstEval = RankingService.evaluateStageParticipants({
+  const laguFirstEval = evalWithRules({
     tenantId: 't-tb',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -865,7 +898,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
       lastUpdated: '10:00 WIB'
     }
   ];
-  const blockedEval = RankingService.evaluateStageParticipants({
+  const blockedEval = evalWithRules({
     tenantId: 't-tb',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -883,7 +916,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 19. Imutabilitas Snapshot: Snapshot hasil babak membekukan versi rubrik dan hasil resmi
-  const historicalSnapshot = RankingService.createStageResultSnapshot({
+  const historicalSnapshot = snapshotWithRules({
     tenantId: 't-tb',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -939,7 +972,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 23. Isolasi Multi-Cabang untuk Babak dengan Nama Identik ("Penyisihan")
-  const multiBranchEval = RankingService.evaluateStageParticipants({
+  const multiBranchEval = evalWithRules({
     tenantId: 't-1',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -966,7 +999,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 24. Dukungan Manual Overrides True dan False
-  const overrideEval = RankingService.evaluateStageParticipants({
+  const overrideEval = evalWithRules({
     tenantId: 't-tb',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -987,7 +1020,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 25. Pengesahan Seri Terpecahkan (False-Positive Boundary Tie Bug Fix)
-  const resolvedTieEval = RankingService.evaluateStageParticipants({
+  const resolvedTieEval = evalWithRules({
     tenantId: 't-tb',
     stageName: 'Penyisihan',
     branchName: 'Tilawah Dewasa Putra',
@@ -1169,7 +1202,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 32. Penolakan Finalisasi Babak Tanpa Penugasan Hakim Resmi (judge_assignments kosong)
-  const noAssignmentEval = RankingService.evaluateStageParticipants({
+  const noAssignmentEval = evalWithRules({
     tenantId: 't-tb',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -1199,7 +1232,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
       quotaPerStage: { Penyisihan: 1 }
     }
   ];
-  const invalidTbEval = RankingService.evaluateStageParticipants({
+  const invalidTbEval = evalWithRules({
     tenantId: 't-tb',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -1219,7 +1252,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 34. Deteksi Konflik Manual Override False Tanpa Alasan Wajib
-  const overrideConflictWithoutReason = RankingService.evaluateStageParticipants({
+  const overrideConflictWithoutReason = evalWithRules({
     tenantId: 't-tb',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -1241,7 +1274,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 35. Isolasi Ketat Berbasis stageId dan branchId untuk Dua Cabang dengan Babak "Penyisihan"
-  const strictStageIsolationEval = RankingService.evaluateStageParticipants({
+  const strictStageIsolationEval = evalWithRules({
     tenantId: 't-1',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -1414,7 +1447,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 35e. P0-01 Isolasi Evaluasi Multi-Cabang Saat "Semua Cabang" Dipilih (Hakim, Rubrik, Tie-Break, dan Kuota Terpisah)
-  const multiBranchAllEval = RankingService.evaluateStageParticipants({
+  const multiBranchAllEval = evalWithRules({
     tenantId: 't-1',
     stageName: 'Penyisihan',
     // branchName sengaja dikosongkan (simulasi pilihan "Semua Cabang")
@@ -1586,7 +1619,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   );
 
   // 35h. P1-04 Penegakan Batas Kuota Saat Override Manual (qualifiedCount > quota)
-  const quotaOverflowEval = RankingService.evaluateStageParticipants({
+  const quotaOverflowEval = evalWithRules({
     tenantId: 't-tb',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -1891,7 +1924,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
   const weightedScoreRes = calculateAssessmentScore({ 'cat-w-tjw': 1 }, weightedCatList, weightedRubric);
 
   // Test NULLS LAST & Inactive Judge Exclusion
-  const nullsLastEval = RankingService.evaluateStageParticipants({
+  const nullsLastEval = evalWithRules({
     tenantId: 't-tb',
     stageId: 'stg-1',
     stageName: 'Penyisihan',
@@ -1922,7 +1955,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
     quota: 1
   });
 
-  const finalChampSnap = RankingService.createStageResultSnapshot({
+  const finalChampSnap = snapshotWithRules({
     tenantId: 't-tb',
     stageId: 'stg-final',
     stageName: 'Final',
@@ -1979,7 +2012,7 @@ export function runDomainTests(): { passed: number; failed: number; results: Arr
     opts: { quota: number; isFinalStage?: boolean; championCount?: number; overrides?: Record<string, boolean>; reasons?: Record<string, string> }
   ) => {
     const { parts, sps, asses } = buildTieScenario(scores);
-    return RankingService.evaluateStageParticipants({
+    return evalWithRules({
       tenantId: 't-1',
       stageName: 'Penyisihan',
       branchName: 'Tilawah Dewasa Putra',

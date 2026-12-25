@@ -43,6 +43,7 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_JENJANG,
   INITIAL_CABANG,
+  INITIAL_COMPETITION_RULES,
   calculateScore
 } from '../data/mockData';
 import {
@@ -85,8 +86,8 @@ import { carryOverLoadedAnnotations, carryOverSnapshotRankings } from '../utils/
 import {
   OFFICIAL_SENI_BACA_RUBRIC,
   INITIAL_RUBRIC_VERSIONS,
-  DEFAULT_COMPETITION_RULES,
   getBranchRuleConfig,
+  findDefaultRule,
   resolveActiveRubricForBranch
 } from '../services/competitionRules';
 import { outboxSyncService, OutboxSummary, OutboxRecord, friendlySyncError } from '../services/outboxSyncService';
@@ -235,6 +236,8 @@ interface MtqContextType {
   deleteCompetitionRule: (id: string) => Promise<{ success: boolean; message: string }>;
   getActiveRubricForBranch: (branchName: string, branchId?: string, levelId?: string, levelName?: string) => RubricVersion | null;
   getBranchRuleConfigByBranch: (branchName: string, branchId?: string) => CompetitionRuleConfig;
+  /** Jadikan rubrik ini rubrik bawaan (dipakai cabang tanpa Aturan Cabang) */
+  setDefaultRubric: (rubricVersionId: string) => Promise<{ success: boolean; message: string }>;
 
   currentView: ViewType;
   setCurrentView: (view: ViewType) => void;
@@ -1547,13 +1550,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStageParticipations(INITIAL_STAGE_PARTICIPATIONS);
     setErrorCategories(INITIAL_ERROR_CATEGORIES);
     setRubricVersions(INITIAL_RUBRIC_VERSIONS);
-    setCompetitionRules(
-      Object.values(DEFAULT_COMPETITION_RULES).map((r) => ({
-        ...r,
-        tenantId: 'tenant-jabar',
-        status: 'Aktif' as const
-      }))
-    );
+    setCompetitionRules(INITIAL_COMPETITION_RULES.map((r) => ({ ...r })));
     setJudgeAssignments(INITIAL_JUDGE_ASSIGNMENTS);
     setAssessments(INITIAL_ASSESSMENTS);
     setAuditLogs(INITIAL_AUDIT_LOGS);
@@ -2607,6 +2604,26 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Dynamic Rubric & Competition Rule Resolvers (P0 Dynamic Architecture)
+  /**
+   * Jadikan rubrik ini rubrik bawaan: dipakai semua cabang yang tidak punya Aturan Cabang.
+   * Disimpan sebagai aturan tanpa cabang dengan urutan penentu hanya nilai total (seri → sidang pleno).
+   */
+  const setDefaultRubric = async (rubricVersionId: string): Promise<{ success: boolean; message: string }> => {
+    const current = findDefaultRule(competitionRules, currentTenantId);
+    const rubric = rubricVersions.find((r) => r.id === rubricVersionId);
+    if (!rubric) return { success: false, message: 'Rubrik tidak ditemukan.' };
+    const res = current
+      ? await updateCompetitionRule(current.id, { rubricVersionId, tieBreakOrder: ['total'] })
+      : await addCompetitionRule({
+          branchName: '',
+          rubricVersionId,
+          tieBreakOrder: ['total'],
+          quotaPerStage: {},
+          status: 'Aktif'
+        });
+    return res.success ? { success: true, message: `"${rubric.name}" menjadi rubrik bawaan.` } : res;
+  };
+
   const getBranchRuleConfigByBranch = (branchName: string, branchId?: string): CompetitionRuleConfig => {
     return getBranchRuleConfig(branchName, currentTenantId, competitionRules, branchId);
   };
@@ -2725,8 +2742,13 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         });
     }
+    const isFirstRubric = !rubricVersions.some((r) => r.tenantId === currentTenantId);
     await Promise.all(dbWaits);
     if (dbFail.message) return { success: false, message: dbFail.message };
+    // Rubrik pertama penyelenggara otomatis menjadi rubrik bawaan (dipakai semua cabang)
+    if (isFirstRubric && !findDefaultRule(competitionRules, currentTenantId)) {
+      await addCompetitionRule({ branchName: '', rubricVersionId: newRubric.id, tieBreakOrder: ['total'], quotaPerStage: {}, status: 'Aktif' });
+    }
     return { success: true, message: 'Tersimpan.' };
   };
 
@@ -3057,7 +3079,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCompetitionRules((prev) => [...prev, newRule]);
 
-    if (newRule.rubricVersionId) {
+    // Rubrik bawaan (tanpa cabang) tidak menghitung ulang lembar per cabang di perangkat
+    if (newRule.rubricVersionId && (newRule.branchName || resolvedBranchId)) {
       const targetRubric = rubricVersions.find((r) => r.id === newRule.rubricVersionId);
       if (targetRubric) {
         recalculateAssessmentsForRubricOrRuleChange({
@@ -3115,8 +3138,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syncStageQuotasFromRuleConfig(mergedRule.branchName, effectiveBranchId, updated.quotaPerStage);
       }
 
-      // P1-07: Hitung ulang penilaian aktif apabila rubrik cabang berubah
-      if (updated.rubricVersionId) {
+      // P1-07: Hitung ulang penilaian aktif apabila rubrik cabang berubah (bukan rubrik bawaan)
+      if (updated.rubricVersionId && (mergedRule.branchName || effectiveBranchId)) {
         const targetRubric = rubricVersions.find((r) => r.id === updated.rubricVersionId);
         if (targetRubric) {
           recalculateAssessmentsForRubricOrRuleChange({
@@ -9375,6 +9398,7 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteCompetitionRule,
         getActiveRubricForBranch,
         getBranchRuleConfigByBranch,
+        setDefaultRubric,
         currentView,
         setCurrentView,
         isSidebarOpen,

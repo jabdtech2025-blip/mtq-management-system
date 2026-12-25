@@ -178,7 +178,7 @@ export const landingContent: LandingContent = {
       },
       {
         title: 'Kafilah & Penonton',
-        body: 'Mengikuti nomor tampil dan skor langsung lewat layar Live, tanpa perlu akun.'
+        body: 'Mengikuti nomor tampil dan maqra peserta lewat layar Live, tanpa perlu akun.'
       }
     ]
   },
@@ -214,7 +214,7 @@ export const landingContent: LandingContent = {
       },
       {
         title: 'Sahkan & umumkan',
-        body: 'Peringkat disahkan, peserta lolos ke babak berikutnya, skor tampil di layar Live.',
+        body: 'Peringkat disahkan, peserta lolos ke babak berikutnya, dan nomor tampil serta maqra dipandu lewat layar Live.',
         screen: 'sahkan'
       }
     ]
@@ -247,7 +247,7 @@ export const landingContent: LandingContent = {
       {
         icon: 'layar',
         title: 'Layar Live untuk penonton',
-        body: 'Nomor tampil dan skor langsung di layar aula, tanpa akun.'
+        body: 'Nomor tampil dan maqra peserta di layar aula, tanpa akun. Nilai tidak pernah ditampilkan.'
       },
       {
         icon: 'excel',
@@ -391,12 +391,12 @@ export const landingContent: LandingContent = {
       {
         question: 'Apakah rubrik dapat mengikuti juknis setempat?',
         answer:
-          'Dapat. Bidang, nilai maksimum, bobot potongan, kuota, dan urutan tie-break ditetapkan panitia per cabang.'
+          'Dapat. Bidang, nilai maksimum, bobot potongan, dan kuota ditetapkan panitia. Cabang yang memakai rubrik lain dapat diberi aturan cabang sendiri.'
       },
       {
         question: 'Bagaimana penanganan nilai seri?',
         answer:
-          'Sistem menerapkan urutan tie-break dari juknis. Bila tetap seri di batas kuota kelulusan atau di posisi juara babak final, pengesahan menunggu keputusan sidang pleno.'
+          'Nilai yang sama di batas kuota kelulusan atau di posisi juara diputuskan dalam sidang pleno. Bila juknis menetapkan urutan penentu nilai seri, panitia dapat mengaturnya per cabang.'
       },
       {
         question: 'Apakah hasil dapat diubah setelah disahkan?',

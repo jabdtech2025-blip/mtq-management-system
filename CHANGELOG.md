@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.2 — 22 Desember 2026 (Aturan Cabang opsional & layar pembuka Live)
+
+> **Wajib:** jalankan `supabase/migrations/20261224_v152.sql` di Supabase → SQL Editor (setelah `20261223_bisnis_v150.sql`). Langkah lengkap ada di `PANDUAN-PASANG-v1.5.2.md`.
+
+### Aturan Cabang menjadi opsional
+- **Rubrik bawaan**: satu rubrik dipakai semua cabang yang tidak punya aturan cabang. Rubrik pertama penyelenggara otomatis menjadi rubrik bawaan; rubrik lain bisa dijadikan bawaan lewat tautan **Jadikan rubrik bawaan** di tab Rubrik.
+- Tanpa aturan cabang **tidak ada lagi urutan penentu tersembunyi** (dulu Tajwid > Lagu > Fashahah > Suara, di server maupun di aplikasi). Nilai yang sama di batas kuota lolos atau posisi juara menjadi seri dan diputuskan sidang pleno. Nilai juara gabungan tetap didahulukan nilai babak itu sendiri.
+- Tab **Aturan Cabang (opsional)** hanya untuk cabang yang memakai rubrik lain atau urutan penentu nilai seri dari juknis. Aturan cabang yang sudah ada tidak berubah.
+- Kotak "Siap lomba?", daftar persiapan, bantuan, dan tanya jawab landing page menyesuaikan.
+- Mode Demo: rubrik bawaan Seni Baca + aturan cabang untuk dua cabang Hifzhil Qur'an.
+
+### Layar Live
+- **Layar pembuka**: tampil lebih dulu saat **Mulai Sesi Live**. Berisi logo penyelenggara, teks sambutan, nama acara, penyelenggara · wilayah · edisi · periode, cabang & babak ("Segera dimulai"), jam, dan logo pendukung.
+- Halaman Sesi Live Scoring: pilihan **Layar Pembuka | Peserta** dan **pesan di layar pembuka** (mis. "Istirahat · dilanjutkan pukul 13.30"). Berpindah peserta atau menampilkan maqra otomatis kembali ke layar peserta.
+- Tombol **Muat ulang** dan pilihan **Sembunyikan nama peserta** dihapus dari halaman admin.
+- **Superadmin → Konten Situs → Halaman Live**: latar layar (Hijau, Biru malam, Hitam, atau Gambar lewat tautan/unggah, dengan lapisan gelap otomatis); pilihan tampil **Nama peserta, Cabang & babak, Maqra, Label maqra**; kartu **Layar pembuka**; pratinjau **Peserta | Layar pembuka**.
+
+### Teks
+- Landing page, bantuan, dan tur pengenalan tidak lagi menyebut skor tampil di layar Live: yang tampil adalah nomor tampil dan maqra. Nilai tidak pernah ditampilkan.
+
 ## 1.5.1 — 22 Desember 2026 (revisi setelah tinjauan)
 
 Tidak ada migrasi baru. Bila v1.5.0 belum dipasang, tetap jalankan `20261223_bisnis_v150.sql`.

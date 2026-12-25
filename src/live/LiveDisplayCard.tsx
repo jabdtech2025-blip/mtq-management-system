@@ -168,10 +168,14 @@ export const LiveDisplayCard: React.FC<{
       className={`w-full min-w-0 flex flex-col justify-center ${s.gap} ${centered ? 'items-center text-center' : ''}`}
       data-testid="live-info"
     >
-      <div className={`font-extrabold ${s.sub}`}>
-        {display.branchName} · <span className="text-emerald-300">{withPrefix('Babak', display.stageName)}</span>
-      </div>
-      {hr}
+      {show.branch && (
+        <>
+          <div className={`font-extrabold ${s.sub}`} data-testid="live-branch">
+            {display.branchName} · <span className="text-emerald-300">{withPrefix('Babak', display.stageName)}</span>
+          </div>
+          {hr}
+        </>
+      )}
       {!p ? (
         <div className={`text-emerald-100 ${compact ? 'py-3 text-sm' : 'py-8 text-lg lg:text-[calc(var(--live-scale,1)*clamp(16px,min(2.4vh,1.35vw),36px))]'}`}>
           Menunggu peserta berikutnya…
@@ -190,14 +194,16 @@ export const LiveDisplayCard: React.FC<{
             </div>
           )}
           <div>
-            <div
-              className={`font-extrabold tracking-tight leading-[1.06] break-words [text-wrap:balance] ${s.name}`}
-              data-testid="live-name"
-            >
-              {p.name ?? <span className="italic text-emerald-200/80">Nama disembunyikan</span>}
-            </div>
+            {show.name && (
+              <div
+                className={`font-extrabold tracking-tight leading-[1.06] break-words [text-wrap:balance] ${s.name}`}
+                data-testid="live-name"
+              >
+                {p.name ?? <span className="italic text-emerald-200/80">Nama disembunyikan</span>}
+              </div>
+            )}
             {show.father && p.fatherName && (
-              <div className={`mt-2 font-semibold text-emerald-200 ${s.father}`} data-testid="live-father">
+              <div className={`${show.name ? 'mt-2' : ''} font-semibold text-emerald-200 ${s.father}`} data-testid="live-father">
                 {L.father}: <b className="font-bold text-white">{p.fatherName}</b>
               </div>
             )}
@@ -212,13 +218,15 @@ export const LiveDisplayCard: React.FC<{
               {p.origin}
             </div>
           )}
-          {p.maqra && (
+          {p.maqra && show.maqra && (
             <>
               {hr}
               <div data-testid="live-maqra">
-                <div className={`${label} mb-1.5`}>
-                  {L.maqra}{p.maqraCount > 1 ? ` ${p.maqra.index} dari ${p.maqraCount}` : ''}
-                </div>
+                {show.maqraLabel && (
+                  <div className={`${label} mb-1.5`} data-testid="live-maqra-label">
+                    {L.maqra}{p.maqraCount > 1 ? ` ${p.maqra.index} dari ${p.maqraCount}` : ''}
+                  </div>
+                )}
                 <div className={`font-extrabold ${s.maqra}`}>{maqraSurah}</div>
                 {maqraPages && <div className={`mt-1 font-semibold text-emerald-200 ${s.pages}`}>{maqraPages}</div>}
               </div>

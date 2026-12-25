@@ -46,10 +46,10 @@ export const PreparationChecklist: React.FC = () => {
     () => [
       {
         key: 'cabang',
-        title: 'Cabang, rubrik & aturan cabang',
+        title: 'Cabang & rubrik',
         link: 'Master Data & Rubrik',
         view: 'master_data',
-        tab: 'aturan_cabang',
+        tab: 'rubrik',
         done: cabangList.length > 0 && competitionRules.some((r) => r.status !== 'Arsip')
       },
       { key: 'babak', title: 'Babak & kuota lolos', link: 'Atur Babak', view: 'master_data', tab: 'babak', done: stages.length > 0 },

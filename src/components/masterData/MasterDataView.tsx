@@ -44,6 +44,7 @@ import {
   CompetitionRuleConfig
 } from '../../types/mtq';
 import { ui } from '../ui/formStyles';
+import { findDefaultRule, isDefaultRule } from '../../services/competitionRules';
 import { StatusPill } from '../ui/StatusPill';
 import { getStageCompletion } from '../../services/completion';
 
@@ -91,6 +92,7 @@ export const MasterDataView: React.FC = () => {
     addCompetitionRule,
     updateCompetitionRule,
     deleteCompetitionRule,
+    setDefaultRubric,
     currentTenant,
     participants,
     stageParticipations,
@@ -122,9 +124,14 @@ export const MasterDataView: React.FC = () => {
     return map;
   }, [rubricVersions]);
 
-  // Cabang yang memakai rubrik (lewat Aturan Cabang), cadangan: label cabang rubrik
+  // Rubrik bawaan (aturan tanpa cabang) dan Aturan Cabang (opsional)
+  const defaultRule = findDefaultRule(competitionRules, currentTenant.id);
+  const branchRules = competitionRules.filter((r) => !isDefaultRule(r));
+
+  // Cabang yang memakai rubrik (lewat Aturan Cabang / rubrik bawaan), cadangan: label cabang rubrik
   const branchesUsingRubric = (rubric: RubricVersion) => {
-    const names = competitionRules
+    if (defaultRule?.rubricVersionId === rubric.id) return 'Rubrik bawaan';
+    const names = branchRules
       .filter((r) => r.rubricVersionId === rubric.id && r.status !== 'Arsip')
       .map((r) => r.branchName);
     return names.length > 0 ? names.join(', ') : rubric.branchName || '';
@@ -325,7 +332,7 @@ export const MasterDataView: React.FC = () => {
     },
     {
       id: 'aturan_cabang',
-      label: `Aturan Cabang (${competitionRules.length})`,
+      label: `Aturan Cabang (${branchRules.length})`,
       icon: <Trophy className="w-3.5 h-3.5" />
     },
     {
@@ -490,7 +497,7 @@ export const MasterDataView: React.FC = () => {
 
   // Rubrik dipakai oleh cabang mana (lewat Aturan Cabang) dan berapa lembar
   const rubricUsage = (rubric: RubricVersion) => {
-    const branches = competitionRules
+    const branches = branchRules
       .filter((r) => r.rubricVersionId === rubric.id && r.status !== 'Arsip')
       .map((r) => r.branchName);
     const sheets = assessments.filter((a) => a.rubricVersionId === rubric.id);
@@ -609,7 +616,7 @@ export const MasterDataView: React.FC = () => {
       type: 'success',
       text: editingRubricMeta
         ? `Rubrik "${name}" diperbarui.`
-        : `Rubrik "${name}" dibuat. Tambahkan bidang penilaiannya, lalu pilih rubrik ini di Aturan Cabang.`
+        : `Rubrik "${name}" dibuat. Tambahkan bidang penilaiannya.`
     });
   };
 
@@ -1078,9 +1085,9 @@ export const MasterDataView: React.FC = () => {
       items.push({
         key: `norubric-${b}`,
         title: `Cabang ${b} belum punya rubrik.`,
-        detail: 'Rubrik setiap cabang ditentukan di Aturan Cabang. Tanpa rubrik, hakim cabang ini belum bisa menilai.',
-        tab: 'aturan_cabang',
-        action: 'Buka Aturan Cabang'
+        detail: 'Jadikan salah satu rubrik sebagai rubrik bawaan, atau buat Aturan Cabang untuk cabang ini. Tanpa rubrik, hakim cabang ini belum bisa menilai.',
+        tab: 'rubrik',
+        action: 'Buka Rubrik'
       })
     );
     // 2. Rubrik yang dipakai cabang tetapi total nilai maksimalnya tidak sama dengan skor awal
@@ -1196,7 +1203,7 @@ export const MasterDataView: React.FC = () => {
 
     const selectedFields = availableFieldsForAssignment.filter((f) => assignFieldIds.includes(f.id));
     if (!assignmentRubric) {
-      setFormError('Cabang ini belum punya rubrik. Tentukan rubriknya di tab Aturan Cabang.');
+      setFormError('Cabang ini belum punya rubrik. Tentukan rubrik bawaan di tab Rubrik, atau buat Aturan Cabang.');
       return;
     }
     if (!assignAllFields && selectedFields.length === 0) {
@@ -1467,7 +1474,9 @@ export const MasterDataView: React.FC = () => {
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h3 className="text-base font-bold text-slate-900">Rubrik penilaian</h3>
-              <p className="text-[13px] text-slate-500 mt-0.5">Rubrik aktif menentukan bidang dan nilai maksimal tiap cabang.</p>
+              <p className="text-[13px] text-slate-500 mt-0.5">
+                Rubrik bawaan dipakai semua cabang. Rubrik lain hanya untuk cabang yang punya aturan cabang.
+              </p>
             </div>
             <button onClick={() => openRubricForm(null)} className={ui.btnPrimary}>
               <Plus className="w-4 h-4" />
@@ -1484,6 +1493,8 @@ export const MasterDataView: React.FC = () => {
               const isActive = rubric.status === 'Aktif';
               const sortedFields = rubric.fields.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
               const usage = rubricUsage(rubric);
+              const isDefaultRubric = defaultRule?.rubricVersionId === rubric.id;
+              const sheetsText = usage.sheetCount > 0 ? `${usage.sheetCount} lembar` : 'belum ada lembar';
               return (
                 <div key={`${rubric.id}-${idx}`} className={`${ui.card} overflow-hidden`}>
                   <div className="px-5 py-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
@@ -1500,9 +1511,44 @@ export const MasterDataView: React.FC = () => {
                         {rubric.officialSource ? ` · ${rubric.officialSource}` : ''}
                       </p>
                       <p className="text-[13px] text-slate-700 font-semibold mt-0.5" data-testid="rubric-usage">
-                        {usage.branches.length > 0
-                          ? `Dipakai oleh ${usage.branches.join(', ')} · ${usage.sheetCount > 0 ? `${usage.sheetCount} lembar` : 'belum ada lembar'}`
-                          : 'Belum dipakai cabang mana pun'}
+                        {isDefaultRubric ? (
+                          <>
+                            <span className="text-emerald-800" data-testid="rubric-default-badge">
+                              Rubrik bawaan · dipakai semua cabang yang tidak punya aturan cabang
+                            </span>
+                            {usage.branches.length > 0 && ` · juga ${usage.branches.join(', ')}`}
+                            {` · ${sheetsText}`}
+                          </>
+                        ) : (
+                          <>
+                            {usage.branches.length > 0
+                              ? `Dipakai oleh ${usage.branches.join(', ')} (aturan cabang) · ${sheetsText}`
+                              : 'Belum dipakai cabang mana pun'}
+                            {rubric.status !== 'Arsip' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  askConfirm({
+                                    title: 'Jadikan rubrik bawaan?',
+                                    description: (
+                                      <>
+                                        <strong>{rubric.name}</strong> akan dipakai semua cabang yang tidak punya aturan cabang.
+                                        Nilai yang sama di batas kuota atau posisi juara diputuskan dalam sidang pleno.
+                                      </>
+                                    ),
+                                    confirmLabel: 'Jadikan bawaan',
+                                    variant: 'primary',
+                                    run: () => setDefaultRubric(rubric.id)
+                                  })
+                                }
+                                className="ml-2.5 text-emerald-800 underline underline-offset-2 hover:text-emerald-950 cursor-pointer"
+                                data-testid="rubric-make-default"
+                              >
+                                Jadikan rubrik bawaan
+                              </button>
+                            )}
+                          </>
+                        )}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -1641,8 +1687,10 @@ export const MasterDataView: React.FC = () => {
         <div className={`${ui.card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Aturan cabang</h3>
-              <p className="text-[13px] text-slate-500 mt-0.5">Urutan penentu peringkat bila nilai sama.</p>
+              <h3 className="text-base font-bold text-slate-900">Aturan cabang (opsional)</h3>
+              <p className="text-[13px] text-slate-500 mt-0.5">
+                Hanya untuk cabang yang memakai rubrik lain atau urutan penentu nilai seri sesuai juknis.
+              </p>
             </div>
             <button onClick={() => openRuleForm(null)} className={ui.btnSmallPrimary}>
               <Plus className="w-3.5 h-3.5" />
@@ -1650,6 +1698,22 @@ export const MasterDataView: React.FC = () => {
             </button>
           </div>
 
+          {branchRules.length === 0 ? (
+            <div className="px-6 py-9 text-center text-[13px] text-slate-600 leading-relaxed" data-testid="rules-empty">
+              <p className="font-bold text-slate-900">Belum ada aturan cabang. Ini tidak wajib.</p>
+              <p className="mt-1.5 max-w-[620px] mx-auto">
+                {defaultRule ? (
+                  <>
+                    Semua cabang memakai rubrik bawaan{' '}
+                    <strong>{rubricVersions.find((r) => r.id === defaultRule.rubricVersionId)?.name || 'yang dipilih'}</strong>.
+                  </>
+                ) : (
+                  <>Semua cabang memakai rubrik bawaan yang dipilih di tab Rubrik.</>
+                )}{' '}
+                Bila nilai akhir peserta sama di batas kuota lolos atau posisi juara, keputusannya diambil dalam sidang pleno.
+              </p>
+            </div>
+          ) : (
           <TableScroll stack>
           <table className="w-full text-left border-collapse text-[13px]">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
@@ -1662,14 +1726,8 @@ export const MasterDataView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {competitionRules.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-slate-500">
-                    Belum ada aturan cabang.
-                  </td>
-                </tr>
-              ) : (
-                competitionRules.map((rule, idx) => {
+              {(
+                branchRules.map((rule, idx) => {
                   const ruleRubric = rubricVersions.find((r) => r.id === rule.rubricVersionId);
                   const ruleBranch = cabangList.find((c) => c.id === rule.branchId || c.name === rule.branchName);
                   const otherBranchRubric =
@@ -1716,8 +1774,10 @@ export const MasterDataView: React.FC = () => {
                                 title: 'Hapus aturan cabang?',
                                 description: (
                                   <>
-                                    Aturan cabang <strong>{rule.branchName}</strong> akan dihapus. Tanpa aturan, cabang ini
-                                    belum punya rubrik sampai aturannya dibuat lagi.
+                                    Aturan cabang <strong>{rule.branchName}</strong> akan dihapus.{' '}
+                                    {defaultRule
+                                      ? 'Cabang ini kembali memakai rubrik bawaan, dan nilai seri diputuskan sidang pleno.'
+                                      : 'Cabang ini belum punya rubrik sampai rubrik bawaan dipilih atau aturannya dibuat lagi.'}
                                   </>
                                 ),
                                 confirmLabel: 'Hapus',
@@ -1740,6 +1800,7 @@ export const MasterDataView: React.FC = () => {
             </tbody>
           </table>
           </TableScroll>
+          )}
         </div>
       )}
 
@@ -3378,7 +3439,7 @@ export const MasterDataView: React.FC = () => {
             {availableFieldsForAssignment.length === 0 && (
               <p className="text-xs text-amber-700 mt-1">
                 {assignBranchName && assignBranchName !== 'Semua Cabang' && !assignmentRubric
-                  ? 'Cabang ini belum punya rubrik. Tentukan rubriknya di tab Aturan Cabang.'
+                  ? 'Cabang ini belum punya rubrik. Tentukan rubrik bawaan di tab Rubrik, atau buat Aturan Cabang.'
                   : 'Belum ada bidang penilaian. Tambahkan bidangnya dulu di tab Rubrik.'}
               </p>
             )}

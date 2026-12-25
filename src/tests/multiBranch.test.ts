@@ -6,7 +6,8 @@ import {
   resolveJudgeFieldScope
 } from '../services/scoringEngine';
 import { RankingService } from '../services/rankingService';
-import { OFFICIAL_SENI_BACA_RUBRIC, OFFICIAL_TAHFIZH_RUBRIC } from '../services/competitionRules';
+import { DEFAULT_COMPETITION_RULES, OFFICIAL_SENI_BACA_RUBRIC, OFFICIAL_TAHFIZH_RUBRIC } from '../services/competitionRules';
+import type { CompetitionRuleConfig } from '../types/mtq';
 import {
   resolveSnapshotForStage,
   resolveStageForBranch,
@@ -54,6 +55,34 @@ import {
 } from '../utils/superadminGuard';
 import { getParticipantStageCompletion } from '../services/completion';
 import { ErrorCategory, JudgeAssessment, JudgeAssignment, Participant, StageParticipation } from '../types/mtq';
+
+// v1.5.2: tidak ada lagi aturan templat tersembunyi. Pengujian peringkat lama memodelkan penyelenggara
+// yang sudah mengisi Aturan Cabang (Tilawah: Tajwid > Lagu > Fashahah; Tahfizh: Tahfizh > Tajwid > Fashahah).
+const legacyRules = (tenantId: string): CompetitionRuleConfig[] => [
+  ...['br-tilawah', 'br-pa'].map((id) => ({
+    ...DEFAULT_COMPETITION_RULES['Tilawah'],
+    id: `legacy-${id}`,
+    tenantId,
+    branchId: id,
+    branchName: 'Tilawah Dewasa Putra',
+    status: 'Aktif' as const
+  })),
+  ...[
+    ['br-tahfizh', 'Tahfizh 30 Juz'],
+    ['br-tahfizh-10', 'Tahfizh 10 Juz Putri']
+  ].map(([id, name]) => ({
+    ...DEFAULT_COMPETITION_RULES['Tahfizh'],
+    id: `legacy-${id}`,
+    tenantId,
+    branchId: id,
+    branchName: name,
+    status: 'Aktif' as const
+  }))
+];
+const evalWithRules = (p: Parameters<typeof RankingService.evaluateStageParticipants>[0]) =>
+  RankingService.evaluateStageParticipants({ ...p, customRuleConfigs: p.customRuleConfigs ?? legacyRules(p.tenantId) });
+const snapshotWithRules = (p: Parameters<typeof RankingService.createStageResultSnapshot>[0]) =>
+  RankingService.createStageResultSnapshot({ ...p, customRuleConfigs: p.customRuleConfigs ?? legacyRules(p.tenantId) });
 
 type TestResult = { name: string; success: boolean; details?: string };
 
@@ -329,7 +358,7 @@ export function runMultiBranchTests(): { passed: number; failed: number; results
       asg('4', 'j-c', 'Tajwid')
     ];
     const run = (judgeAssignments: JudgeAssignment[]) =>
-      RankingService.evaluateStageParticipants({
+      evalWithRules({
         tenantId: TENANT,
         stageId: 'st-pa-1',
         stageName: 'Penyisihan',

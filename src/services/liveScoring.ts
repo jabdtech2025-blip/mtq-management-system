@@ -57,6 +57,10 @@ export interface LiveDisplay {
   position: number | null;
   total: number;
   updatedAt?: string;
+  /** true = layar pembuka yang tampil (bukan peserta) */
+  cover: boolean;
+  /** Pesan singkat di layar pembuka (mis. "Istirahat · dilanjutkan pukul 13.30"); null = tanpa pesan */
+  coverMessage: string | null;
 }
 
 export interface LiveSessionRow {
@@ -68,6 +72,9 @@ export interface LiveSessionRow {
   currentStageParticipationId?: string | null;
   /** Maqra yang sedang ditampilkan (1, 2, ...); null = tersembunyi */
   shownMaqraIndex: number | null;
+  /** Layar pembuka sedang tampil */
+  showCover: boolean;
+  coverMessage: string | null;
   display: LiveDisplay | null;
   startedAt?: string | null;
   updatedAt?: string;
@@ -79,6 +86,10 @@ export interface LivePublicState {
   tenantName?: string;
   eventName?: string;
   tenantCode?: string;
+  /** Wilayah, edisi, dan periode acara (untuk layar pembuka) */
+  region?: string;
+  edition?: string;
+  period?: string;
   /** Logo penyelenggara (https:// atau data URI gambar); kosong = tanpa logo */
   tenantLogoUrl?: string;
   sessions: LiveSessionRow[];
@@ -107,6 +118,8 @@ export function normalizeLiveDisplay(raw: unknown): LiveDisplay | null {
     position: num(d.position) ?? null,
     total: num(d.total) ?? 0,
     updatedAt: d.updated_at || d.updatedAt ? str(d.updated_at ?? d.updatedAt) : undefined,
+    cover: Boolean(d.cover),
+    coverMessage: String(d.cover_message ?? d.coverMessage ?? '').trim() || null,
     participant: p
       ? {
           lotteryNumber: str(p.lottery_number ?? p.lotteryNumber, '-'),
@@ -147,6 +160,8 @@ export function normalizeLiveSessionRow(raw: unknown): LiveSessionRow | null {
     hideNames: Boolean(r.hide_names ?? r.hideNames ?? display?.hideNames),
     currentStageParticipationId: r.current_stage_participation_id ? str(r.current_stage_participation_id) : null,
     shownMaqraIndex: num(r.shown_maqra_index ?? r.shownMaqraIndex) ?? null,
+    showCover: Boolean(r.show_cover ?? r.showCover ?? display?.cover),
+    coverMessage: String(r.cover_message ?? r.coverMessage ?? display?.coverMessage ?? '').trim() || null,
     display,
     startedAt: r.started_at ? str(r.started_at) : null,
     updatedAt: r.updated_at ? str(r.updated_at) : undefined
@@ -165,10 +180,20 @@ export function normalizeLivePublicState(raw: unknown): LivePublicState {
     tenantName: str(r.tenant_name),
     eventName: str(r.event_name),
     tenantCode: str(r.tenant_code),
+    region: str(r.tenant_region),
+    edition: str(r.event_edition),
+    period: str(r.event_period),
     tenantLogoUrl: safeTenantLogoUrl(r.tenant_logo_url),
     sessions: sortLiveSessions(sessions)
   };
 }
+
+/** Panjang maksimal pesan layar pembuka (sama dengan database). */
+export const LIVE_COVER_MESSAGE_MAX = 120;
+
+/** Waktu sekarang "13.05" untuk jam di layar pembuka. */
+export const formatLiveClock = (d: Date): string =>
+  `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
 
 export const liveSessionLabel = (d: LiveDisplay | null | undefined): string =>
   d ? `${d.branchName} · ${d.stageName}` : 'Sesi';
@@ -451,6 +476,9 @@ export function buildLiveDisplay(params: {
   currentId: string | null;
   /** Maqra yang ditampilkan (1, 2, ...); null = tersembunyi */
   shownMaqraIndex?: number | null;
+  /** Layar pembuka tampil */
+  cover?: boolean;
+  coverMessage?: string | null;
 }): LiveDisplay {
   const ordered = orderLiveEntries(params.entries);
   const index = params.currentId ? ordered.findIndex((e) => e.id === params.currentId) : -1;
@@ -462,6 +490,8 @@ export function buildLiveDisplay(params: {
     position: current ? index + 1 : null,
     total: ordered.length,
     updatedAt: new Date().toISOString(),
+    cover: Boolean(params.cover),
+    coverMessage: params.coverMessage?.trim() || null,
     participant: current
       ? {
           lotteryNumber: current.lotteryNumber || '-',

@@ -1658,7 +1658,8 @@ export const supabaseDataService = {
         tenantId: String(r.tenant_id),
         branchId: bId,
         levelId: undefined, // jenjang tidak dipakai
-        branchName: String(r.branch_name || (bId && branchMap.get(bId)) || 'Tilawah Dewasa Putra'),
+        // Aturan tanpa cabang = rubrik bawaan (nama boleh kosong)
+        branchName: bId ? String((branchMap.get(bId) || r.branch_name) ?? '') : String(r.branch_name || ''),
         rubricVersionId: String(r.rubric_version_id),
         tieBreakOrder: Array.isArray(r.tie_break_order)
           ? (r.tie_break_order as string[])
@@ -2069,11 +2070,13 @@ export const supabaseDataService = {
   /** Live scoring: mulai/hentikan sesi, pindah peserta, atau ubah opsi (RPC live_session_control). */
   async liveSessionControl(params: {
     stageId: string;
-    action: 'start' | 'stop' | 'set' | 'next' | 'prev' | 'options' | 'refresh' | 'show_maqra' | 'hide_maqra';
+    action: 'start' | 'stop' | 'set' | 'next' | 'prev' | 'show_maqra' | 'hide_maqra' | 'cover' | 'participant';
     stageParticipationId?: string | null;
     hideNames?: boolean | null;
     /** Nomor maqra yang ditampilkan (1, 2, ...) untuk action show_maqra */
     maqraIndex?: number | null;
+    /** Pesan layar pembuka (action cover); kosong = tanpa pesan */
+    coverMessage?: string;
   }): Promise<{ success: boolean; message?: string; session?: LiveSessionRow }> {
     const client = getActiveClient();
     if (!this.isLive() || !client) {
@@ -2087,14 +2090,17 @@ export const supabaseDataService = {
       p_action: params.action,
       p_stage_participation_id: params.stageParticipationId ?? null,
       p_hide_names: params.hideNames ?? null,
-      p_maqra_index: params.maqraIndex ?? null
+      p_maqra_index: params.maqraIndex ?? null,
+      // Hanya dikirim untuk layar pembuka, agar perintah lain tetap jalan di database lama
+      ...(params.coverMessage !== undefined ? { p_cover_message: params.coverMessage } : {})
     });
     if (error) {
       const missing = /live_session_control/i.test(error.message) && /find|exist|schema cache/i.test(error.message);
+      const oldDb = /LIVE_INVALID_ACTION/.test(error.message) && (params.action === 'cover' || params.action === 'participant');
       return {
         success: false,
-        message: missing
-          ? 'Fungsi live scoring belum ada di database. Jalankan migrasi 20261127_live_scoring.sql di SQL Editor Supabase.'
+        message: missing || oldDb
+          ? 'Fungsi layar pembuka belum ada di database. Jalankan migrasi 20261224_v152.sql di SQL Editor Supabase.'
           : error.message.replace(/^LIVE_[A-Z_]+:\s*/, '')
       };
     }

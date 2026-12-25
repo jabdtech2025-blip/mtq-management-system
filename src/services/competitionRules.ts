@@ -298,14 +298,32 @@ export const INITIAL_RUBRIC_VERSIONS: RubricVersion[] = [
   OFFICIAL_TAHFIZH_RUBRIC
 ];
 
+/** Aturan tanpa cabang (branch_id kosong) = rubrik bawaan untuk semua cabang tanpa aturan sendiri. */
+export const isDefaultRule = (rule: Pick<CompetitionRuleConfig, 'branchId'>): boolean => !rule.branchId;
+
+/** Nama tampilan rubrik bawaan di daftar aturan. */
+export const DEFAULT_RULE_LABEL = 'Semua cabang (rubrik bawaan)';
+
+const ruleInTenant = (c: CompetitionRuleConfig, tenantId?: string) =>
+  (!tenantId || c.tenantId === tenantId || c.tenantId === 'system') && c.status !== 'Arsip';
+
+/** Rubrik bawaan penyelenggara (aturan tanpa cabang yang paling baru diubah), bila ada. */
+export function findDefaultRule(
+  customConfigs: CompetitionRuleConfig[] | undefined,
+  tenantId?: string
+): CompetitionRuleConfig | undefined {
+  return (customConfigs || [])
+    .filter((c) => ruleInTenant(c, tenantId) && isDefaultRule(c) && c.rubricVersionId)
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
+}
+
 /**
-/**
- * Mencari konfigurasi aturan kompetisi berdasarkan nama cabang, tenant, dan branchId.
- * Prioritas:
- * 1. Konfigurasi dinamis tenant dari database / state admin (customConfigs) via branchId atau branchName
- * 2. Pencocokan langsung cabang standar yang terverifikasi (Tahfizh, Tilawah, Fahmil)
- * 3. HAPUS FALLBACK DIAM-DIAM KE SENI BACA: Cabang yang belum dikonfigurasi ditandai 'Draft'
- *    dengan rubricVersionId kosong agar sistem menuntut konfigurasi sah dari Administrator.
+ * Mencari aturan kompetisi sebuah cabang. Sama dengan database (compute_stage_rankings,
+ * resolve_stage_rubric_version):
+ * 1. Aturan cabang itu sendiri (Aturan Cabang, opsional).
+ * 2. Rubrik bawaan (aturan tanpa cabang) untuk semua cabang lain; urutan penentunya hanya nilai total.
+ * 3. Tanpa keduanya: belum ada rubrik. TIDAK ADA urutan penentu tersembunyi (mis. Tajwid > Lagu):
+ *    nilai yang sama menjadi seri dan diputuskan sidang pleno.
  */
 export function getBranchRuleConfig(
   branchName: string,
@@ -313,70 +331,33 @@ export function getBranchRuleConfig(
   customConfigs?: CompetitionRuleConfig[],
   branchId?: string
 ): CompetitionRuleConfig {
-  // 1. Periksa konfigurasi dinamis yang dikelola oleh Administrator via branchId atau branchName
-  if (customConfigs && customConfigs.length > 0) {
-    if (branchId) {
-      const byBranchId = customConfigs.find(
-        (c) =>
-          (!tenantId || c.tenantId === tenantId || c.tenantId === 'system') &&
-          c.branchId === branchId &&
-          c.status !== 'Arsip'
-      );
-      if (byBranchId) return byBranchId;
-    }
+  const rules = (customConfigs || []).filter((c) => ruleInTenant(c, tenantId));
 
-    const directMatch = customConfigs.find(
-      (c) =>
-        (!tenantId || c.tenantId === tenantId || c.tenantId === 'system') &&
-        c.status !== 'Arsip' &&
-        (c.branchName.toLowerCase() === branchName.toLowerCase() ||
-          branchName.toLowerCase().startsWith(c.branchName.toLowerCase()))
-    );
-    if (directMatch) return directMatch;
+  // 1. Aturan cabang: cocokkan ID cabang; nama hanya dipakai bila ID cabang tidak diketahui
+  if (branchId) {
+    const byBranchId = rules.find((c) => c.branchId === branchId);
+    if (byBranchId) return byBranchId;
+  } else if (branchName) {
+    const lower = branchName.toLowerCase();
+    const byName = rules.find((c) => !isDefaultRule(c) && c.branchName && c.branchName.toLowerCase() === lower);
+    if (byName) return byName;
   }
 
-  const normalized = branchName.toLowerCase();
+  // 2. Rubrik bawaan
+  const fallback = findDefaultRule(rules, tenantId);
+  if (fallback) return fallback;
 
-  // 2. Pencocokan ke template standar yang diverifikasi resmi
-  if (normalized.includes('tahfizh') || normalized.includes('hifzh') || normalized.includes('juz')) {
-    return {
-      ...DEFAULT_COMPETITION_RULES['Tahfizh'],
-      tenantId: tenantId || 'system',
-      branchName,
-      branchId
-    };
-  }
-
-  if (normalized.includes('tilawah') || normalized.includes('seni baca') || normalized.includes('tartil') || normalized.includes('murattal') || normalized.includes('mujawwad')) {
-    return {
-      ...DEFAULT_COMPETITION_RULES['Tilawah'],
-      tenantId: tenantId || 'system',
-      branchName,
-      branchId
-    };
-  }
-
-  if (normalized.includes('fahmil') || normalized.includes('mfq')) {
-    return {
-      ...DEFAULT_COMPETITION_RULES['Fahmil'],
-      tenantId: tenantId || 'system',
-      branchName,
-      branchId
-    };
-  }
-
-  // 3. Cabang belum terverifikasi: DILARANG FALLBACK KE SENI BACA ATAU KUOTA 3!
-  // Menghasilkan konfigurasi Draft tanpa rubricVersionId agar proses menuntut penetapan admin di UI.
+  // 3. Belum ada rubrik untuk cabang ini
   return {
     id: `rule-cfg-${branchName.replace(/\s+/g, '-').toLowerCase()}`,
     tenantId: tenantId || 'system',
     branchName,
     branchCode: 'UNCONFIGURED',
     branchId,
-    rubricVersionId: '', // Sengaja dikosongkan untuk mencegah silent fallback
+    rubricVersionId: '',
     tieBreakOrder: ['total'],
     quotaPerStage: {},
-    officialSource: 'Belum Dikonfigurasi (Wajib Ditetapkan Administrator di Master Data)',
+    officialSource: 'Belum ada rubrik (tentukan rubrik bawaan di Master Data → Rubrik)',
     isVerifiedOfficial: false,
     status: 'Draft'
   };
@@ -397,7 +378,7 @@ export function resolveActiveRubricForBranch(params: {
 }): { rubric: RubricVersion | null; error?: string } {
   const { branchName, branchId, tenantId, competitionRules, rubricVersions } = params;
 
-  // Satu sumber kebenaran: rubrik cabang ditentukan oleh Aturan Cabang (sama dengan database,
+  // Satu sumber kebenaran: rubrik cabang ditentukan oleh Aturan Cabang atau rubrik bawaan (sama dengan database,
   // resolve_stage_rubric_version). Status rubrik hanyalah label, jadi tidak ikut menentukan.
   const ruleConfig = getBranchRuleConfig(branchName, tenantId, competitionRules, branchId);
 
@@ -425,7 +406,7 @@ export function resolveActiveRubricForBranch(params: {
 
   return {
     rubric: null,
-    error: `Cabang "${branchName}" belum punya rubrik. Tentukan rubriknya di Master Data → Aturan Cabang.`
+    error: `Cabang "${branchName}" belum punya rubrik. Jadikan salah satu rubrik sebagai rubrik bawaan di Master Data → Rubrik, atau buat Aturan Cabang untuk cabang ini.`
   };
 }
 

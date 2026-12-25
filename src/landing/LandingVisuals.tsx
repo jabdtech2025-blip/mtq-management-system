@@ -362,7 +362,10 @@ const ScreenSahkan: React.FC = () => (
           <span className="block text-xs opacity-70">Tampil sekarang · No. 05</span>
           <span className="block text-base font-bold">Yusuf Hanif</span>
         </span>
-        <span className="text-[26px] font-extrabold leading-none text-[#E9A23B]">97.45</span>
+        <span className="text-right leading-tight">
+          <span className="block text-[11px] opacity-70">Maqra</span>
+          <span className="block text-base font-extrabold text-[#6ee7b7]">QS. Al-Mulk 1–14</span>
+        </span>
       </div>
     </div>
   </div>

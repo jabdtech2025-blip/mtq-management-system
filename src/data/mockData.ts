@@ -10,7 +10,8 @@ import {
   ActivityLogItem,
   CompetitionStage,
   JudgeAssignment,
-  AuditLogItem
+  AuditLogItem,
+  CompetitionRuleConfig
 } from '../types/mtq';
 
 import { calculateAssessmentScore } from '../services/scoringEngine';
@@ -328,6 +329,34 @@ export const INITIAL_CABANG = [
   { id: 'cb-2', tenantId: 'tenant-jabar', name: 'Tilawah Dewasa Putri', code: 'TLW-PI', status: 'Aktif' as const },
   { id: 'cb-3', tenantId: 'tenant-jabar', name: 'Hifzhil Qur’an 10 Juz', code: 'HQ-10', status: 'Aktif' as const },
   { id: 'cb-4', tenantId: 'tenant-jabar', name: 'Hifzhil Qur’an 30 Juz', code: 'HQ-30', status: 'Aktif' as const }
+];
+
+/**
+ * Aturan Mode Demo: satu rubrik bawaan (Seni Baca, tanpa urutan penentu: nilai seri → sidang pleno)
+ * dan Aturan Cabang opsional untuk dua cabang Hifzhil Qur'an (rubrik Tahfizh + urutan penentu juknis).
+ */
+export const INITIAL_COMPETITION_RULES: CompetitionRuleConfig[] = [
+  {
+    id: 'rule-cfg-bawaan',
+    tenantId: 'tenant-jabar',
+    branchName: '',
+    rubricVersionId: 'rubric-seni-baca-2025',
+    tieBreakOrder: ['total'],
+    quotaPerStage: {},
+    status: 'Aktif'
+  },
+  ...(['cb-3', 'cb-4'] as const).map((branchId) => ({
+    id: `rule-cfg-${branchId}`,
+    tenantId: 'tenant-jabar',
+    branchId,
+    branchName: INITIAL_CABANG.find((c) => c.id === branchId)!.name,
+    rubricVersionId: 'rubric-tahfizh-default',
+    tieBreakOrder: ['total', 'Tahfizh', 'Tajwid', 'Fashahah'],
+    quotaPerStage: {},
+    officialSource: 'Juknis penyelenggara (contoh)',
+    isVerifiedOfficial: false,
+    status: 'Aktif' as const
+  }))
 ];
 
 export const INITIAL_ERROR_CATEGORIES: ErrorCategory[] = [

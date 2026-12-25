@@ -604,6 +604,7 @@ export async function runSupabaseTests(): Promise<{
     path.resolve(process.cwd(), 'supabase/migrations/20261222_revisions.sql'),
     'utf-8'
   );
+  const v152Sql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261224_v152.sql'), 'utf-8');
   const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8');
 
   // 36. Honest connection state & schema_missing detection
@@ -738,6 +739,7 @@ export async function runSupabaseTests(): Promise<{
       await pg.exec(liveBranding20261202Sql);
       await pg.exec(lotterySafeupdate20261216Sql);
       await pg.exec(revisions20261222Sql);
+      await pg.exec(v152Sql);
       // Data uji lama menyisipkan stage_participations langsung (sebagai superuser) ke babak-babak acak.
       // Flag sesi ini mengizinkan setup tersebut; tes K1 mematikannya secara eksplisit.
       await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
@@ -4026,6 +4028,7 @@ export async function runSupabaseTests(): Promise<{
       await asSuper(liveBranding20261202Sql);
       await asSuper(lotterySafeupdate20261216Sql);
       await asSuper(revisions20261222Sql);
+      await asSuper(v152Sql);
     } catch (e: any) {
       t7RerunOk = false;
       t7RerunError = String(e?.message || e);
@@ -4566,7 +4569,7 @@ export async function runSupabaseTests(): Promise<{
         lvShow1.ok && lvD(lvShow1)?.participant?.maqra?.index === 1 && lvD(lvShow1)?.participant?.maqra?.surah_name === lvSurah &&
         lvShow1.rows[0]?.r?.shown_maqra_index === 1 && lvPublicShown.includes(lvSurah) &&
         !lvShow2.ok && lvShow2.error.includes('LIVE_INVALID_MAQRA') &&
-        lvD(lvPrevReset)?.participant?.name === null && lvD(lvPrevReset)?.participant?.maqra === null &&
+        lvD(lvPrevReset)?.participant?.name_hidden === false && lvD(lvPrevReset)?.participant?.maqra === null &&
         lvPrevReset.rows[0]?.r?.shown_maqra_index === null &&
         lvD(lvShowAgain)?.participant?.maqra?.index === 1 &&
         lvD(lvHideMaqra)?.participant?.maqra === null &&
@@ -4590,6 +4593,117 @@ export async function runSupabaseTests(): Promise<{
       `maqra: show1 ${lvShow1.error} ${JSON.stringify(lvD(lvShow1)?.participant)}; shownPublic ${lvPublicShown.includes(lvSurah)}; show2 ${lvShow2.error}; prev ${JSON.stringify(lvD(lvPrevReset)?.participant)}; again ${JSON.stringify(lvD(lvShowAgain)?.participant?.maqra)}; hide ${JSON.stringify(lvD(lvHideMaqra)?.participant?.maqra)} | ` +
       `before: ${JSON.stringify(lvBefore.rows[0]?.r)} ${lvBefore.error}; nbs: ${lvNextBeforeStart.error}; start: ${lvStart.error} ${JSON.stringify(lvBaseDisplay)}; next: ${JSON.stringify(lvD(lvNext)?.participant?.name)}; prev: ${lvD(lvPrev)?.participant?.name}; setA: ${lvD(lvSetA)?.participant?.name}; end: ${lvD(lvNextAtEnd)?.participant?.name}; hide: ${JSON.stringify(lvD(lvHide)?.participant)}; public: ${lvPublicJson}; other: ${lvOtherStage.error}; judge: ${lvJudge.error}; anonCtl: ${lvAnonCtl.error}; anonUpd: ${lvAnonUpdate.ok} ${lvAnonUpdate.error}; anonSel: ${lvAnonSelect.error}; stop: ${lvStop.error} ${JSON.stringify(lvStop.rows[0]?.r)}; after: ${JSON.stringify(lvAfterStop.rows[0]?.r)}; nas: ${lvNextAfterStop.error}; audit: ${JSON.stringify(lvAudit.rows)}`
     );
+
+    // ---------- 97h2. v1.5.2: Aturan Cabang opsional (tanpa urutan penentu bawaan) ----------
+    {
+      const v2Branch = generateUuid();
+      const v2RuleBranch = generateUuid();
+      await asSuper(`INSERT INTO branches (id, tenant_id, code, name, status) VALUES
+        ('${v2Branch}', '${tenantJabarId}', 'V152-A', 'Cabang Tanpa Aturan', 'Aktif'),
+        ('${v2RuleBranch}', '${tenantJabarId}', 'V152-B', 'Cabang Dengan Aturan', 'Aktif');`);
+      const v2Stage = async (branchId: string, name: string) => {
+        const id = generateUuid();
+        await asSuper(`INSERT INTO stages (id, tenant_id, branch_id, name, stage_order, qualification_quota, champion_count, status, is_finalized)
+          VALUES ('${id}', '${tenantJabarId}', '${branchId}', '${name}', 1, 1, 3, 'Aktif', false);
+          INSERT INTO judge_assignments (tenant_id, judge_profile_id, stage_id, branch_id, judge_field, status)
+          VALUES ('${tenantJabarId}', '${igJudgeAllId}', '${id}', '${branchId}', 'Dewan Hakim', 'Aktif');`);
+        return id;
+      };
+      const v2Entrant = async (branchId: string, stageId: string, code: string, tajwid: number) => {
+        const pId = generateUuid();
+        const spId = generateUuid();
+        const amId = generateUuid();
+        await asSuper(`
+          INSERT INTO participants (id, tenant_id, kafilah_id, branch_id, participant_code, name, gender, lottery_number, status, verification_status)
+          VALUES ('${pId}', '${tenantJabarId}', '${kafilahBandungId}', '${branchId}', '${code}', '${code}', 'Putra', '${code.slice(-2)}', 'Berlangsung', 'Diverifikasi');
+          INSERT INTO stage_participations (id, tenant_id, participant_id, stage_id, lottery_number, status)
+          VALUES ('${spId}', '${tenantJabarId}', '${pId}', '${stageId}', '${code.slice(-2)}', 'Lengkap');
+          INSERT INTO assigned_maqras (id, tenant_id, stage_participation_id, question_id)
+          VALUES ('${amId}', '${tenantJabarId}', '${spId}', '${questionPenyisihanId}');
+          INSERT INTO judge_assessments (id, tenant_id, stage_participation_id, assigned_maqra_id, judge_profile_id, rubric_version_id, status, is_locked, error_counts, field_scores, total_deductions, final_score)
+          VALUES ('${generateUuid()}', '${tenantJabarId}', '${spId}', '${amId}', '${igJudgeAllId}', '${rubricSeniBacaId}', 'in_progress', false, '{}'::jsonb,
+            '${JSON.stringify({ Tajwid: tajwid, Lagu: 24, Fashahah: 57 - tajwid, Suara: 14 })}'::jsonb, 5, 95);
+          BEGIN;
+          SELECT set_config('mtq.rpc_finalize_active', 'true', true);
+          UPDATE judge_assessments SET status = 'finalized', is_locked = true WHERE stage_participation_id = '${spId}'::uuid;
+          COMMIT;`);
+        return pId;
+      };
+      const noRuleStage = await v2Stage(v2Branch, 'V152 Penyisihan Tanpa Aturan');
+      await v2Entrant(v2Branch, noRuleStage, 'V2A-01', 29);
+      await v2Entrant(v2Branch, noRuleStage, 'V2A-02', 28);
+      const ruleStage = await v2Stage(v2RuleBranch, 'V152 Penyisihan Dengan Aturan');
+      await v2Entrant(v2RuleBranch, ruleStage, 'V2B-01', 28);
+      await v2Entrant(v2RuleBranch, ruleStage, 'V2B-02', 29);
+      await asSuper(`INSERT INTO competition_rule_configs (tenant_id, branch_id, branch_name, rubric_version_id, tie_break_order, quota_per_stage, status)
+        VALUES ('${tenantJabarId}', '${v2RuleBranch}', 'Cabang Dengan Aturan', '${rubricSeniBacaId}', ARRAY['total', 'Tajwid'], '{}'::jsonb, 'Aktif');`);
+      const defaultBefore = await pg.query<{ c: number }>(
+        `SELECT count(*)::int AS c FROM competition_rule_configs WHERE tenant_id = '${tenantJabarId}' AND branch_id IS NULL AND status = 'Aktif'`
+      );
+      const rk = async (stageId: string) => (await runAs(igAdminId, `SELECT compute_stage_rankings('${stageId}'::uuid) AS r`)).rows[0]?.r;
+      const noRule = await rk(noRuleStage);
+      // Rubrik bawaan: aturan tanpa cabang dengan urutan hanya nilai total
+      const defaultRuleId = generateUuid();
+      const defaultInsert = await runAs(
+        igAdminId,
+        `INSERT INTO competition_rule_configs (id, tenant_id, branch_id, branch_name, rubric_version_id, tie_break_order, quota_per_stage, status)
+         VALUES ('${defaultRuleId}', '${tenantJabarId}', NULL, NULL, '${rubricSeniBacaId}', ARRAY['total'], '{}'::jsonb, 'Aktif')`
+      );
+      const withDefault = await rk(noRuleStage);
+      const withRule = await rk(ruleStage);
+      await asSuper(`DELETE FROM competition_rule_configs WHERE id = '${defaultRuleId}'`);
+      const tiedAll = (r: any) => (r?.rankings || []).length === 2 && (r.rankings as any[]).every((x) => x.is_tied === true && x.rank === 1);
+      const order = (r: any) => (r?.rankings || []).map((x: any) => `${x.participant_name}#${x.rank}${x.is_tied ? 'T' : ''}`).join(',');
+      assert(
+        '97h2. v1.5.2 Aturan Cabang opsional: tanpa aturan cabang (dan dengan rubrik bawaan) nilai sama menjadi seri untuk sidang pleno, tanpa urutan Tajwid tersembunyi; cabang dengan aturan tetap memakai urutannya',
+        defaultBefore.rows[0]?.c === 0 &&
+          tiedAll(noRule) && JSON.stringify(noRule?.tie_break_order) === '["total"]' &&
+          defaultInsert.ok && tiedAll(withDefault) && JSON.stringify(withDefault?.tie_break_order) === '["total"]' &&
+          withRule?.rankings?.[0]?.participant_name === 'V2B-02' && withRule?.rankings?.[0]?.rank === 1 &&
+          withRule?.rankings?.[1]?.rank === 2 && withRule?.rankings?.[0]?.is_tied === false,
+        `defaults=${defaultBefore.rows[0]?.c}; noRule=${order(noRule)} ${JSON.stringify(noRule?.tie_break_order)}; ins=${defaultInsert.error}; default=${order(withDefault)} ${JSON.stringify(withDefault?.tie_break_order)}; rule=${order(withRule)}`
+      );
+    }
+
+    // ---------- 97h3. v1.5.2: layar pembuka Live ----------
+    {
+      await asSuper(`UPDATE tenants SET region = 'Kabupaten Uji', edition = 'Ke-5', period = '5-7 Januari 2027' WHERE id = '${tenantJabarId}'`);
+      const cvStage = await makeStage('IG Live Pembuka', 1, 2);
+      await makeEntrant(cvStage, '11', 'Pembuka Peserta A');
+      await makeEntrant(cvStage, '12', 'Pembuka Peserta B');
+      const cv = (action: string, msg: string | null = null, hide: boolean | null = null) =>
+        runAs(
+          igAdminId,
+          `SELECT live_session_control('${cvStage}'::uuid, '${action}', NULL, ${hide === null ? 'NULL' : hide}, NULL, ${msg === null ? 'NULL' : `'${msg.replace(/'/g, "''")}'`}) AS r`
+        );
+      const cvD = (res: any) => res.rows[0]?.r?.display;
+      const cvStart = await cv('start');
+      const cvMsg = await cv('cover', '  Istirahat    sebentar  ');
+      const cvPublic = (await lvAnon(`SELECT get_live_sessions('${lvCode}') AS r`)).rows[0]?.r;
+      const cvPubSession = (cvPublic?.sessions || []).find((x: any) => x.stage_id === cvStage);
+      const cvKeep = await cv('cover');
+      const cvNext = await cv('next');
+      const cvLong = await cv('cover', 'x'.repeat(200));
+      const cvParticipant = await cv('participant');
+      const cvHide = await cv('options', null, true);
+      const cvAfterHide = await cv('prev');
+      const cvStop = await cv('stop');
+      assert(
+        '97h3. v1.5.2 Layar pembuka Live: tampil saat sesi dimulai, pesan dirapikan dan dibatasi 120 huruf, berpindah peserta kembali ke layar peserta, publik menerima wilayah/edisi/periode; nama tersembunyi tidak lagi menempel',
+        cvStart.ok && cvStart.rows[0]?.r?.show_cover === true && cvD(cvStart)?.cover === true && cvD(cvStart)?.cover_message === null &&
+          cvMsg.ok && cvD(cvMsg)?.cover_message === 'Istirahat sebentar' &&
+          cvPublic?.tenant_region === 'Kabupaten Uji' && cvPublic?.event_edition === 'Ke-5' && cvPublic?.event_period === '5-7 Januari 2027' &&
+          cvPubSession?.display?.cover === true && cvPubSession?.display?.cover_message === 'Istirahat sebentar' &&
+          cvKeep.ok && cvD(cvKeep)?.cover_message === 'Istirahat sebentar' &&
+          cvNext.ok && cvNext.rows[0]?.r?.show_cover === false && cvD(cvNext)?.cover === false &&
+          cvLong.ok && (cvD(cvLong)?.cover_message || '').length === 120 &&
+          cvParticipant.ok && cvD(cvParticipant)?.cover === false &&
+          cvHide.ok && cvD(cvHide)?.participant?.name === null &&
+          cvAfterHide.ok && cvD(cvAfterHide)?.participant?.name_hidden === false &&
+          cvStop.ok && cvStop.rows[0]?.r?.show_cover === false && cvStop.rows[0]?.r?.cover_message === null,
+        `start=${cvStart.error} ${JSON.stringify(cvD(cvStart))}; msg=${cvMsg.error} ${cvD(cvMsg)?.cover_message}; public=${JSON.stringify(cvPublic)?.slice(0, 300)}; next=${cvNext.error}; long=${cvLong.error}; hide=${cvHide.error}; after=${JSON.stringify(cvD(cvAfterHide)?.participant)}; stop=${cvStop.error}`
+      );
+    }
 
     // ---------- 97i. Nomor undian boleh kosong saat pendaftaran/impor ----------
     const olIns = async (code: string, lot: string) => {

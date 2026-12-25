@@ -1,0 +1,33 @@
+Manajemen MTQ v1.5.2 — Aturan Cabang opsional & layar pembuka Live.
+Zip ini KUMULATIF dari v1.4.0 (sudah mencakup v1.5.0 dan v1.5.1).
+Migrasi wajib: supabase/migrations/20261224_v152.sql (dan 20261223_bisnis_v150.sql bila v1.5.0 belum dipasang). Lihat PANDUAN-PASANG-v1.5.2.md.
+
+File yang berubah dibanding v1.5.1:
+  CHANGELOG.md
+  PANDUAN-PASANG-v1.5.2.md
+  package.json
+  src/components/help/PreparationChecklist.tsx
+  src/components/help/WelcomeModal.tsx
+  src/components/live/LiveScoringControlView.tsx
+  src/components/masterData/MasterDataView.tsx
+  src/components/superadmin/LiveSettingsEditor.tsx
+  src/content/helpContent.ts
+  src/content/landing.ts
+  src/context/MtqContext.tsx
+  src/data/mockData.ts
+  src/landing/LandingVisuals.tsx
+  src/live/LiveCoverScreen.tsx
+  src/live/LiveDisplayCard.tsx
+  src/live/LiveFrame.tsx
+  src/live/LiveScoringPage.tsx
+  src/live/liveSettings.ts
+  src/services/competitionRules.ts
+  src/services/liveScoring.ts
+  src/services/supabaseDataService.ts
+  src/tests/domainRules.test.ts
+  src/tests/multiBranch.test.ts
+  src/tests/supabaseRules.test.ts
+  supabase/functions/ai-assistant/knowledge.ts
+  supabase/migrations/20261224_v152.sql
+  tests/e2e/14-v152-live-aturan.spec.ts
+  DAFTAR-FILE-BERUBAH-v1.5.2.txt

@@ -1,14 +1,9 @@
 import React, { useState } from 'react';
 import { safeTenantLogoUrl, SponsorLogo } from '../utils/tenantLogo';
-import { DEFAULT_LIVE_SETTINGS, LIVE_SCALE_FACTOR, LiveSettings } from './liveSettings';
-
-/** Pola bintang samar di latar layar Live (SVG sebaris, tanpa berkas tambahan). */
-const STAR_PATTERN = `url("data:image/svg+xml,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><g fill='none' stroke='#a7f3d0' stroke-opacity='0.06' stroke-width='1.3'><rect x='38' y='38' width='44' height='44'/><rect x='38' y='38' width='44' height='44' transform='rotate(45 60 60)'/><circle cx='60' cy='60' r='9'/></g></svg>"
-)}")`;
+import { DEFAULT_LIVE_SETTINGS, LIVE_SCALE_FACTOR, LIVE_STAR_PATTERN, LiveSettings, liveBackgroundStyle } from './liveSettings';
 
 /** Logo aplikasi (buku + titik emas) — sama dengan LogoGlyph, disalin agar bundel /live tetap ringan. */
-const AppGlyph: React.FC<{ className?: string }> = ({ className }) => (
+export const AppGlyph: React.FC<{ className?: string }> = ({ className }) => (
   <svg
     viewBox="0 0 48 48"
     fill="none"
@@ -27,7 +22,7 @@ const AppGlyph: React.FC<{ className?: string }> = ({ className }) => (
 );
 
 /** Logo penyelenggara dalam kotak putih; tidak tampil bila kosong atau gagal dimuat. */
-const OrganizerLogo: React.FC<{ url?: string; compact: boolean }> = ({ url, compact }) => {
+export const OrganizerLogo: React.FC<{ url?: string; compact: boolean }> = ({ url, compact }) => {
   const safe = safeTenantLogoUrl(url);
   const [broken, setBroken] = useState(false);
   if (!safe || broken) return null;
@@ -89,6 +84,10 @@ export const LiveFrame: React.FC<{
   compact?: boolean;
   /** Elemen tambahan di sisi kanan header (mis. pilihan sesi) */
   headerExtra?: React.ReactNode;
+  /** false = tanpa baris nama penyelenggara di atas (layar pembuka) */
+  showHeader?: boolean;
+  /** Ganti pengaturan tampil logo pendukung (layar pembuka punya pilihannya sendiri) */
+  showSponsors?: boolean;
   children: React.ReactNode;
 }> = ({
   organizerName,
@@ -98,9 +97,12 @@ export const LiveFrame: React.FC<{
   settings = DEFAULT_LIVE_SETTINGS,
   compact = false,
   headerExtra,
+  showHeader = true,
+  showSponsors,
   children
 }) => {
-  const sponsors = settings.show.sponsors ? sponsorLogos.slice(0, 6) : [];
+  const sponsors = (showSponsors ?? settings.show.sponsors) ? sponsorLogos.slice(0, 6) : [];
+  const bg = liveBackgroundStyle(settings.background);
   const attribution = settings.attribution;
   const scale = LIVE_SCALE_FACTOR[settings.scale] ?? 1;
   const HeadingTag = compact ? 'p' : 'h1';
@@ -110,14 +112,24 @@ export const LiveFrame: React.FC<{
         compact ? 'rounded-xl shadow-lg' : 'min-h-screen lg:h-screen'
       }`}
       style={{
-        background: 'linear-gradient(135deg,#065f46 0%,#064e3b 48%,#022c22 100%)',
+        background: bg.background,
         ['--live-scale' as string]: String(scale)
       } as React.CSSProperties}
       data-testid="live-frame"
       data-live-scale={settings.scale}
+      data-live-background={settings.background.preset}
     >
-      <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: STAR_PATTERN }} aria-hidden />
+      {bg.pattern && (
+        <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: LIVE_STAR_PATTERN }} aria-hidden />
+      )}
 
+      {!showHeader && headerExtra && (
+        <div className={`relative z-10 flex justify-start ${compact ? 'px-4 pt-2.5' : 'px-4 pt-3 sm:px-6 lg:px-[2.5vw] lg:pt-[1.6vh]'}`}>
+          {headerExtra}
+        </div>
+      )}
+
+      {showHeader && (
       <header
         className={`relative flex items-center bg-white/[0.08] border-b border-emerald-200/35 backdrop-blur ${
           compact ? 'gap-2.5 px-4 py-2.5' : 'gap-3 sm:gap-4 px-4 py-2.5 sm:px-6 lg:px-[2.5vw] lg:py-[1.3vh] lg:gap-[1.2vw]'
@@ -134,6 +146,7 @@ export const LiveFrame: React.FC<{
         </HeadingTag>
         {headerExtra && <div className="ml-auto pl-2 shrink-0">{headerExtra}</div>}
       </header>
+      )}
 
       <div className="relative flex-1 min-h-0 flex flex-col">{children}</div>
 

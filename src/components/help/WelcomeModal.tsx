@@ -28,7 +28,7 @@ const Checklist: React.FC = () => (
     <div className="mb-3 h-1.5 rounded-full bg-slate-100">
       <div className="h-full w-1/2 rounded-full bg-emerald-500" />
     </div>
-    {['Cabang, rubrik & aturan cabang', 'Babak & kuota lolos', 'Kafilah & peserta', 'Akun hakim & penugasan'].map((t, i) => (
+    {['Cabang & rubrik', 'Babak & kuota lolos', 'Kafilah & peserta', 'Akun hakim & penugasan'].map((t, i) => (
       <div key={t} className={`flex items-center gap-2 py-1 ${i < 3 ? 'text-slate-400 line-through' : 'font-semibold'}`}>
         <span className={i < 3 ? 'text-emerald-500' : 'text-slate-400'}>{i < 3 ? '✓' : '○'}</span>
         {i + 1}. {t}

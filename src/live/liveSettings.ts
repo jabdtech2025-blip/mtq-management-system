@@ -5,26 +5,105 @@
  */
 
 export type LiveScale = 'kecil' | 'sedang' | 'besar';
+export type LiveBackgroundPreset = 'hijau' | 'biru' | 'hitam' | 'gambar';
+
+export interface LiveCoverSettings {
+  /** Teks kecil di atas nama acara, mis. "Selamat datang di" (boleh kosong) */
+  greeting: string;
+  show: { logo: boolean; eventName: boolean; details: boolean; session: boolean; clock: boolean; sponsors: boolean };
+}
 
 export interface LiveSettings {
   attribution: { show: boolean; prefix: string; name: string };
-  show: { lottery: boolean; father: boolean; age: boolean; origin: boolean; sponsors: boolean };
+  show: {
+    lottery: boolean;
+    name: boolean;
+    father: boolean;
+    age: boolean;
+    origin: boolean;
+    branch: boolean;
+    maqra: boolean;
+    maqraLabel: boolean;
+    sponsors: boolean;
+  };
   labels: { lottery: string; father: string; age: string; maqra: string; sponsors: string };
   messages: { noSession: string; loading: string; offline: string };
   scale: LiveScale;
+  /** Latar layar: warna bawaan atau gambar (tautan https:// / data URI hasil unggah) */
+  background: { preset: LiveBackgroundPreset; imageUrl: string };
+  /** Layar pembuka: tampil saat sesi dimulai dan saat panitia mengalihkan layar (mis. istirahat) */
+  cover: LiveCoverSettings;
 }
 
 export const DEFAULT_LIVE_SETTINGS: LiveSettings = {
   attribution: { show: true, prefix: 'Didukung oleh', name: 'Manajemen MTQ' },
-  show: { lottery: true, father: true, age: true, origin: true, sponsors: true },
+  show: {
+    lottery: true,
+    name: true,
+    father: true,
+    age: true,
+    origin: true,
+    branch: true,
+    maqra: true,
+    maqraLabel: true,
+    sponsors: true
+  },
   labels: { lottery: 'Nomor Undian', father: 'Nama Ayah', age: 'Usia', maqra: 'Maqra', sponsors: 'Pendukung' },
   messages: {
     noSession: 'Belum ada sesi live yang berjalan. Halaman ini akan tampil otomatis begitu panitia memulai sesi.',
     loading: 'Memuat…',
     offline: 'Tidak dapat terhubung. Halaman akan mencoba lagi secara otomatis.'
   },
-  scale: 'sedang'
+  scale: 'sedang',
+  background: { preset: 'hijau', imageUrl: '' },
+  cover: {
+    greeting: 'Selamat datang di',
+    show: { logo: true, eventName: true, details: true, session: true, clock: true, sponsors: true }
+  }
 };
+
+/** Batas panjang gambar latar (data URI hasil unggah diperkecil di peramban). */
+export const LIVE_BACKGROUND_MAX_LENGTH = 450_000;
+
+const BG_HTTPS_RE = /^https:\/\/[^\s"'<>()]+$/i;
+const BG_DATA_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const BG_LOCAL_RE = /^\/[A-Za-z0-9._\-/]+$/;
+
+/** Gambar latar yang aman dipakai di CSS url(); selain itu string kosong. */
+export function safeLiveBackgroundUrl(value: unknown): string {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (!v || v.length > LIVE_BACKGROUND_MAX_LENGTH) return '';
+  return BG_HTTPS_RE.test(v) || BG_DATA_RE.test(v) || BG_LOCAL_RE.test(v) ? v : '';
+}
+
+/** Motif bintang samar (sama dengan layar Live sejak awal). */
+export const LIVE_STAR_PATTERN = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><g fill='none' stroke='#a7f3d0' stroke-opacity='0.06' stroke-width='1.3'><rect x='38' y='38' width='44' height='44'/><rect x='38' y='38' width='44' height='44' transform='rotate(45 60 60)'/><circle cx='60' cy='60' r='9'/></g></svg>"
+)}")`;
+
+export const LIVE_BACKGROUND_PRESETS: Array<{ id: LiveBackgroundPreset; label: string; swatch: string }> = [
+  { id: 'hijau', label: 'Hijau', swatch: 'linear-gradient(135deg,#065f46 0%,#022c22 100%)' },
+  { id: 'biru', label: 'Biru malam', swatch: 'linear-gradient(135deg,#1e3a8a 0%,#0b1533 100%)' },
+  { id: 'hitam', label: 'Hitam', swatch: '#0b0f0e' },
+  { id: 'gambar', label: 'Gambar', swatch: '' }
+];
+
+/**
+ * CSS latar layar Live. Gambar diberi lapisan gelap agar tulisan putih tetap terbaca;
+ * pilihan "Gambar" tanpa gambar yang sah kembali ke hijau.
+ */
+export function liveBackgroundStyle(bg: LiveSettings['background']): { background: string; pattern: boolean } {
+  const image = safeLiveBackgroundUrl(bg.imageUrl);
+  if (bg.preset === 'gambar' && image) {
+    return {
+      background: `linear-gradient(rgba(2,20,18,0.72),rgba(2,20,18,0.84)), url("${image}") center / cover no-repeat, #022c22`,
+      pattern: false
+    };
+  }
+  if (bg.preset === 'biru') return { background: 'linear-gradient(135deg,#1e3a8a 0%,#172554 48%,#0b1533 100%)', pattern: true };
+  if (bg.preset === 'hitam') return { background: 'linear-gradient(135deg,#111816 0%,#0b0f0e 100%)', pattern: false };
+  return { background: 'linear-gradient(135deg,#065f46 0%,#064e3b 48%,#022c22 100%)', pattern: true };
+}
 
 /** Pengali ukuran huruf/logo untuk setiap pilihan ukuran tampilan. */
 export const LIVE_SCALE_FACTOR: Record<LiveScale, number> = { kecil: 0.85, sedang: 1, besar: 1.18 };
@@ -44,7 +123,11 @@ export function normalizeLiveSettings(raw: unknown): LiveSettings {
   const s = obj(r.show);
   const l = obj(r.labels);
   const m = obj(r.messages);
+  const bg = obj(r.background);
+  const c = obj(r.cover);
+  const cs = obj(c.show);
   const d = DEFAULT_LIVE_SETTINGS;
+  const preset = bg.preset === 'biru' || bg.preset === 'hitam' || bg.preset === 'gambar' || bg.preset === 'hijau' ? bg.preset : d.background.preset;
   return {
     attribution: {
       show: bool(a.show, d.attribution.show),
@@ -53,9 +136,13 @@ export function normalizeLiveSettings(raw: unknown): LiveSettings {
     },
     show: {
       lottery: bool(s.lottery, d.show.lottery),
+      name: bool(s.name, d.show.name),
       father: bool(s.father, d.show.father),
       age: bool(s.age, d.show.age),
       origin: bool(s.origin, d.show.origin),
+      branch: bool(s.branch, d.show.branch),
+      maqra: bool(s.maqra, d.show.maqra),
+      maqraLabel: bool(s.maqraLabel, d.show.maqraLabel),
       sponsors: bool(s.sponsors, d.show.sponsors)
     },
     labels: {
@@ -70,6 +157,18 @@ export function normalizeLiveSettings(raw: unknown): LiveSettings {
       loading: text(m.loading, d.messages.loading, 80),
       offline: text(m.offline, d.messages.offline, 240)
     },
-    scale: r.scale === 'kecil' || r.scale === 'besar' || r.scale === 'sedang' ? r.scale : d.scale
+    scale: r.scale === 'kecil' || r.scale === 'besar' || r.scale === 'sedang' ? r.scale : d.scale,
+    background: { preset, imageUrl: safeLiveBackgroundUrl(bg.imageUrl) },
+    cover: {
+      greeting: typeof c.greeting === 'string' ? c.greeting.replace(/\s+/g, ' ').trim().slice(0, 60) : d.cover.greeting,
+      show: {
+        logo: bool(cs.logo, d.cover.show.logo),
+        eventName: bool(cs.eventName, d.cover.show.eventName),
+        details: bool(cs.details, d.cover.show.details),
+        session: bool(cs.session, d.cover.show.session),
+        clock: bool(cs.clock, d.cover.show.clock),
+        sponsors: bool(cs.sponsors, d.cover.show.sponsors)
+      }
+    }
   };
 }
