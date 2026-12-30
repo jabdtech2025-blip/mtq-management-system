@@ -60,7 +60,7 @@ test.describe('E2E v1.6.0: Unduh Excel, Cetak hasil, Pengumuman juara', () => {
   });
 
   test('04. Sesi Live: Pengumuman Juara baru bisa dipilih setelah babak final disahkan', async ({ page }) => {
-    await page.getByRole('button', { name: /Sesi Live Scoring/ }).first().click();
+    await page.getByRole('button', { name: /Live Publik/ }).first().click();
     await page.getByTestId('live-start').click();
     const announce = page.getByTestId('live-mode-announce');
     await expect(announce).toBeVisible();

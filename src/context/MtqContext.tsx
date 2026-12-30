@@ -173,6 +173,27 @@ export interface StageResultRevisionResult {
   nextMaqraCount?: number;
 }
 
+export interface ParticipantMaqraRange {
+  surahNumber: number;
+  surahName: string;
+  startAyah: number;
+  endAyah: number;
+  pageStart: number;
+  pageEnd: number;
+}
+
+export interface ParticipantMaqraUpdateInput {
+  participantId: string;
+  stageName: string;
+  action: 'add' | 'change' | 'remove';
+  /** Soal yang sedang dipakai (untuk ubah / hapus) */
+  questionId?: string;
+  range?: ParticipantMaqraRange;
+  /** Soal yang dipakai beberapa peserta: 'one' = ganti untuk peserta ini saja, 'all' = perbaiki untuk semua */
+  scope?: 'one' | 'all';
+  reason?: string;
+}
+
 interface MtqContextType {
   notifications: LocalNotification[];
   addNotification: (notif: { title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; module?: string }) => void;
@@ -389,6 +410,10 @@ interface MtqContextType {
     questionId: string,
     stageName?: string
   ) => Promise<{ success: boolean; message: string }>;
+  /** v1.6.1: tambah / ubah / hapus maqra peserta saat lomba (admin atau hakim bertugas). */
+  updateParticipantMaqra: (input: ParticipantMaqraUpdateInput) => Promise<{ success: boolean; message: string }>;
+  /** v1.6.1: koreksi rentang soal di Bank Soal (admin). */
+  correctQuestionRange: (questionId: string, range: ParticipantMaqraRange, reason: string) => Promise<{ success: boolean; message: string }>;
   conductLotteryDraw: (options: {
     stageName: string;
     branchName?: string;
@@ -6265,6 +6290,266 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: `Maqra dilepas dari ${part.name} di ${targetStage}.` };
   };
 
+  /**
+   * v1.6.1: tambah maqra (admin atau hakim yang bertugas), ubah / hapus maqra (admin) satu peserta saat lomba.
+   * Mode akun: diperiksa & dicatat database lalu data dimuat ulang. Mode demo: diterapkan di perangkat ini.
+   */
+  const updateParticipantMaqra = async (input: ParticipantMaqraUpdateInput): Promise<{ success: boolean; message: string }> => {
+    const part = participants.find((p) => p.id === input.participantId && p.tenantId === currentTenantId);
+    if (!part) return { success: false, message: 'Peserta tidak ditemukan.' };
+    const targetStage = input.stageName || part.stageName || selectedStageName;
+    const targetSp = stageParticipations.find(
+      (sp) => sp.tenantId === currentTenantId && sp.participantId === input.participantId && sp.stageName === targetStage
+    );
+    if (!targetSp) return { success: false, message: `Peserta belum terdaftar di babak ${targetStage}.` };
+    const stageObj = stages.find((st) => st.id === targetSp.stageId) || stages.find((st) => st.name === targetStage && (!st.branchName || st.branchName === part.branchName));
+    if (stageObj?.isFinalized) return { success: false, message: `Babak ${targetStage} sudah disahkan. Maqra tidak dapat diubah lagi.` };
+    if (currentUser.role === 'judge' && input.action !== 'add') {
+      return { success: false, message: 'Perubahan dan penghapusan maqra dilakukan oleh panitia.' };
+    }
+    const reason = (input.reason || '').trim();
+    if ((input.action === 'change' || input.action === 'remove') && reason.length < 5) {
+      return { success: false, message: 'Alasan wajib diisi (minimal 5 huruf).' };
+    }
+    if (input.action !== 'remove' && !input.range) return { success: false, message: 'Surah dan ayat wajib diisi.' };
+    // Data lama (demo/legacy) bisa hanya punya questionId di baris peserta: pakai daftar maqra yang sama dengan lembar hakim
+    const currentItems = getParticipantStageQuestions(input.participantId, targetStage);
+    const existingItem = input.questionId ? currentItems.find((q) => q.questionId === input.questionId) : undefined;
+    if (input.action !== 'add' && !existingItem) return { success: false, message: 'Maqra peserta tidak ditemukan. Muat ulang halaman lalu coba lagi.' };
+    const sheets = existingItem
+      ? assessments.filter(
+          (a) =>
+            a.tenantId === currentTenantId &&
+            a.participantId === input.participantId &&
+            (a.questionId === existingItem.questionId || (!a.questionId && (!a.stageName || a.stageName === targetStage)))
+        ).length
+      : 0;
+    if (input.action === 'remove' && sheets > 0) {
+      return { success: false, message: `Maqra ini sudah dinilai (${sheets} lembar), jadi tidak dapat dihapus. Gunakan Ubah.` };
+    }
+    const r = input.range;
+    const newLabel = r ? `QS. ${r.surahName} ${r.startAyah}–${r.endAyah}` : '';
+
+    if (isLiveDbActive) {
+      setSyncStatus('Menyimpan maqra peserta...');
+      const res = await supabaseDataService.participantMaqraUpdate({
+        stageParticipationId: toDeterministicUuid(targetSp.id),
+        action: input.action,
+        assignedMaqraId: existingItem?.id ? toDeterministicUuid(existingItem.id) : undefined,
+        range: r,
+        scope: input.scope,
+        reason
+      });
+      if (!res.success) {
+        setSyncStatus(`Gagal menyimpan maqra: ${res.message}`);
+        return { success: false, message: `${plainErrorMessage(res.message || '') || 'Gagal menyimpan maqra.'} Data tetap seperti semula.` };
+      }
+      await refreshFnRef.current({ lightweight: true });
+      setSyncStatus('Maqra peserta tersimpan');
+      setLastSyncTime(getWibTime());
+    } else {
+      // ---- Mode demo: terapkan di perangkat ini ----
+      const makeQuestion = (code: string, description: string): Question => ({
+        id: generateUuid(),
+        tenantId: currentTenantId,
+        code,
+        title: `Saat lomba: ${newLabel}`,
+        surahName: r!.surahName,
+        surahNumber: r!.surahNumber,
+        startAyah: r!.startAyah,
+        endAyah: r!.endAyah,
+        pageNumber: r!.pageStart,
+        pageStart: r!.pageStart,
+        pageEnd: r!.pageEnd,
+        pageNumbers: Array.from({ length: r!.pageEnd - r!.pageStart + 1 }, (_, i) => r!.pageStart + i),
+        branchId: part.branchId,
+        branchName: part.branchName,
+        branchAndLevel: part.branchName || '',
+        stageId: targetSp.stageId,
+        stage: targetStage,
+        stageName: targetStage,
+        status: 'Aktif',
+        description,
+        assignedToParticipantIds: [input.participantId]
+      });
+      const itemFrom = (q: Question, base?: AssignedMaqraItem): AssignedMaqraItem => ({
+        id: base?.id || generateUuid(),
+        questionId: q.id,
+        code: q.code,
+        title: q.title,
+        surahName: q.surahName,
+        surahNumber: q.surahNumber,
+        startAyah: q.startAyah,
+        endAyah: q.endAyah,
+        pageNumber: q.pageNumber,
+        pageStart: q.pageStart,
+        pageEnd: q.pageEnd,
+        pageNumbers: q.pageNumbers,
+        assignedAt: base?.assignedAt || getWibTime(),
+        stageName: targetStage
+      });
+      const onsiteCode = () => `LMB-${generateUuid().replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+      const applyToLists = (map: (list: AssignedMaqraItem[], ownerParticipantId: string) => AssignedMaqraItem[]) => {
+        const relabel = (list: AssignedMaqraItem[]) => ({
+          questionId: list[0]?.questionId || '',
+          assignedMaqra: list.length === 0 ? 'Belum Ditetapkan' : list.length === 1 ? list[0].title : `${list.length} Maqra Ditetapkan`,
+          pageNumber: list[0]?.pageNumber || 1
+        });
+        setStageParticipations((prev) => {
+          const next = prev.map((sp) => {
+            if (sp.tenantId !== currentTenantId || sp.stageName !== targetStage) return sp;
+            const base = (sp.assignedQuestions || []).length > 0 || sp.participantId !== input.participantId ? sp.assignedQuestions || [] : currentItems;
+            const list = map(base, sp.participantId);
+            if (list === base) return sp;
+            return {
+              ...sp,
+              ...relabel(list),
+              assignedQuestions: list,
+              maqraRevision: (sp.maqraRevision || 0) + 1,
+              status:
+                list.length === 0 && sp.status === 'Belum Dimulai'
+                  ? ('Maqra Belum Ditetapkan' as ParticipantProgressStatus)
+                  : list.length > 0 && sp.status === 'Maqra Belum Ditetapkan'
+                  ? ('Belum Dimulai' as ParticipantProgressStatus)
+                  : sp.status
+            };
+          });
+          stageParticipationsRef.current = next;
+          return next;
+        });
+        setParticipants((prev) =>
+          prev.map((p) => {
+            if (p.tenantId !== currentTenantId) return p;
+            const ownStored = (p.assignedQuestions || []).filter((it) => !it.stageName || it.stageName === targetStage);
+            const own = ownStored.length > 0 || p.id !== input.participantId ? ownStored : currentItems;
+            const others = (p.assignedQuestions || []).filter((it) => it.stageName && it.stageName !== targetStage);
+            const list = map(own, p.id);
+            if (list === own) return p;
+            const merged = [...others, ...list];
+            return { ...p, ...relabel(merged), assignedQuestions: merged, questionIds: merged.map((x) => x.questionId) };
+          })
+        );
+      };
+
+      if (input.action === 'add') {
+        const q = makeQuestion(onsiteCode(), 'Ditetapkan saat lomba');
+        setQuestions((prev) => [...prev, q]);
+        applyToLists((list, owner) => (owner === input.participantId ? [...list, itemFrom(q)] : list));
+      } else if (input.action === 'remove') {
+        applyToLists((list, owner) => (owner === input.participantId ? list.filter((it) => it.questionId !== existingItem!.questionId) : list));
+      } else {
+        const oldQ = questions.find((q) => q.id === existingItem!.questionId);
+        const sharedWith = stageParticipations.filter(
+          (sp) => sp.participantId !== input.participantId && (sp.assignedQuestions || []).some((it) => it.questionId === existingItem!.questionId)
+        ).length;
+        if (input.scope === 'all' || sharedWith === 0) {
+          const updatedQ: Question = { ...(oldQ || makeQuestion(existingItem!.code || onsiteCode(), '')), id: existingItem!.questionId, surahName: r!.surahName, surahNumber: r!.surahNumber, startAyah: r!.startAyah, endAyah: r!.endAyah, pageNumber: r!.pageStart, pageStart: r!.pageStart, pageEnd: r!.pageEnd, pageNumbers: Array.from({ length: r!.pageEnd - r!.pageStart + 1 }, (_, i) => r!.pageStart + i) };
+          setQuestions((prev) => prev.map((q) => (q.id === updatedQ.id ? updatedQ : q)));
+          applyToLists((list) => (list.some((it) => it.questionId === updatedQ.id) ? list.map((it) => (it.questionId === updatedQ.id ? { ...itemFrom(updatedQ, it), title: it.title } : it)) : list));
+        } else {
+          const q = makeQuestion(onsiteCode(), `Pengganti ${existingItem!.code || ''} untuk satu peserta`);
+          setQuestions((prev) => [...prev, q]);
+          applyToLists((list, owner) => (owner === input.participantId ? list.map((it) => (it.questionId === existingItem!.questionId ? itemFrom(q, it) : it)) : list));
+          // Lembar nilai yang sudah ada tetap melekat pada maqra peserta ini
+          setAssessments((prev) => {
+            const next = prev.map((a) =>
+              a.tenantId === currentTenantId &&
+              a.participantId === input.participantId &&
+              (a.questionId === existingItem!.questionId || (!a.questionId && (!a.stageName || a.stageName === targetStage)))
+                ? { ...a, questionId: q.id }
+                : a
+            );
+            assessmentsRef.current = next;
+            return next;
+          });
+        }
+      }
+      const oldLabel = existingItem ? `QS. ${existingItem.surahName || ''} ${existingItem.startAyah ?? ''}–${existingItem.endAyah ?? ''}` : '';
+      const actionCode = input.action === 'add' ? 'MAQRA_ADDED' : input.action === 'remove' ? 'MAQRA_REMOVED' : 'MAQRA_CHANGED';
+      setAuditLogs((prev) => [
+        {
+          id: generateUuid(),
+          timestamp: getWibTime(),
+          actor: currentUser.name,
+          action: actionCode,
+          target: `#${targetSp.lotteryNumber || part.lotteryNumber || '-'} ${part.name}`,
+          tenantName: currentTenant?.code || '',
+          tenantId: currentTenantId,
+          summary:
+            input.action === 'add'
+              ? `Babak ${targetStage} · ${newLabel}`
+              : input.action === 'remove'
+              ? `Babak ${targetStage} · ${oldLabel} dilepas`
+              : `Babak ${targetStage} · ${oldLabel} → ${newLabel}`,
+          reason: reason || undefined,
+          outcome: 'Success',
+          metadata: {
+            stage_participation_id: targetSp.id,
+            after_scoring: sheets > 0,
+            sheets,
+            scope: input.action === 'change' ? input.scope || 'one' : undefined,
+            by_judge: currentUser.role === 'judge'
+          }
+        },
+        ...prev
+      ]);
+    }
+
+    const verb = input.action === 'add' ? 'ditetapkan' : input.action === 'remove' ? 'dihapus' : 'diubah';
+    return { success: true, message: `Maqra ${part.name} ${verb}.` };
+  };
+
+  /** v1.6.1: koreksi rentang soal di Bank Soal (admin); berlaku untuk semua peserta yang memakai soal itu. */
+  const correctQuestionRange = async (
+    questionId: string,
+    range: ParticipantMaqraRange,
+    reason: string
+  ): Promise<{ success: boolean; message: string }> => {
+    const q = questions.find((item) => item.id === questionId && item.tenantId === currentTenantId);
+    if (!q) return { success: false, message: 'Soal tidak ditemukan.' };
+    if (reason.trim().length < 5) return { success: false, message: 'Alasan koreksi wajib diisi (minimal 5 huruf).' };
+    if (isLiveDbActive) {
+      setSyncStatus('Mengoreksi rentang soal...');
+      const res = await supabaseDataService.questionCorrectRange({ questionId: toDeterministicUuid(questionId), range, reason });
+      if (!res.success) {
+        setSyncStatus(`Gagal mengoreksi soal: ${res.message}`);
+        return { success: false, message: `${plainErrorMessage(res.message || '') || 'Gagal mengoreksi soal.'} Data tetap seperti semula.` };
+      }
+      await refreshFnRef.current({ lightweight: true });
+      setSyncStatus('Rentang soal dikoreksi');
+      setLastSyncTime(getWibTime());
+    } else {
+      const pages = Array.from({ length: range.pageEnd - range.pageStart + 1 }, (_, i) => range.pageStart + i);
+      const fields = { surahName: range.surahName, surahNumber: range.surahNumber, startAyah: range.startAyah, endAyah: range.endAyah, pageNumber: range.pageStart, pageStart: range.pageStart, pageEnd: range.pageEnd, pageNumbers: pages };
+      setQuestions((prev) => prev.map((item) => (item.id === questionId ? { ...item, ...fields } : item)));
+      const patch = (list?: AssignedMaqraItem[]) => (list || []).map((it) => (it.questionId === questionId ? { ...it, ...fields } : it));
+      setStageParticipations((prev) => {
+        const next = prev.map((sp) => ((sp.assignedQuestions || []).some((it) => it.questionId === questionId) ? { ...sp, assignedQuestions: patch(sp.assignedQuestions), maqraRevision: (sp.maqraRevision || 0) + 1 } : sp));
+        stageParticipationsRef.current = next;
+        return next;
+      });
+      setParticipants((prev) => prev.map((p) => ((p.assignedQuestions || []).some((it) => it.questionId === questionId) ? { ...p, assignedQuestions: patch(p.assignedQuestions) } : p)));
+      const sheets = assessments.filter((a) => a.tenantId === currentTenantId && a.questionId === questionId).length;
+      setAuditLogs((prev) => [
+        {
+          id: generateUuid(),
+          timestamp: getWibTime(),
+          actor: currentUser.name,
+          action: 'QUESTION_RANGE_CORRECTED',
+          target: `Soal ${q.code}`,
+          tenantName: currentTenant?.code || '',
+          tenantId: currentTenantId,
+          summary: `QS. ${q.surahName} ${q.startAyah}–${q.endAyah} → QS. ${range.surahName} ${range.startAyah}–${range.endAyah}`,
+          reason: reason.trim(),
+          outcome: 'Success',
+          metadata: { question_id: questionId, after_scoring: sheets > 0, sheets }
+        },
+        ...prev
+      ]);
+    }
+    return { success: true, message: `Rentang soal ${q.code} dikoreksi.` };
+  };
+
   const commitLotteryDrawResults = (
     results: {
       participantId: string;
@@ -9449,6 +9734,8 @@ export const MtqProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         assignMaqraToParticipant,
         addQuestionToParticipant,
         removeQuestionFromParticipant,
+        updateParticipantMaqra,
+        correctQuestionRange,
         conductLotteryDraw,
         drawLotteryServer,
         setStageLotteryNumbers,

@@ -36,29 +36,29 @@ export const LiveAnnouncementScreen: React.FC<{
         origin: 'text-[9px]',
         score1: 'text-sm',
         score: 'text-xs',
-        h: { 1: 'h-[72px]', 2: 'h-[56px]', 3: 'h-[44px]' } as Record<number, string>,
+        h: { 1: 'h-[58px]', 2: 'h-[44px]', 3: 'h-[34px]' } as Record<number, string>,
         label1: 'text-[11px]',
         label: 'text-[10px]',
         rest: 'text-[10px] gap-x-3'
       }
     : {
-        pad: 'px-4 pt-6 sm:px-8 lg:pt-[4.5vh]',
+        pad: 'px-4 pt-6 sm:px-8 lg:pt-[4.5vh] [@media(max-height:500px)]:pt-3',
         kicker: 'text-xs sm:text-sm tracking-[0.3em] lg:text-[calc(var(--live-scale,1)*clamp(12px,min(1.9vh,1.07vw),26px))]',
-        title: 'text-3xl sm:text-4xl mt-2 lg:text-[calc(var(--live-scale,1)*clamp(30px,min(5.2vh,2.9vw),80px))]',
-        sub: 'text-base mt-1.5 lg:text-[calc(var(--live-scale,1)*clamp(14px,min(2.2vh,1.25vw),32px))]',
-        gap: 'gap-3 sm:gap-5 px-3 sm:px-10 lg:gap-[1.6vw] lg:px-[7.5vw]',
-        name1: 'text-2xl sm:text-3xl lg:text-[calc(var(--live-scale,1)*clamp(26px,min(4.9vh,2.8vw),76px))]',
-        name: 'text-xl sm:text-2xl lg:text-[calc(var(--live-scale,1)*clamp(20px,min(3.7vh,2.1vw),58px))]',
-        origin: 'text-sm sm:text-base lg:text-[calc(var(--live-scale,1)*clamp(13px,min(2vh,1.12vw),30px))]',
-        score1: 'text-2xl lg:text-[calc(var(--live-scale,1)*clamp(22px,min(3.7vh,2.1vw),56px))]',
-        score: 'text-xl lg:text-[calc(var(--live-scale,1)*clamp(18px,min(3vh,1.7vw),46px))]',
+        title: 'text-3xl sm:text-4xl mt-2 [@media(max-height:500px)]:text-2xl [@media(max-height:500px)]:mt-0.5 lg:text-[calc(var(--live-scale,1)*clamp(30px,min(5.2vh,2.9vw),80px))]',
+        sub: 'text-base mt-1.5 [@media(max-height:500px)]:text-sm [@media(max-height:500px)]:mt-0.5 lg:text-[calc(var(--live-scale,1)*clamp(14px,min(2.2vh,1.25vw),32px))]',
+        gap: 'gap-3 sm:gap-5 px-3 sm:px-10 [@media(max-height:500px)]:mt-3 lg:gap-[1.6vw] lg:px-[7.5vw]',
+        name1: 'text-2xl sm:text-3xl [@media(max-height:500px)]:text-xl lg:text-[calc(var(--live-scale,1)*clamp(26px,min(4.9vh,2.8vw),76px))]',
+        name: 'text-xl sm:text-2xl [@media(max-height:500px)]:text-base lg:text-[calc(var(--live-scale,1)*clamp(20px,min(3.7vh,2.1vw),58px))]',
+        origin: 'text-sm sm:text-base [@media(max-height:500px)]:text-xs lg:text-[calc(var(--live-scale,1)*clamp(13px,min(2vh,1.12vw),30px))]',
+        score1: 'text-2xl [@media(max-height:500px)]:text-lg lg:text-[calc(var(--live-scale,1)*clamp(22px,min(3.7vh,2.1vw),56px))]',
+        score: 'text-xl [@media(max-height:500px)]:text-base lg:text-[calc(var(--live-scale,1)*clamp(18px,min(3vh,1.7vw),46px))]',
         h: {
-          1: 'h-40 lg:h-[calc(var(--live-scale,1)*min(30vh,19vw))]',
-          2: 'h-32 lg:h-[calc(var(--live-scale,1)*min(23vh,14.5vw))]',
-          3: 'h-24 lg:h-[calc(var(--live-scale,1)*min(18vh,11.5vw))]'
+          1: 'h-40 [@media(max-height:500px)]:h-16 lg:h-[calc(var(--live-scale,1)*min(30vh,19vw))]',
+          2: 'h-32 [@media(max-height:500px)]:h-12 lg:h-[calc(var(--live-scale,1)*min(23vh,14.5vw))]',
+          3: 'h-24 [@media(max-height:500px)]:h-10 lg:h-[calc(var(--live-scale,1)*min(18vh,11.5vw))]'
         } as Record<number, string>,
-        label1: 'text-lg sm:text-xl lg:text-[calc(var(--live-scale,1)*clamp(18px,min(3.4vh,1.9vw),50px))]',
-        label: 'text-base sm:text-lg lg:text-[calc(var(--live-scale,1)*clamp(15px,min(2.8vh,1.55vw),40px))]',
+        label1: 'text-lg sm:text-xl [@media(max-height:500px)]:text-base lg:text-[calc(var(--live-scale,1)*clamp(18px,min(3.4vh,1.9vw),50px))]',
+        label: 'text-base sm:text-lg [@media(max-height:500px)]:text-sm lg:text-[calc(var(--live-scale,1)*clamp(15px,min(2.8vh,1.55vw),40px))]',
         rest: 'text-base gap-x-6 lg:text-[calc(var(--live-scale,1)*clamp(14px,min(2.2vh,1.25vw),32px))]'
       };
 
@@ -77,7 +77,7 @@ export const LiveAnnouncementScreen: React.FC<{
   return (
     <div
       className={`relative flex-1 min-h-0 flex flex-col ${z.pad} ${
-        compact ? 'pb-6' : reserveFooter ? 'pb-14 lg:pb-[calc(var(--live-scale,1)*12vh)]' : 'pb-12 lg:pb-[7vh]'
+        compact ? 'pb-6' : reserveFooter ? 'pb-14 [@media(max-height:500px)]:pb-11 lg:pb-[calc(var(--live-scale,1)*12vh)]' : 'pb-12 lg:pb-[7vh]'
       }`}
       data-testid="live-announcement"
     >

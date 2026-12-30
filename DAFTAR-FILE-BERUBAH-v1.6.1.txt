@@ -1,0 +1,41 @@
+Manajemen MTQ v1.6.1 — maqra saat lomba (hakim menambah; admin menambah/mengubah/menghapus + koreksi rentang), catatan untuk ditinjau di Log Aktivitas,
+pengumuman juara per baris, kegelapan latar Live, nama menu Live Publik, tampilan HP, panduan bawaan.
+Zip ini berisi file yang berubah sejak v1.6.0 (sudah di GitHub).
+Migrasi wajib: supabase/migrations/20261230_v161.sql.
+
+File baru atau berubah:
+  CHANGELOG.md
+  DAFTAR-FILE-BERUBAH-v1.6.1.txt
+  package.json
+  src/components/activityLog/ActivityLogView.tsx
+  src/components/activityLog/ReviewNotes.tsx
+  src/components/bankSoal/BankSoalView.tsx
+  src/components/layout/Sidebar.tsx
+  src/components/layout/TopHeader.tsx
+  src/components/live/LiveScoringControlView.tsx
+  src/components/penilaian/OnsiteMaqraForm.tsx
+  src/components/penilaian/PenilaianDualPanelView.tsx
+  src/components/penilaian/PenilaianHakimListView.tsx
+  src/components/superadmin/LiveSettingsEditor.tsx
+  src/content/defaultPages.ts
+  src/content/helpContent.ts
+  src/context/MtqContext.tsx
+  src/hooks/useDocumentMeta.ts
+  src/live/LiveAnnouncementScreen.tsx
+  src/live/LiveFrame.tsx
+  src/live/LiveScoringPage.tsx
+  src/live/liveSettings.ts
+  src/services/liveScoring.ts
+  src/services/supabaseDataService.ts
+  src/tests/supabaseRules.test.ts
+  src/tests/tahap3.test.ts
+  src/types/mtq.ts
+  src/utils/auditLabels.ts
+  src/utils/realtimeRowApply.ts
+  supabase/functions/ai-assistant/knowledge.ts
+  supabase/migrations/20261230_v161.sql
+  tests/e2e/07-landing-page.spec.ts
+  tests/e2e/14-v152-live-aturan.spec.ts
+  tests/e2e/15-v160-cetak-excel.spec.ts
+  tests/e2e/16-v161-pengumuman-juara.spec.ts
+  tests/e2e/17-v161-maqra-saat-lomba.spec.ts

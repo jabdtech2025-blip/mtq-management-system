@@ -29,6 +29,7 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { CompetitionStage, Question } from '../../types/mtq';
 import { AppModal } from '../common/AppModal';
+import { OnsiteMaqraForm } from '../penilaian/OnsiteMaqraForm';
 import { Badge, ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
 import { StatusPill } from '../ui/StatusPill';
@@ -119,6 +120,8 @@ export const BankSoalView: React.FC = () => {
     stageParticipations,
     addQuestionToParticipant,
     removeQuestionFromParticipant,
+    updateParticipantMaqra,
+    correctQuestionRange,
     commitLotteryDrawResults,
     drawLotteryServer,
     lotteryDrawLogs,
@@ -319,7 +322,19 @@ export const BankSoalView: React.FC = () => {
     return map;
   }, [assessments, currentTenant]);
   const editSheetCount = editingQuestion ? sheetsByQuestion.get(editingQuestion.id) || 0 : 0;
-  const rangeLocked = editSheetCount > 0;
+  const [correctingRange, setCorrectingRange] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const placementLocked = editSheetCount > 0;
+  const editingStageFinalized = Boolean(
+    editingQuestion &&
+      stages.some(
+        (st) =>
+          st.isFinalized &&
+          (st.id === editingQuestion.stageId ||
+            (st.name === editingQuestion.stageName && (!st.branchName || st.branchName === editingQuestion.branchName)))
+      )
+  );
+  const rangeLocked = placementLocked && !correctingRange;
 
   const assignedMaqraRows = useMemo(() => {
     interface MaqraRowItem {
@@ -417,6 +432,14 @@ export const BankSoalView: React.FC = () => {
       return matchesSearch && matchesBranch && matchesStage;
     });
   }, [participants, questions, searchQuery, selectedBranch, selectedStage]);
+  type AssignRow = (typeof assignedMaqraRows)[number];
+  const [editAssign, setEditAssign] = useState<AssignRow | null>(null);
+  const [addAssignOpen, setAddAssignOpen] = useState(false);
+  const [addAssignParticipant, setAddAssignParticipant] = useState('');
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [assignError, setAssignError] = useState('');
+  const sharedCountOf = (row: AssignRow) =>
+    new Set(assignedMaqraRows.filter((r) => r.questionId === row.questionId && r.participantId !== row.participantId).map((r) => r.participantId)).size;
 
   // Pages list for active preview question — derived from 114-surah 604-page Mushaf index when valid
   const previewPages = useMemo(() => {
@@ -648,6 +671,8 @@ export const BankSoalView: React.FC = () => {
       stageNamesForBranch(activeStages, defaultCabang)[0] || activeStages[0]?.name || 'Penyisihan';
 
     setEditingQuestion(null);
+    setCorrectingRange(false);
+    setCorrectionReason('');
     setFormCode(`MQ-TLW-${String(questions.length + 1).padStart(2, '0')}`);
     setFormTitle('Maqra Baru: QS. Maryam [19]: 1 - 15');
     setFormSurah('Maryam');
@@ -685,6 +710,8 @@ export const BankSoalView: React.FC = () => {
     });
 
     setEditingQuestion(q);
+    setCorrectingRange(false);
+    setCorrectionReason('');
     setFormCode(q.code);
     setFormTitle(q.title);
     setFormSurah(resolvedSurah?.nameLatin || q.surahName);
@@ -761,6 +788,42 @@ export const BankSoalView: React.FC = () => {
     const pageNums: number[] = [];
     for (let p = startP; p <= endP; p++) {
       pageNums.push(p);
+    }
+
+    // v1.6.1: koreksi rentang maqra yang sudah dinilai (alasan wajib, tercatat di Log Aktivitas)
+    if (editingQuestion && placementLocked && correctingRange) {
+      if (correctionReason.trim().length < 5) {
+        setFormError('Alasan koreksi wajib diisi (minimal 5 huruf).');
+        return;
+      }
+      const rangeChanged =
+        Number(formSurahNum) !== editingQuestion.surahNumber ||
+        Number(formStartAyah) !== editingQuestion.startAyah ||
+        Number(formEndAyah) !== editingQuestion.endAyah ||
+        startP !== (editingQuestion.pageStart || editingQuestion.pageNumber) ||
+        endP !== (editingQuestion.pageEnd || editingQuestion.pageNumber);
+      setIsSavingQuestion(true);
+      if (rangeChanged) {
+        const corr = await correctQuestionRange(
+          editingQuestion.id,
+          { surahNumber: Number(formSurahNum), surahName: formSurah, startAyah: Number(formStartAyah), endAyah: Number(formEndAyah), pageStart: startP, pageEnd: endP },
+          correctionReason
+        );
+        if (!corr.success) {
+          setIsSavingQuestion(false);
+          setFormError(corr.message);
+          return;
+        }
+      }
+      const res = await updateQuestion(editingQuestion.id, { code: formCode.toUpperCase(), title: formTitle, description: formDesc });
+      setIsSavingQuestion(false);
+      if (res && !res.success) {
+        setFormError(`Gagal menyimpan: ${plainErrorMessage(res.message)}`);
+        return;
+      }
+      setFeedbackMessage({ type: 'success', text: `Soal ${formCode.toUpperCase()} berhasil dikoreksi.` });
+      setIsAddModalOpen(false);
+      return;
     }
 
     if (!formStage) {
@@ -1417,6 +1480,13 @@ export const BankSoalView: React.FC = () => {
 
       {/* Tab 2: Penetapan Soal Table (Satu Maqra Satu Baris) */}
       {activeTab === 'penetapan_soal' && (
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setAddAssignOpen(true)} className={ui.btnSecondary} data-testid="assign-add">
+            <Plus className="w-4 h-4" /> Tambah Maqra Peserta
+          </button>
+        </div>
+      )}
+      {activeTab === 'penetapan_soal' && (
         <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           {/* Ponsel: kartu per penetapan */}
           <div className="md:hidden divide-y divide-slate-100" data-testid="penetapan-mobile-cards">
@@ -1447,6 +1517,15 @@ export const BankSoalView: React.FC = () => {
                         <Eye className="w-4 h-4" />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setEditAssign(row)}
+                      className={`${ui.iconBtn} !w-10 !h-10`}
+                      title="Ubah maqra peserta ini"
+                      aria-label="Ubah maqra peserta ini"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -1525,6 +1604,16 @@ export const BankSoalView: React.FC = () => {
                               <Eye className="w-4 h-4" />
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setEditAssign(row)}
+                            className={ui.iconBtn}
+                            title="Ubah maqra peserta ini"
+                            aria-label="Ubah maqra peserta ini"
+                            data-testid="assign-edit"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -2688,10 +2777,38 @@ export const BankSoalView: React.FC = () => {
               )}
 
               {rangeLocked && (
-                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600" data-testid="maqra-range-locked">
-                  <Lock className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />
-                  Rentang ayat &amp; halaman terkunci karena maqra ini sudah dipakai <b>{editSheetCount} lembar penilaian</b>. Kode,
-                  judul, dan catatan tetap bisa diubah.
+                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center gap-2" data-testid="maqra-range-locked">
+                  <span className="flex-1">
+                    <Lock className="inline w-3.5 h-3.5 -mt-0.5 mr-1" />
+                    Rentang ayat &amp; halaman terkunci karena maqra ini sudah dipakai <b>{editSheetCount} lembar penilaian</b>.
+                  </span>
+                  {!editingStageFinalized && (
+                    <button type="button" className={ui.btnSecondary} onClick={() => setCorrectingRange(true)} data-testid="maqra-correct-range">
+                      Koreksi Rentang
+                    </button>
+                  )}
+                </div>
+              )}
+              {placementLocked && correctingRange && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 space-y-2" data-testid="maqra-correction">
+                  <p className="text-xs text-amber-900">
+                    Maqra ini sudah dipakai <b>{editSheetCount} lembar penilaian</b>. Rentang baru langsung terlihat di lembar hakim dan
+                    layar Live. Nilai dan catatan kesalahan yang sudah ada tidak berubah. Koreksi tercatat di Log Aktivitas.
+                  </p>
+                  <label className="block">
+                    <span className={ui.label}>
+                      Alasan koreksi <span className={ui.required}>*</span>
+                    </span>
+                    <textarea
+                      value={correctionReason}
+                      onChange={(e) => setCorrectionReason(e.target.value)}
+                      rows={2}
+                      maxLength={300}
+                      placeholder="mis. Salah ketik ayat selesai, seharusnya 17"
+                      className={ui.input}
+                      data-testid="maqra-correction-reason"
+                    />
+                  </label>
                 </div>
               )}
 
@@ -2719,7 +2836,7 @@ export const BankSoalView: React.FC = () => {
                     value={formBranchName}
                     onChange={(e) => setFormBranchName(e.target.value)}
                     required
-                    disabled={rangeLocked}
+                    disabled={placementLocked}
                     aria-label="Cabang"
                     className={ui.input}
                   >
@@ -2737,7 +2854,7 @@ export const BankSoalView: React.FC = () => {
                   <span className={ui.label}>
                     Babak <span className={ui.required}>*</span>
                   </span>
-                  <select value={formStage} onChange={(e) => setFormStage(e.target.value)} disabled={rangeLocked} aria-label="Babak" className={ui.input}>
+                  <select value={formStage} onChange={(e) => setFormStage(e.target.value)} disabled={placementLocked} aria-label="Babak" className={ui.input}>
                     {formStageOptions.length === 0 && <option value="">Cabang ini belum punya babak</option>}
                     {formStageOptions.map((name) => (
                       <option key={name} value={name}>
@@ -3227,6 +3344,114 @@ export const BankSoalView: React.FC = () => {
         confirmLabel="Ya, Hapus Maqra"
         variant="danger"
       />
+      <AppModal
+        isOpen={Boolean(editAssign)}
+        onClose={() => {
+          if (assignBusy) return;
+          setEditAssign(null);
+          setAssignError('');
+        }}
+        title="Ubah Maqra Peserta"
+        subtitle={editAssign ? `${editAssign.participantNo ? `#${editAssign.participantNo} ` : ''}${editAssign.participantName} · ${editAssign.stageName}` : undefined}
+      >
+        {editAssign && (
+          <OnsiteMaqraForm
+            submitLabel="Simpan Perubahan"
+            initial={
+              editAssign.questionObj
+                ? { surahNumber: editAssign.questionObj.surahNumber, startAyah: editAssign.questionObj.startAyah, endAyah: editAssign.questionObj.endAyah }
+                : undefined
+            }
+            reasonRequired
+            sharedWith={sharedCountOf(editAssign)}
+            busy={assignBusy}
+            error={assignError}
+            onSubmit={async (v, meta) => {
+              setAssignBusy(true);
+              setAssignError('');
+              const res = await updateParticipantMaqra({
+                participantId: editAssign.participantId,
+                stageName: editAssign.stageName,
+                action: 'change',
+                questionId: editAssign.questionId,
+                range: { surahNumber: v.surahNumber, surahName: v.surahName, startAyah: v.startAyah, endAyah: v.endAyah, pageStart: v.pageStart, pageEnd: v.pageEnd },
+                scope: meta.scope,
+                reason: meta.reason
+              });
+              setAssignBusy(false);
+              if (!res.success) {
+                setAssignError(res.message);
+                return;
+              }
+              setFeedbackMessage({ type: 'success', text: res.message });
+              setEditAssign(null);
+            }}
+            onCancel={() => {
+              setEditAssign(null);
+              setAssignError('');
+            }}
+          />
+        )}
+      </AppModal>
+      <AppModal
+        isOpen={addAssignOpen}
+        onClose={() => {
+          if (assignBusy) return;
+          setAddAssignOpen(false);
+          setAssignError('');
+        }}
+        title="Tambah Maqra Peserta"
+        subtitle="Maqra baru untuk satu peserta, langsung tersimpan di Bank Soal."
+      >
+        <div className="space-y-3">
+          <label className="block">
+            <span className={ui.label}>Peserta</span>
+            <select value={addAssignParticipant} onChange={(e) => setAddAssignParticipant(e.target.value)} className={ui.input} data-testid="assign-add-participant">
+              <option value="">Pilih peserta</option>
+              {participants
+                .filter((p) => selectedBranch === 'Semua Cabang' || p.branchName === selectedBranch)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.lotteryNumber ? `#${p.lotteryNumber} ` : ''}
+                    {p.name} · {p.branchName} · {p.stageName}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <OnsiteMaqraForm
+            submitLabel="Tambah Maqra"
+            busy={assignBusy}
+            error={assignError}
+            onSubmit={async (v) => {
+              const p = participants.find((x) => x.id === addAssignParticipant);
+              if (!p) {
+                setAssignError('Pilih peserta terlebih dahulu.');
+                return;
+              }
+              setAssignBusy(true);
+              setAssignError('');
+              const res = await updateParticipantMaqra({
+                participantId: p.id,
+                stageName: p.stageName,
+                action: 'add',
+                range: { surahNumber: v.surahNumber, surahName: v.surahName, startAyah: v.startAyah, endAyah: v.endAyah, pageStart: v.pageStart, pageEnd: v.pageEnd }
+              });
+              setAssignBusy(false);
+              if (!res.success) {
+                setAssignError(res.message);
+                return;
+              }
+              setFeedbackMessage({ type: 'success', text: res.message });
+              setAddAssignOpen(false);
+              setAddAssignParticipant('');
+            }}
+            onCancel={() => {
+              setAddAssignOpen(false);
+              setAssignError('');
+            }}
+          />
+        </div>
+      </AppModal>
     </div>
   );
 };

@@ -7,8 +7,8 @@ test.describe('E2E v1.5.2: Layar pembuka Live & Aturan Cabang opsional', () => {
   });
 
   test('01. Sesi Live: layar pembuka tampil lebih dulu, pesan jeda, lalu pindah ke peserta (tanpa Muat ulang & sembunyikan nama)', async ({ page }) => {
-    await page.getByRole('button', { name: /Sesi Live Scoring/ }).first().click();
-    await expect(page.getByRole('heading', { name: 'Sesi Live Scoring' })).toBeVisible();
+    await page.getByRole('button', { name: /Live Publik/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'Live Publik' })).toBeVisible();
     await expect(page.getByTestId('live-hide-names')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Muat ulang/ })).toHaveCount(0);
 

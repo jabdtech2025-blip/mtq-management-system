@@ -150,14 +150,14 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
 
   const sessionNav =
     sessions.length > 1 ? (
-      <nav className="flex flex-wrap justify-end gap-2" aria-label="Pilih sesi">
+      <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Pilih sesi">
         {sessions.map((s) => (
           <button
             key={s.id}
             type="button"
             aria-pressed={selected?.id === s.id}
             onClick={() => chooseSession(s.stageId)}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${
+            className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${
               selected?.id === s.id
                 ? 'bg-emerald-200 border-emerald-200 text-emerald-950'
                 : 'border-emerald-200/40 text-emerald-50 hover:bg-white/10'

@@ -80,6 +80,8 @@ export interface AssignedMaqraItem {
 
 export interface StageParticipation {
   id: string;
+  /** Naik setiap kali maqra peserta ditambah/diubah/dihapus (v1.6.1) */
+  maqraRevision?: number;
   tenantId: string;
   participantId: string;
   stageId: string;
@@ -485,6 +487,8 @@ export interface AuditLogItem {
   summary: string;
   reason?: string;
   outcome: 'Success' | 'Failed' | 'Warning';
+  /** Data tambahan dari database (mis. sudah dinilai, hasil undian) */
+  metadata?: Record<string, unknown>;
 }
 
 export interface SiteSettings {

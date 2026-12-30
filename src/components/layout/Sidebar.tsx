@@ -1,3 +1,4 @@
+import { useReviewNotes } from '../activityLog/ReviewNotes';
 import React, { useEffect, useState } from 'react';
 import { registrationTitleOf } from '../../utils/groupLabel';
 import {
@@ -27,6 +28,22 @@ export interface NavGroup {
   groupLabel: string;
   items: { id: ViewType; label: string; icon: React.ReactNode }[];
 }
+
+/** Badge angka di menu Log Aktivitas: catatan untuk ditinjau yang belum dicek. */
+const ReviewBadge: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
+  const { open } = useReviewNotes();
+  if (open.length === 0) return null;
+  const label = open.length > 9 ? '9+' : String(open.length);
+  return collapsed ? (
+    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-sky-600 text-white text-[10px] font-bold leading-4 text-center" data-testid="review-badge">
+      {label}
+    </span>
+  ) : (
+    <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-sky-600 text-white text-[11px] font-bold leading-5 text-center" data-testid="review-badge" aria-label={`${open.length} catatan untuk ditinjau`}>
+      {label}
+    </span>
+  );
+};
 
 export const Sidebar: React.FC = () => {
   const {
@@ -169,7 +186,7 @@ export const Sidebar: React.FC = () => {
         },
         {
           id: 'live_scoring',
-          label: 'Sesi Live Scoring',
+          label: 'Live Publik',
           icon: <Radio className="w-4 h-4 shrink-0" />
         }
       ]
@@ -354,10 +371,12 @@ export const Sidebar: React.FC = () => {
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
                     }`}
                   >
-                    <span className={isActive ? activeIconClass : 'text-slate-500'}>
+                    <span className={`${isActive ? activeIconClass : 'text-slate-500'} ${item.id === 'log_aktivitas' ? 'relative' : ''}`}>
                       {item.icon}
+                      {item.id === 'log_aktivitas' && collapsed && <ReviewBadge collapsed />}
                     </span>
                     {!collapsed && <span className="truncate">{item.label}</span>}
+                    {!collapsed && item.id === 'log_aktivitas' && <ReviewBadge collapsed={false} />}
                   </button>
                 );
               })}

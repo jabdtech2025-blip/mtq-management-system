@@ -1067,7 +1067,7 @@ export const supabaseDataService = {
       fetchAllRows(() => client.from('judge_assignments').select('*, profiles(name)').eq('tenant_id', tenantUuid).order('id', { ascending: true })),
       fetchAssessmentsForWorkspace(client, tenantUuid),
       fetchSnapshotsForWorkspace(client, tenantUuid),
-      client.from('audit_logs').select('*').eq('tenant_id', tenantUuid).order('created_at', { ascending: false }).limit(50)
+      client.from('audit_logs').select('*').eq('tenant_id', tenantUuid).order('created_at', { ascending: false }).limit(150)
     ]);
 
     const queryChecks: Array<{ name: string; error: { message?: string } | null }> = [
@@ -1422,7 +1422,8 @@ export const supabaseDataService = {
         championTitle: sp.champion_title ? String(sp.champion_title) : undefined,
         isQualified: Boolean(sp.is_qualified),
         qualificationReason: sp.qualification_reason ? String(sp.qualification_reason) : undefined,
-        finalizedAt: sp.finalized_at ? String(sp.finalized_at) : undefined
+        finalizedAt: sp.finalized_at ? String(sp.finalized_at) : undefined,
+        maqraRevision: sp.maqra_revision !== null && sp.maqra_revision !== undefined ? Number(sp.maqra_revision) : undefined
       };
     });
 
@@ -1746,7 +1747,8 @@ export const supabaseDataService = {
       tenantName: activeTenantObj?.name || 'Tenant Aktif',
       summary: String(al.summary || ''),
       reason: al.reason ? String(al.reason) : undefined,
-      outcome: ((al.outcome as string) || 'Success') as 'Success' | 'Failed' | 'Warning'
+      outcome: ((al.outcome as string) || 'Success') as 'Success' | 'Failed' | 'Warning',
+      metadata: al.metadata && typeof al.metadata === 'object' ? (al.metadata as Record<string, unknown>) : undefined
     }));
 
     let lotteryDrawLogs: LotteryDrawLogItem[] = [];
@@ -2108,11 +2110,89 @@ export const supabaseDataService = {
   },
 
   /** Pengumuman juara di layar Live (RPC live_session_announce). */
+  /**
+   * v1.6.1: tambah / ubah / hapus maqra satu peserta (admin atau hakim yang bertugas).
+   * Hak akses, alasan, kunci setelah disahkan, dan audit diperiksa di database.
+   */
+  async participantMaqraUpdate(params: {
+    stageParticipationId: string;
+    action: 'add' | 'change' | 'remove';
+    assignedMaqraId?: string;
+    range?: { surahNumber: number; surahName: string; startAyah: number; endAyah: number; pageStart: number; pageEnd: number };
+    scope?: 'one' | 'all';
+    reason?: string;
+  }): Promise<{ success: boolean; message?: string }> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) return { success: false, message: 'Perubahan maqra membutuhkan koneksi database.' };
+    if (!isValidUuid(params.stageParticipationId)) return { success: false, message: 'Peserta tidak valid.' };
+    if (params.action !== 'add' && (!params.assignedMaqraId || !isValidUuid(params.assignedMaqraId))) {
+      return { success: false, message: 'Maqra peserta tidak ditemukan. Muat ulang halaman lalu coba lagi.' };
+    }
+    const r = params.range;
+    const { error } = await client.rpc('participant_maqra_update', {
+      p_stage_participation_id: params.stageParticipationId,
+      p_action: params.action,
+      p_assigned_maqra_id: params.assignedMaqraId || null,
+      p_surah_number: r ? r.surahNumber : null,
+      p_surah_name: r ? r.surahName : null,
+      p_start_ayah: r ? r.startAyah : null,
+      p_end_ayah: r ? r.endAyah : null,
+      p_page_start: r ? r.pageStart : null,
+      p_page_end: r ? r.pageEnd : null,
+      p_scope: params.scope || 'one',
+      p_reason: params.reason?.trim() || null
+    });
+    if (error) {
+      const missing = /participant_maqra_update/i.test(error.message) && /find|exist|schema cache/i.test(error.message);
+      return {
+        success: false,
+        message: missing
+          ? 'Fungsi maqra di database belum diperbarui. Jalankan migrasi 20261230_v161.sql di SQL Editor Supabase.'
+          : error.message.replace(/^MAQRA_[A-Z_]+:\s*/, '')
+      };
+    }
+    return { success: true };
+  },
+
+  /** v1.6.1: koreksi rentang soal di Bank Soal (admin), berlaku untuk semua peserta yang memakainya. */
+  async questionCorrectRange(params: {
+    questionId: string;
+    range: { surahNumber: number; surahName: string; startAyah: number; endAyah: number; pageStart: number; pageEnd: number };
+    reason: string;
+  }): Promise<{ success: boolean; message?: string }> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) return { success: false, message: 'Koreksi soal membutuhkan koneksi database.' };
+    if (!isValidUuid(params.questionId)) return { success: false, message: 'Soal tidak valid.' };
+    const r = params.range;
+    const { error } = await client.rpc('question_correct_range', {
+      p_question_id: params.questionId,
+      p_surah_number: r.surahNumber,
+      p_surah_name: r.surahName,
+      p_start_ayah: r.startAyah,
+      p_end_ayah: r.endAyah,
+      p_page_start: r.pageStart,
+      p_page_end: r.pageEnd,
+      p_reason: params.reason.trim()
+    });
+    if (error) {
+      const missing = /question_correct_range/i.test(error.message) && /find|exist|schema cache/i.test(error.message);
+      return {
+        success: false,
+        message: missing
+          ? 'Fungsi koreksi soal di database belum diperbarui. Jalankan migrasi 20261230_v161.sql di SQL Editor Supabase.'
+          : error.message.replace(/^MAQRA_[A-Z_]+:\s*/, '')
+      };
+    }
+    return { success: true };
+  },
+
   async liveSessionAnnounce(params: {
     stageId: string;
-    action: 'show' | 'next' | 'all' | 'options';
+    action: 'show' | 'reveal' | 'hide' | 'options';
     showScore?: boolean | null;
     showOrigin?: boolean | null;
+    /** Peringkat juara untuk action reveal / hide */
+    rank?: number;
   }): Promise<{ success: boolean; message?: string; session?: LiveSessionRow }> {
     const client = getActiveClient();
     if (!this.isLive() || !client) {
@@ -2123,14 +2203,17 @@ export const supabaseDataService = {
       p_stage_id: params.stageId,
       p_action: params.action,
       p_show_score: params.showScore ?? null,
-      p_show_origin: params.showOrigin ?? null
+      p_show_origin: params.showOrigin ?? null,
+      // Hanya untuk tampil/sembunyi per juara, agar perintah lain tetap jalan di database v1.6.0
+      ...(params.rank !== undefined ? { p_rank: params.rank } : {})
     });
     if (error) {
       const missing = /live_session_announce/i.test(error.message) && /find|exist|schema cache/i.test(error.message);
+      const oldDb = /LIVE_INVALID_ACTION/.test(error.message) && (params.action === 'reveal' || params.action === 'hide');
       return {
         success: false,
-        message: missing
-          ? 'Fungsi pengumuman juara belum ada di database. Jalankan migrasi 20261225_v160.sql di SQL Editor Supabase.'
+        message: missing || oldDb
+          ? 'Fungsi pengumuman juara di database belum diperbarui. Jalankan migrasi 20261230_v161.sql di SQL Editor Supabase.'
           : error.message.replace(/^LIVE_[A-Z_]+:\s*/, '')
       };
     }

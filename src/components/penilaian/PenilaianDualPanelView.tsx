@@ -46,6 +46,7 @@ import {
   prefetchMushafPages
 } from '../../services/mushafSource';
 import { ui } from '../ui/formStyles';
+import { OnsiteMaqraForm, type OnsiteMaqraValue } from './OnsiteMaqraForm';
 import { decideMushafSwipe, mushafKeyToPageTurn, turnMushafPage, type MushafPageTurn } from '../../utils/mushafPageTurn';
 
 /** Label maqra lengkap: "QS. At-Taghabun (64): 1–9 · Hal. 556" */
@@ -88,7 +89,9 @@ export const PenilaianDualPanelView: React.FC = () => {
     toggleSidebar,
     judgeAssignments,
     getActiveRubricForBranch,
-    stages
+    stages,
+    questions,
+    updateParticipantMaqra
   } = useMtq();
   // Nomor undian yang tampil = hasil undian babak (bila sudah diundi)
   const participants = useMemo(
@@ -281,6 +284,56 @@ export const PenilaianDualPanelView: React.FC = () => {
   }, [currentParticipant?.id, activeJudgeId, activeStageName, activeQuestionId, assessments, isDrawing, getJudgeAssessment]);
 
   // Handler to switch question
+  // v1.6.1: hakim hanya dapat menambah maqra; ubah & hapus dilakukan admin di Bank Soal & Maqra
+  const [maqraEdit, setMaqraEdit] = useState<null | 'add'>(null);
+  const ownMaqraChangeRef = useRef(false);
+  const [maqraNotice, setMaqraNotice] = useState(false);
+  const maqraSignature = participantAssignedQuestions
+    .map((q) => `${q.questionId}:${q.surahNumber ?? ''}:${q.startAyah ?? ''}:${q.endAyah ?? ''}`)
+    .join('|');
+  const lastMaqraSigRef = useRef<{ pid: string; sig: string } | null>(null);
+  useEffect(() => {
+    const pid = currentParticipant?.id || '';
+    const prev = lastMaqraSigRef.current;
+    lastMaqraSigRef.current = { pid, sig: maqraSignature };
+    if (!prev || prev.pid !== pid || prev.sig === maqraSignature) return;
+    if (ownMaqraChangeRef.current) {
+      ownMaqraChangeRef.current = false;
+      return;
+    }
+    // Maqra peserta ini diubah dari perangkat lain (hakim lain atau admin)
+    setMaqraNotice(true);
+    const t = setTimeout(() => setMaqraNotice(false), 8000);
+    return () => clearTimeout(t);
+  }, [currentParticipant?.id, maqraSignature]);
+  const [maqraBusy, setMaqraBusy] = useState(false);
+  const [maqraError, setMaqraError] = useState('');
+  const closeMaqraEdit = () => {
+    if (maqraBusy) return;
+    setMaqraEdit(null);
+    setMaqraError('');
+  };
+  const saveParticipantMaqra = async (value: OnsiteMaqraValue) => {
+    if (!currentParticipant) return false;
+    setMaqraBusy(true);
+    setMaqraError('');
+    ownMaqraChangeRef.current = true;
+    const res = await updateParticipantMaqra({
+      participantId: currentParticipant.id,
+      stageName: activeStageName,
+      action: 'add',
+      range: { surahNumber: value.surahNumber, surahName: value.surahName, startAyah: value.startAyah, endAyah: value.endAyah, pageStart: value.pageStart, pageEnd: value.pageEnd }
+    });
+    setMaqraBusy(false);
+    if (!res.success) {
+      ownMaqraChangeRef.current = false;
+      setMaqraError(res.message);
+      return false;
+    }
+    setMaqraEdit(null);
+    return true;
+  };
+
   const handleSelectQuestion = (qId: string) => {
     setActiveQuestionId(qId);
     const q = participantAssignedQuestions.find((item: AssignedMaqraItem) => item.questionId === qId);
@@ -512,6 +565,8 @@ export const PenilaianDualPanelView: React.FC = () => {
     });
   }, [judgeAssignments, activeJudgeId, activeStageName, activeStage, currentParticipant]);
   const currentJudgeAssignment = activeJudgeAssignments[0] || null;
+  // v1.6.1: hakim yang bertugas di babak ini boleh menetapkan/mengubah maqra peserta sampai babak disahkan
+  const canJudgeSetMaqra = !isAdminMode && !activeStage?.isFinalized && activeJudgeAssignments.length > 0;
 
   // Pencegahan di sumbernya: hakim hanya boleh mengisi lembar bila ditugaskan dan babak belum disahkan
   const judgeLockReason: string | null = (() => {
@@ -1000,7 +1055,22 @@ export const PenilaianDualPanelView: React.FC = () => {
               }}
               className="relative shrink-0 mx-auto select-none transition-[width] duration-150"
             >
-              {participantAssignedQuestions.length === 0 && (
+              {participantAssignedQuestions.length === 0 && canJudgeSetMaqra && (
+                <div className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center bg-white z-30 p-5 min-h-[420px]" data-testid="onsite-maqra-panel">
+                  <div className="w-full max-w-sm">
+                    <h4 className="text-sm font-bold text-slate-900">Tetapkan Maqra</h4>
+                    <p className="text-xs text-slate-500 mt-0.5 mb-4">
+                      {currentParticipant?.name} · Babak {activeStageName}. Maqra langsung terlihat oleh hakim lain dan layar Live.
+                    </p>
+                    <OnsiteMaqraForm
+                      busy={maqraBusy}
+                      error={maqraEdit === null ? maqraError : ''}
+                      onSubmit={(v) => void saveParticipantMaqra(v)}
+                    />
+                  </div>
+                </div>
+              )}
+              {participantAssignedQuestions.length === 0 && !canJudgeSetMaqra && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-white z-30 p-6 text-center min-h-[420px]">
                   <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 mb-3">
                     <AlertTriangle className="w-6 h-6" />
@@ -1011,13 +1081,15 @@ export const PenilaianDualPanelView: React.FC = () => {
                   <p className="text-xs text-slate-500 max-w-sm mb-4">
                     Peserta {currentParticipant?.name} ({currentParticipant?.participantId}) belum memiliki maqra yang ditetapkan pada Babak {activeStageName}. Silakan tetapkan soal di menu Bank Soal & Maqra terlebih dahulu.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentView('bank_soal')}
-                    className={ui.btnPrimary}
-                  >
-                    <span>Buka Bank Soal & Maqra</span>
-                  </button>
+                  {isAdminMode && (
+                    <button
+                      type="button"
+                      onClick={() => setCurrentView('bank_soal')}
+                      className={ui.btnPrimary}
+                    >
+                      <span>Buka Bank Soal & Maqra</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -1137,13 +1209,19 @@ export const PenilaianDualPanelView: React.FC = () => {
           }`}
         >
           <div className="p-4 space-y-4">
-            {participantAssignedQuestions.length === 0 && (
+            {participantAssignedQuestions.length === 0 && !canJudgeSetMaqra && (
               <div className="p-3.5 bg-amber-50 rounded-lg border border-amber-200 text-center">
                 <AlertTriangle className="w-5 h-5 text-amber-700 mx-auto mb-1.5" />
                 <p className="text-xs font-bold text-amber-900">Maqra Belum Ditetapkan</p>
                 <p className="text-xs text-amber-700 mt-0.5">
                   Peserta belum memiliki maqra yang ditetapkan pada Babak {activeStageName}. Penilaian tidak dapat dilakukan.
                 </p>
+              </div>
+            )}
+
+            {maqraNotice && (
+              <div className="p-2.5 rounded-md bg-sky-50 border border-sky-200 text-xs text-sky-900" role="status" data-testid="maqra-changed-notice">
+                Maqra peserta ini baru saja diperbarui.
               </div>
             )}
 
@@ -1181,11 +1259,18 @@ export const PenilaianDualPanelView: React.FC = () => {
                 {activeStageName}
               </p>
               <div className="mt-2.5 pt-2 border-t border-emerald-700/50 text-xs" data-testid="scoring-maqra-package">
-                <span className="text-emerald-200 font-medium block mb-1.5">
-                  {participantAssignedQuestions.length > 1
-                    ? `Paket Maqra (${participantAssignedQuestions.length}) — pilih soal aktif:`
-                    : 'Paket Maqra:'}
-                </span>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-emerald-200 font-medium">
+                    {participantAssignedQuestions.length > 1
+                      ? `Paket Maqra (${participantAssignedQuestions.length}) — pilih soal aktif:`
+                      : 'Paket Maqra:'}
+                  </span>
+                  {canJudgeSetMaqra && participantAssignedQuestions.length > 0 && (
+                    <span className="flex shrink-0 gap-1" data-testid="maqra-actions">
+                      <button type="button" data-testid="maqra-add" onClick={() => setMaqraEdit('add')} className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 font-semibold text-white">+ Tambah</button>
+                    </span>
+                  )}
+                </div>
                 {participantAssignedQuestions.length === 0 ? (
                   <span className="text-white font-semibold">{currentParticipant.assignedMaqra || 'Belum Ditetapkan'}</span>
                 ) : participantAssignedQuestions.length === 1 ? (
@@ -1415,7 +1500,9 @@ export const PenilaianDualPanelView: React.FC = () => {
                   Maqra Belum Ditetapkan
                 </p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tetapkan soal terlebih dahulu untuk memulai penilaian.
+                  {canJudgeSetMaqra
+                    ? 'Tetapkan maqra di panel mushaf untuk memulai penilaian.'
+                    : 'Tetapkan soal terlebih dahulu untuk memulai penilaian.'}
                 </p>
               </div>
             ) : (
@@ -1557,6 +1644,20 @@ export const PenilaianDualPanelView: React.FC = () => {
         cancelLabel="Batal"
         variant="danger"
       />
+      <Modal
+        isOpen={maqraEdit === 'add'}
+        onClose={closeMaqraEdit}
+        title="Tambah Maqra"
+        subtitle={currentParticipant ? `${currentParticipant.name} · Babak ${activeStageName}` : undefined}
+      >
+        <OnsiteMaqraForm
+          submitLabel="Tambah Maqra"
+          busy={maqraBusy}
+          error={maqraError}
+          onSubmit={(v) => void saveParticipantMaqra(v)}
+          onCancel={closeMaqraEdit}
+        />
+      </Modal>
     </div>
   );
 };

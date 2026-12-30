@@ -70,7 +70,7 @@ test.describe('E2E: Landing Page Publik', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Panduan Penggunaan' })).toBeVisible();
     await page.getByRole('link', { name: /Panduan Dewan Hakim/i }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Panduan Dewan Hakim' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Mencatat kesalahan/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Kategori kesalahan/i })).toBeVisible();
 
     await page.goto('/privasi');
     await expect(page.getByRole('heading', { level: 1, name: 'Kebijakan Privasi' })).toBeVisible();

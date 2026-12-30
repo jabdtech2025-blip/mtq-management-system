@@ -116,33 +116,33 @@ export function normalizeLiveAnnouncement(raw: unknown): LiveAnnouncement | null
 
 /**
  * Pengumuman juara di perangkat (Mode Demo), aturan sama dengan database:
- * juara dibuka dari peringkat terakhir; yang belum dibuka tanpa nama.
+ * juara tampil per peringkat yang dipilih panitia; yang belum tampil tanpa nama.
  */
 export function buildLocalAnnouncement(
   winners: Array<{ rank: number; name: string; origin?: string | null; score?: number | null }>,
-  revealed: number,
+  revealedRanks: number[],
   showScore: boolean,
   showOrigin: boolean
 ): LiveAnnouncement {
   const sorted = winners.slice().sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'id'));
-  const total = sorted.length;
-  const open = Math.min(Math.max(revealed, 0), total);
+  const open = new Set(revealedRanks);
+  const list: LiveAnnouncementWinner[] = sorted.map((w) =>
+    open.has(w.rank)
+      ? {
+          rank: w.rank,
+          revealed: true,
+          name: w.name,
+          origin: showOrigin ? w.origin ?? null : null,
+          score: showScore && typeof w.score === 'number' ? Math.round(w.score * 100) / 100 : null
+        }
+      : { rank: w.rank, revealed: false }
+  );
   return {
-    total,
-    revealed: open,
+    total: sorted.length,
+    revealed: list.filter((w) => w.revealed).length,
     showScore,
     showOrigin,
-    winners: sorted.map((w, i) =>
-      i + 1 > total - open
-        ? {
-            rank: w.rank,
-            revealed: true,
-            name: w.name,
-            origin: showOrigin ? w.origin ?? null : null,
-            score: showScore && typeof w.score === 'number' ? Math.round(w.score * 100) / 100 : null
-          }
-        : { rank: w.rank, revealed: false }
-    )
+    winners: list
   };
 }
 

@@ -606,6 +606,7 @@ export async function runSupabaseTests(): Promise<{
   );
   const v152Sql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261224_v152.sql'), 'utf-8');
   const v160Sql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261225_v160.sql'), 'utf-8');
+  const v161Sql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261230_v161.sql'), 'utf-8');
   const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8');
 
   // 36. Honest connection state & schema_missing detection
@@ -742,6 +743,7 @@ export async function runSupabaseTests(): Promise<{
       await pg.exec(revisions20261222Sql);
       await pg.exec(v152Sql);
       await pg.exec(v160Sql);
+      await pg.exec(v161Sql);
       // Data uji lama menyisipkan stage_participations langsung (sebagai superuser) ke babak-babak acak.
       // Flag sesi ini mengizinkan setup tersebut; tes K1 mematikannya secara eksplisit.
       await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
@@ -4032,6 +4034,7 @@ export async function runSupabaseTests(): Promise<{
       await asSuper(revisions20261222Sql);
       await asSuper(v152Sql);
       await asSuper(v160Sql);
+      await asSuper(v161Sql);
     } catch (e: any) {
       t7RerunOk = false;
       t7RerunError = String(e?.message || e);
@@ -4715,8 +4718,8 @@ export async function runSupabaseTests(): Promise<{
       for (const [no, nm] of [['21', 'Juara Satu'], ['22', 'Juara Dua'], ['23', 'Juara Tiga'], ['24', 'Finalis Empat']] as const) {
         anSp.push((await makeEntrant(anStage, no, nm)).spId);
       }
-      const an = (action: string, score: boolean | null = null, origin: boolean | null = null) =>
-        runAs(igAdminId, `SELECT live_session_announce('${anStage}'::uuid, '${action}', ${score === null ? 'NULL' : score}, ${origin === null ? 'NULL' : origin}) AS r`);
+      const an = (action: string, score: boolean | null = null, origin: boolean | null = null, rank: number | null = null) =>
+        runAs(igAdminId, `SELECT live_session_announce('${anStage}'::uuid, '${action}', ${score === null ? 'NULL' : score}, ${origin === null ? 'NULL' : origin}, ${rank === null ? 'NULL' : rank}) AS r`);
       await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'start') AS r`);
       const anBefore = await an('show');
       // Simulasi pengesahan babak final: peringkat & juara 1–3
@@ -4730,29 +4733,39 @@ export async function runSupabaseTests(): Promise<{
         UPDATE stages SET is_finalized = true, status = 'Selesai' WHERE id = '${anStage}';
         COMMIT;`);
       const anShow = await an('show');
-      const anNext = await an('next');
+      const anReveal3 = await an('reveal', null, null, 3);
       const anPublic = (await lvAnon(`SELECT get_live_sessions('${lvCode}') AS r`)).rows[0]?.r;
       const anPub = (anPublic?.sessions || []).find((x: any) => x.stage_id === anStage)?.display?.announcement;
       const anScore = await an('options', true, false);
-      const anAll = await an('all');
+      const anReveal1 = await an('reveal', null, null, 1);
+      const anHide3 = await an('hide', null, null, 3);
+      const anBadRank = await an('reveal', null, null, 4);
       const anHide = await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'hide_maqra') AS r`);
       const anBack = await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'participant') AS r`);
+      const anReenter = await an('show');
+      const anCompatNext = await an('next');
+      const anCompatAll = await an('all');
       const anAnon = await lvAnon(`SELECT live_session_announce('${anStage}'::uuid, 'all') AS r`);
       await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'stop') AS r`);
       const ann = (res: any) => res.rows?.[0]?.r?.display?.announcement;
+      const shown = (res: any) => (ann(res)?.winners || []).filter((w: any) => w.revealed).map((w: any) => w.rank).join(',');
       const pubJson = JSON.stringify(anPub || {});
       assert(
-        '97h4. v1.6.0 Pengumuman juara: hanya babak final yang disahkan; juara dibuka dari juara 3 ke 1 dan nama yang belum dibuka tidak dikirim ke publik; nilai/asal bisa diatur; tampilan lain menutup pengumuman',
+        '97h4. v1.6.1 Pengumuman juara: hanya babak final yang disahkan; juara tampil/sembunyi per peringkat dalam urutan bebas; nama yang belum tampil tidak dikirim ke publik; masuk ulang selalu tertutup; nilai/asal bisa diatur',
         !anBefore.ok && /LIVE_NO_CHAMPIONS/.test(anBefore.error || '') &&
           anShow.ok && ann(anShow)?.total === 3 && ann(anShow)?.revealed === 0 && ann(anShow)?.winners?.every((w: any) => w.revealed === false && !('name' in w)) &&
-          anNext.ok && ann(anNext)?.revealed === 1 && ann(anNext)?.winners?.[2]?.name === 'Juara Tiga' && ann(anNext)?.winners?.[2]?.score === null &&
+          anReveal3.ok && shown(anReveal3) === '3' && ann(anReveal3)?.winners?.[2]?.name === 'Juara Tiga' && ann(anReveal3)?.winners?.[2]?.score === null &&
           anPub?.revealed === 1 && !pubJson.includes('Juara Satu') && !pubJson.includes('Juara Dua') && pubJson.includes('Juara Tiga') &&
           anScore.ok && ann(anScore)?.show_score === true && ann(anScore)?.winners?.[2]?.score === 94.1 && ann(anScore)?.winners?.[2]?.origin === null &&
-          anAll.ok && ann(anAll)?.revealed === 3 && ann(anAll)?.winners?.[0]?.name === 'Juara Satu' && Number(ann(anAll)?.winners?.[0]?.score) === 96.4 &&
-          anHide.ok && ann(anHide)?.revealed === 3 &&
+          anReveal1.ok && shown(anReveal1) === '1,3' && Number(ann(anReveal1)?.winners?.[0]?.score) === 96.4 && !JSON.stringify(ann(anReveal1)).includes('Juara Dua') &&
+          anHide3.ok && shown(anHide3) === '1' && !JSON.stringify(ann(anHide3)).includes('Juara Tiga') &&
+          !anBadRank.ok && /LIVE_INVALID_RANK/.test(anBadRank.error || '') &&
+          anHide.ok && shown(anHide) === '1' &&
           anBack.ok && ann(anBack) === null && anBack.rows[0]?.r?.announce === false &&
+          anReenter.ok && shown(anReenter) === '' &&
+          anCompatNext.ok && shown(anCompatNext) === '3' && anCompatAll.ok && shown(anCompatAll) === '1,2,3' &&
           !anAnon.ok,
-        `before=${anBefore.error}; show=${anShow.error} ${JSON.stringify(ann(anShow))}; next=${JSON.stringify(ann(anNext))}; pub=${pubJson.slice(0, 300)}; score=${anScore.error} ${JSON.stringify(ann(anScore)?.winners?.[2])}; all=${anAll.error}; hide=${anHide.error} ${JSON.stringify(ann(anHide))?.slice(0, 80)}; back=${anBack.error}; anon=${anAnon.error}`
+        `before=${anBefore.error}; show=${anShow.error} ${JSON.stringify(ann(anShow))}; r3=${anReveal3.error} ${shown(anReveal3)}; pub=${pubJson.slice(0, 200)}; score=${anScore.error}; r1=${anReveal1.error} ${shown(anReveal1)}; h3=${anHide3.error} ${shown(anHide3)}; bad=${anBadRank.error}; hide=${anHide.error} ${shown(anHide)}; back=${anBack.error}; re=${shown(anReenter)}; next=${anCompatNext.error} ${shown(anCompatNext)}; all=${shown(anCompatAll)}; anon=${anAnon.error}`
       );
     }
 
@@ -4770,6 +4783,99 @@ export async function runSupabaseTests(): Promise<{
         '97h5. v1.6.0 Pengaturan cetak: admin menyimpan dan membaca penanda tangan; hakim dan publik tidak bisa membacanya',
         psSave.ok && psRead.rows[0]?.settings?.place === 'Purwokerto' && (psJudge.rows || []).length === 0 && (!psAnon.ok || (psAnon.rows || []).length === 0),
         `save=${psSave.error}; read=${JSON.stringify(psRead.rows)}; judge=${JSON.stringify(psJudge.rows)}; anon=${psAnon.error}`
+      );
+    }
+
+    // ---------- 97h6. v1.6.1: maqra peserta ditambah/diubah/dihapus saat lomba ----------
+    {
+      const q1 = async (sql: string) => (await pg.query<any>(sql)).rows?.[0] as any;
+      const mqStage = await makeStage('IG Maqra Saat Lomba', 9, 3);
+      await asSuper(`INSERT INTO judge_assignments (tenant_id, judge_profile_id, stage_id, branch_id, judge_field, status)
+        VALUES ('${tenantJabarId}', '${igJudgeAllId}', '${mqStage}', '${igBranchId}', 'Dewan Hakim', 'Aktif');`);
+      const m1 = await makeEntrant(mqStage, '31', 'Maqra Satu');
+      const m2 = await makeEntrant(mqStage, '32', 'Maqra Dua');
+      const m3 = await makeEntrant(mqStage, '33', 'Maqra Tiga');
+      await asSuper(`DELETE FROM assigned_maqras WHERE id = '${m3.amId}'; UPDATE stage_participations SET status = 'Maqra Belum Ditetapkan' WHERE id = '${m3.spId}';`);
+      // Soal yang juga dipakai babak yang sudah disahkan
+      const finStage = await makeStage('IG Maqra Sudah Sah', 8, 3);
+      const qX = generateUuid();
+      await asSuper(`INSERT INTO questions (id, tenant_id, code, title, surah_name, surah_number, start_ayah, end_ayah, page_number, page_start, page_end, branch_id, stage_id, status)
+        VALUES ('${qX}', '${tenantJabarId}', 'IG-QX', 'Soal X', 'Al-Mulk', 67, 1, 12, 562, 562, 562, '${igBranchId}', '${mqStage}', 'Aktif');`);
+      const f1 = await makeEntrant(finStage, '41', 'Sah Satu');
+      const m4 = await makeEntrant(mqStage, '34', 'Maqra Empat');
+      await asSuper(`UPDATE assigned_maqras SET question_id = '${qX}' WHERE id IN ('${f1.amId}', '${m4.amId}');
+        BEGIN; SELECT set_config('mtq.rpc_stage_finalize_active', 'true', true);
+        UPDATE stages SET is_finalized = true, status = 'Selesai' WHERE id = '${finStage}'; COMMIT;`);
+
+      type Rng = [number, string, number, number, number, number];
+      const call = (who: string, sp: string, action: string, am: string | null, r: Rng | null, scope = 'one', reason: string | null = null) =>
+        runAs(
+          who,
+          `SELECT participant_maqra_update('${sp}'::uuid, '${action}', ${am ? `'${am}'::uuid` : 'NULL'}, ${
+            r ? `${r[0]}, '${r[1].replace(/'/g, "''")}', ${r[2]}, ${r[3]}, ${r[4]}, ${r[5]}` : 'NULL, NULL, NULL, NULL, NULL, NULL'
+          }, '${scope}', ${reason ? `'${reason}'` : 'NULL'}) AS r`
+        );
+      const mulk: Rng = [67, 'Al-Mulk', 1, 12, 562, 562];
+      const naba: Rng = [78, "An-Naba'", 1, 16, 582, 582];
+
+      const mqAnon = await lvAnon(`SELECT participant_maqra_update('${m3.spId}'::uuid, 'add', NULL, 67, 'Al-Mulk', 1, 12, 562, 562, 'one', NULL) AS r`);
+      const mqOtherJudge = await call(igJudgeTajwidId, m3.spId, 'add', null, mulk);
+      await runAs(igAdminId, `SELECT live_session_control('${mqStage}'::uuid, 'start') AS r`);
+      await runAs(igAdminId, `SELECT live_session_control('${mqStage}'::uuid, 'set', '${m3.spId}'::uuid) AS r`);
+      const mqAdd = await call(igJudgeAllId, m3.spId, 'add', null, mulk);
+      const mqLive = await q1(`SELECT shown_maqra_index AS i, display AS d FROM live_sessions WHERE stage_id = '${mqStage}'`);
+      const m3Status = await q1(`SELECT status, maqra_revision FROM stage_participations WHERE id = '${m3.spId}'`);
+      const m3Am = mqAdd.rows?.[0]?.r?.assigned_maqra_id;
+      const mqNoReason = await call(igAdminId, m3.spId, 'change', m3Am, naba);
+      const mqUnchanged = await call(igAdminId, m3.spId, 'change', m3Am, mulk, 'one', 'Tidak berubah');
+      // Hakim hanya boleh menambah: ubah & hapus ditolak walau dengan alasan
+      const mqJudgeChange = await call(igJudgeAllId, m3.spId, 'change', m3Am, naba, 'one', 'Hakim mencoba ubah');
+      const mqJudgeRemove = await call(igJudgeAllId, m3.spId, 'remove', m3Am, null, 'one', 'Hakim mencoba hapus');
+      const mqJudgeAddMore = await call(igJudgeAllId, m3.spId, 'add', null, naba);
+      // m1 sudah dinilai: tidak bisa dihapus, bisa diubah untuk peserta ini saja
+      const m1Sheet = await addSheet(igJudgeAllId, m1);
+      const mqRemoveScored = await call(igAdminId, m1.spId, 'remove', m1.amId, null, 'one', 'Maqra tertukar');
+      const mqChangeOne = await call(igAdminId, m1.spId, 'change', m1.amId, naba, 'one', 'Salah ketik ayat');
+      const m1Q = await q1(`SELECT q.id, q.surah_number FROM assigned_maqras am JOIN questions q ON q.id = am.question_id WHERE am.id = '${m1.amId}'`);
+      const m2Q = await q1(`SELECT question_id FROM assigned_maqras WHERE id = '${m2.amId}'`);
+      const sheetStill = await q1(`SELECT assigned_maqra_id FROM judge_assessments WHERE id = '${m1Sheet}'`);
+      // m2 belum dinilai: admin menghapus dengan alasan
+      const mqRemove = await call(igAdminId, m2.spId, 'remove', m2.amId, null, 'one', 'Maqra tertukar');
+      const m2After = await q1(`SELECT status, (SELECT COUNT(*) FROM assigned_maqras WHERE stage_participation_id = '${m2.spId}')::int AS n FROM stage_participations WHERE id = '${m2.spId}'`);
+      // Soal yang dipakai babak yang sudah sah: "perbaiki untuk semua" ditolak, "peserta ini saja" boleh
+      const mqAllFinal = await call(igAdminId, m4.spId, 'change', m4.amId, naba, 'all', 'Perbaiki soal');
+      const mqOneFinal = await call(igAdminId, m4.spId, 'change', m4.amId, naba, 'one', 'Ganti untuk satu peserta');
+      const qXAfter = await q1(`SELECT surah_number FROM questions WHERE id = '${qX}'`);
+      // Koreksi rentang soal oleh admin (soal sudah dinilai)
+      const corrSql = `SELECT question_correct_range('${m1Q?.id}'::uuid, 78, 'An-Naba''', 1, 15, 582, 582, 'Koreksi soal') AS r`;
+      const mqCorrectJudge = await runAs(igJudgeAllId, corrSql);
+      const mqCorrect = await runAs(igAdminId, corrSql);
+      const mqDirect = await runAs(igAdminId, `UPDATE questions SET end_ayah = 14 WHERE id = '${m1Q?.id}'`);
+      const audits = (await pg.query<any>(`SELECT action, metadata, reason FROM audit_logs
+        WHERE metadata->>'stage_id' = '${mqStage}' OR (action = 'QUESTION_RANGE_CORRECTED' AND metadata->>'question_id' = '${m1Q?.id}') ORDER BY created_at`)).rows as any[];
+      const addAudit = audits.find((a) => a.action === 'MAQRA_ADDED');
+      const chAudit = audits.find((a) => a.action === 'MAQRA_CHANGED' && a.metadata?.after_scoring === true);
+      const corrAudit = audits.find((a) => a.action === 'QUESTION_RANGE_CORRECTED');
+      await asSuper(`BEGIN; SELECT set_config('mtq.rpc_stage_finalize_active', 'true', true);
+        UPDATE stages SET is_finalized = true, status = 'Selesai' WHERE id = '${mqStage}'; COMMIT;`);
+      const mqAfterFinal = await call(igAdminId, m2.spId, 'add', null, mulk);
+      const err = (r: any) => r.error || '';
+      assert(
+        '97h6. v1.6.1 Maqra saat lomba: hakim bertugas hanya bisa menambah, admin bisa tambah-ubah-hapus; hakim lain & publik ditolak; alasan wajib; maqra yang sudah dinilai tidak bisa dihapus; "peserta ini saja" tidak mengusik peserta lain; soal di babak sah tidak bisa diubah untuk semua; koreksi rentang lewat fungsi khusus; Live langsung menampilkan; terkunci setelah disahkan; tercatat di audit',
+        !mqAnon.ok && !mqOtherJudge.ok && /MAQRA_FORBIDDEN/.test(err(mqOtherJudge)) &&
+          mqAdd.ok && m3Status?.status === 'Belum Dimulai' && Number(m3Status?.maqra_revision) >= 1 &&
+          Number(mqLive?.i) === 1 && JSON.stringify(mqLive?.d || {}).includes('Al-Mulk') &&
+          !mqNoReason.ok && /MAQRA_REASON_REQUIRED/.test(err(mqNoReason)) &&
+          !mqUnchanged.ok && /MAQRA_UNCHANGED/.test(err(mqUnchanged)) &&
+          !mqJudgeChange.ok && /MAQRA_FORBIDDEN/.test(err(mqJudgeChange)) && !mqJudgeRemove.ok && /MAQRA_FORBIDDEN/.test(err(mqJudgeRemove)) && mqJudgeAddMore.ok &&
+          !mqRemoveScored.ok && /MAQRA_ALREADY_SCORED/.test(err(mqRemoveScored)) &&
+          mqChangeOne.ok && Number(m1Q?.surah_number) === 78 && m1Q?.id !== questionPenyisihanId && m2Q?.question_id === questionPenyisihanId && sheetStill?.assigned_maqra_id === m1.amId &&
+          mqRemove.ok && Number(m2After?.n) === 0 && m2After?.status === 'Maqra Belum Ditetapkan' &&
+          !mqAllFinal.ok && /MAQRA_STAGE_FINALIZED/.test(err(mqAllFinal)) && mqOneFinal.ok && Number(qXAfter?.surah_number) === 67 &&
+          !mqCorrectJudge.ok && mqCorrect.ok && !mqDirect.ok && /QUESTION_LOCKED/.test(err(mqDirect)) &&
+          addAudit?.metadata?.by_judge === true && chAudit?.reason === 'Salah ketik ayat' && corrAudit?.metadata?.after_scoring === true &&
+          !mqAfterFinal.ok && /MAQRA_STAGE_FINALIZED/.test(err(mqAfterFinal)),
+        `anon=${err(mqAnon)}; other=${err(mqOtherJudge)}; add=${err(mqAdd)} st=${JSON.stringify(m3Status)} live=${mqLive?.i}; noReason=${err(mqNoReason)}; unch=${err(mqUnchanged)}; jCh=${err(mqJudgeChange)}; jRm=${err(mqJudgeRemove)}; jAdd=${err(mqJudgeAddMore)}; rmScored=${err(mqRemoveScored)}; one=${err(mqChangeOne)} q=${JSON.stringify(m1Q)} m2=${JSON.stringify(m2Q)} sheet=${JSON.stringify(sheetStill)}; rm=${err(mqRemove)} ${JSON.stringify(m2After)}; allFin=${err(mqAllFinal)}; oneFin=${err(mqOneFinal)} qx=${JSON.stringify(qXAfter)}; corrJ=${err(mqCorrectJudge)}; corr=${err(mqCorrect)}; direct=${err(mqDirect)}; audits=${JSON.stringify(audits.map((a) => [a.action, a.metadata?.after_scoring, a.metadata?.by_judge]))}; final=${err(mqAfterFinal)}`
       );
     }
 

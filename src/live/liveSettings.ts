@@ -30,7 +30,12 @@ export interface LiveSettings {
   messages: { noSession: string; loading: string; offline: string };
   scale: LiveScale;
   /** Latar layar: warna bawaan atau gambar (tautan https:// / data URI hasil unggah) */
-  background: { preset: LiveBackgroundPreset; imageUrl: string };
+  background: {
+    preset: LiveBackgroundPreset;
+    imageUrl: string;
+    /** Kegelapan lapisan di atas gambar latar, 0–90 (%). Makin tinggi makin gelap. */
+    overlay: number;
+  };
   /** Layar pembuka: tampil saat sesi dimulai dan saat panitia mengalihkan layar (mis. istirahat) */
   cover: LiveCoverSettings;
 }
@@ -55,7 +60,7 @@ export const DEFAULT_LIVE_SETTINGS: LiveSettings = {
     offline: 'Tidak dapat terhubung. Halaman akan mencoba lagi secara otomatis.'
   },
   scale: 'sedang',
-  background: { preset: 'hijau', imageUrl: '' },
+  background: { preset: 'hijau', imageUrl: '', overlay: 75 },
   cover: {
     greeting: 'Selamat datang di',
     show: { logo: true, eventName: true, details: true, session: true, clock: true, sponsors: true }
@@ -95,8 +100,10 @@ export const LIVE_BACKGROUND_PRESETS: Array<{ id: LiveBackgroundPreset; label: s
 export function liveBackgroundStyle(bg: LiveSettings['background']): { background: string; pattern: boolean } {
   const image = safeLiveBackgroundUrl(bg.imageUrl);
   if (bg.preset === 'gambar' && image) {
+    const o = Math.min(90, Math.max(0, Number.isFinite(bg.overlay) ? bg.overlay : 75)) / 100;
+    const bottom = Math.min(0.95, o + 0.1);
     return {
-      background: `linear-gradient(rgba(2,20,18,0.72),rgba(2,20,18,0.84)), url("${image}") center / cover no-repeat, #022c22`,
+      background: `linear-gradient(rgba(2,20,18,${o.toFixed(2)}),rgba(2,20,18,${bottom.toFixed(2)})), url("${image}") center / cover no-repeat, #022c22`,
       pattern: false
     };
   }
@@ -158,7 +165,14 @@ export function normalizeLiveSettings(raw: unknown): LiveSettings {
       offline: text(m.offline, d.messages.offline, 240)
     },
     scale: r.scale === 'kecil' || r.scale === 'besar' || r.scale === 'sedang' ? r.scale : d.scale,
-    background: { preset, imageUrl: safeLiveBackgroundUrl(bg.imageUrl) },
+    background: {
+      preset,
+      imageUrl: safeLiveBackgroundUrl(bg.imageUrl),
+      overlay:
+        typeof bg.overlay === 'number' && Number.isFinite(bg.overlay)
+          ? Math.min(90, Math.max(0, Math.round(bg.overlay)))
+          : d.background.overlay
+    },
     cover: {
       greeting: typeof c.greeting === 'string' ? c.greeting.replace(/\s+/g, ' ').trim().slice(0, 60) : d.cover.greeting,
       show: {

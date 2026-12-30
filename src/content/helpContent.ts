@@ -123,14 +123,14 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     video: 'hasil'
   },
   live_scoring: {
-    title: 'Sesi Live Scoring',
+    title: 'Live Publik',
     intro: 'Mengatur layar Live untuk aula dan penonton: layar pembuka, nomor tampil, maqra peserta, dan pengumuman juara di alamat /live/<kode penyelenggara>. Nilai peserta yang sedang tampil tidak pernah ditampilkan.',
     steps: [
       'Pilih cabang dan babak, lalu tekan Mulai Sesi Live. Layar pembuka tampil lebih dulu.',
       'Buka alamat layar Live di komputer yang tersambung ke proyektor.',
       'Pilih Peserta untuk menampilkan peserta, atau Layar Pembuka saat jeda (boleh ditambah pesan, mis. waktu istirahat).',
       'Atur peserta yang sedang tampil dan maqra yang ditampilkan dari halaman ini.',
-      'Setelah babak final disahkan, pilih Pengumuman Juara: buka juara satu per satu dari juara terakhir, dan pilih apakah nilai ikut tampil.'
+      'Setelah babak final disahkan, pilih Pengumuman Juara. Daftar juara hanya terlihat oleh Anda; tekan Tampilkan di baris juara yang ingin ditampilkan (Juara 1 meminta konfirmasi). Nilai dan asal kafilah bisa ditampilkan atau tidak.'
     ],
     guideHref: '/panduan/admin'
   },
@@ -257,7 +257,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     title: 'Hari lomba',
     group: 'Pelaksanaan',
-    body: 'Dewan hakim menilai di tablet. Pantau lembar yang belum dikunci di Monitoring Penilaian, lihat nilai masuk di Rekap Nilai Real-Time, dan tampilkan nomor tampil serta maqra di layar aula lewat Sesi Live Scoring.',
+    body: 'Dewan hakim menilai di tablet. Pantau lembar yang belum dikunci di Monitoring Penilaian, lihat nilai masuk di Rekap Nilai Real-Time, dan tampilkan nomor tampil serta maqra di layar aula lewat menu Live Publik.',
     illustration: 'rekap',
     nav: ['penilaian_hakim', 'rekap_nilai', 'live_scoring']
   },

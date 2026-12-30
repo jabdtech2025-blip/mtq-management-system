@@ -132,7 +132,7 @@ export const LiveFrame: React.FC<{
       {showHeader && (
       <header
         className={`relative flex items-center bg-white/[0.08] border-b border-emerald-200/35 backdrop-blur ${
-          compact ? 'gap-2.5 px-4 py-2.5' : 'gap-3 sm:gap-4 px-4 py-2.5 sm:px-6 lg:px-[2.5vw] lg:py-[1.3vh] lg:gap-[1.2vw]'
+          compact ? 'gap-2.5 px-4 py-2.5' : 'flex-wrap sm:flex-nowrap gap-x-3 gap-y-2 sm:gap-4 px-4 py-2.5 sm:px-6 lg:px-[2.5vw] lg:py-[1.3vh] lg:gap-[1.2vw]'
         }`}
       >
         <OrganizerLogo key={organizerLogoUrl || 'none'} url={organizerLogoUrl} compact={compact} />
@@ -144,7 +144,9 @@ export const LiveFrame: React.FC<{
         >
           {organizerName || 'Live Musabaqah'}
         </HeadingTag>
-        {headerExtra && <div className="ml-auto pl-2 shrink-0">{headerExtra}</div>}
+        {headerExtra && (
+          <div className={compact ? 'ml-auto pl-2 shrink-0' : 'basis-full min-w-0 sm:basis-auto sm:ml-auto sm:pl-2 sm:shrink-0'}>{headerExtra}</div>
+        )}
       </header>
       )}
 

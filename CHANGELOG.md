@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.6.1 — 30 Desember 2026 (Maqra saat lomba, catatan untuk ditinjau, pengumuman juara lebih aman, Live Publik, tampilan HP)
+
+> **Wajib:** jalankan `supabase/migrations/20261230_v161.sql` di Supabase → SQL Editor (setelah `20261225_v160.sql`).
+
+### Maqra peserta: tambah, ubah, hapus kapan saja sebelum babak disahkan
+- **Hakim yang bertugas** dapat **menambah** maqra peserta langsung dari lembar penilaian: **Tetapkan Maqra** di Peserta Saya untuk peserta yang belum punya maqra, dan **+ Tambah** di kartu peserta untuk maqra berikutnya. Hakim tidak dapat mengubah atau menghapus maqra (diperiksa juga di database).
+- **Admin** menambah, mengubah, dan menghapus di Bank Soal & Maqra → **Penetapan**: ikon pensil per baris dan tombol **Tambah Maqra Peserta**.
+- Isian cukup surah, ayat mulai, dan ayat selesai; halaman Mushaf Madinah terisi otomatis dan diperiksa.
+- Ubah dan hapus **wajib alasan**. Maqra yang sudah dinilai tidak dapat dihapus (nilai tidak pernah hilang). Soal yang dipakai beberapa peserta: pilih *Ganti untuk peserta ini saja* atau *Perbaiki untuk semua*.
+- Soal yang sudah dinilai tetapi salah input bisa dikoreksi lewat **Koreksi Rentang** (admin, alasan wajib).
+- Perubahan langsung terlihat oleh hakim lain (dengan pemberitahuan singkat) dan di layar Live Publik; maqra yang baru ditetapkan langsung tampil.
+- Semua perubahan tercatat di Log Aktivitas dan terkunci setelah babak disahkan. Hak akses diperiksa di database.
+
+### Log Aktivitas
+- Kotak **Catatan untuk ditinjau** untuk kegiatan yang jarang terjadi (maqra diubah setelah dinilai, maqra hasil undian diganti, maqra/lembar yang diubah berulang, hasil direvisi), dengan bahasa yang tenang dan tombol **Sudah dicek**.
+- Jumlah catatan yang belum dicek tampil sebagai **badge angka** di menu Log Aktivitas.
+
+### Live Publik
+- Menu **Sesi Live Scoring** berganti nama menjadi **Live Publik**. Alamat layar publik tidak berubah.
+
+### Pengumuman juara
+- Panel admin kini berupa **daftar juara** (hanya terlihat oleh admin). Setiap baris punya tombol **Tampilkan** atau **Sembunyikan** sendiri, dalam urutan bebas.
+- Tombol "Buka Juara berikutnya" dan "Tampilkan semua" dihapus agar tidak ada juara yang terbuka tanpa sengaja.
+- **Juara 1** meminta konfirmasi sekali lagi sebelum tampil.
+- Masuk ke mode Pengumuman Juara selalu dimulai dengan podium tertutup.
+- Selama pengumuman, tombol Sebelumnya/Berikutnya, kontrol maqra, daftar Urutan tampil, dan pintasan panah/clicker disembunyikan.
+
+### Layar Live
+- Penggeser **Kegelapan lapisan** (0–90%) untuk latar Gambar di Superadmin → Konten Situs → Halaman Live. Bawaan 75%, sama dengan sebelumnya.
+
+### Tampilan HP
+- Panel Sesi Live Scoring: di HP, nama juara mengisi satu baris penuh (tidak lagi terpotong), dan pratinjau layar publik tampil di atas panel kontrol selama sesi berjalan.
+- Layar publik: bila ada beberapa sesi sekaligus, tombol pilihan sesi pindah ke baris sendiri di bawah nama penyelenggara dan bisa digeser ke samping.
+- Layar publik di HP mendatar: pengumuman juara muat satu layar tanpa digulir.
+
+### Panduan
+- Isi bawaan Panduan Admin dan Panduan Hakim diperbarui (sama dengan skrip `perbarui-panduan-v1.6.1.sql`).
+
 ## 1.6.0 — 25 Desember 2026 (Cetak hasil, Unduh Excel, Pengumuman juara)
 
 > **Wajib:** jalankan `supabase/migrations/20261225_v160.sql` di Supabase → SQL Editor (setelah `20261224_v152.sql`). Langkah lengkap ada di `PANDUAN-PASANG-v1.6.0.md`.

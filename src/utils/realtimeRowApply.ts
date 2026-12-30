@@ -53,6 +53,10 @@ export function applyStageParticipationRealtimeUpdate(
     if (row.finalized_at !== undefined && (str(row.finalized_at) || undefined) !== sp.finalizedAt) {
       return { applied: false, next: list };
     }
+    // v1.6.1: maqra peserta ditambah/diubah/dihapus di perangkat lain -> muat ulang (maqra & soal ikut termuat)
+    if (row.maqra_revision !== undefined && row.maqra_revision !== null && Number(row.maqra_revision) !== Number(sp.maqraRevision ?? 0)) {
+      return { applied: false, next: list };
+    }
   }
 
   const nextStatus = row.status !== undefined && row.status !== null ? (String(row.status) as StageParticipation['status']) : undefined;

@@ -404,6 +404,13 @@ export const PenilaianHakimListView: React.FC = () => {
     }
     if (p.totalQuestions === 0) {
       return (
+        <button type="button" onClick={() => handleOpenScoring(p.id)} className={`${ui.btnSmall}${big}`}>
+          Tetapkan Maqra
+        </button>
+      );
+    }
+    if (p.totalQuestions === 0) {
+      return (
         <button type="button" disabled className={`${ui.btnSmall}${big}`} title="Peserta belum memiliki maqra pada babak ini">
           Mulai Menilai
         </button>

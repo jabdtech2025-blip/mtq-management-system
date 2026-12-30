@@ -33,7 +33,9 @@ export async function runTahap3Tests(): Promise<{ passed: number; failed: number
   assert(
     'T3-01. Bank Soal: penanda "Terkunci · N lembar", rentang ayat/halaman/cabang/babak terkunci saat maqra sudah dipakai lembar, simpan & hapus menunggu jawaban database',
     /Terkunci · \{sheetsByQuestion\.get\(q\.id\)\} lembar/.test(bank) &&
-      (bank.match(/disabled=\{rangeLocked\}/g) || []).length >= 7 &&
+      (bank.match(/disabled=\{rangeLocked\}/g) || []).length >= 5 &&
+      // v1.6.1: cabang & babak tetap terkunci walau rentang sedang dikoreksi
+      (bank.match(/disabled=\{placementLocked\}/g) || []).length >= 2 &&
       /data-testid="maqra-range-locked"/.test(bank) &&
       /persisted = await updateQuestion/.test(bank) &&
       /persisted = await addQuestion/.test(bank) &&

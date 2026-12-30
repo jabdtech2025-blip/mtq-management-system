@@ -174,7 +174,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
     setMessage(null);
     setDraft((d) => ({ ...d, [key]: value }));
   };
-  const setBackgroundImage = (imageUrl: string) => set('background', { preset: 'gambar', imageUrl });
+  const setBackgroundImage = (imageUrl: string) => set('background', { ...draft.background, preset: 'gambar', imageUrl });
   const onBgLinkChange = (v: string) => {
     setBgLink(v);
     const t = v.trim();
@@ -278,11 +278,28 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
                   {uploading ? 'Memproses…' : 'Unggah'}
                 </button>
               </div>
-              {bgLinkInvalid ? (
-                <p className="text-xs text-rose-700">Tautan gambar harus diawali https:// dan tanpa spasi.</p>
-              ) : (
-                <p className="text-xs text-slate-500">Lapisan gelap ditambahkan otomatis agar tulisan tetap terbaca.</p>
-              )}
+              {bgLinkInvalid && <p className="text-xs text-rose-700">Tautan gambar harus diawali https:// dan tanpa spasi.</p>}
+              <div className="pt-1">
+                <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                  <label htmlFor="live-bg-overlay">Kegelapan lapisan</label>
+                  <span className="text-slate-900 tabular-nums">{draft.background.overlay}%</span>
+                </div>
+                <input
+                  id="live-bg-overlay"
+                  type="range"
+                  min={0}
+                  max={90}
+                  step={5}
+                  value={draft.background.overlay}
+                  onChange={(e) => set('background', { ...draft.background, overlay: Number(e.target.value) })}
+                  className="w-full accent-emerald-800 cursor-pointer"
+                  data-testid="live-bg-overlay"
+                />
+                <div className="flex justify-between text-[11px] text-slate-400 mt-0.5">
+                  <span>Gambar lebih jelas</span>
+                  <span>Tulisan lebih mudah dibaca</span>
+                </div>
+              </div>
             </div>
           )}
         </section>

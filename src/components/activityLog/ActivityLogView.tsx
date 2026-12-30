@@ -14,6 +14,7 @@ import {
 import { useMtq } from '../../context/MtqContext';
 import { formatTimestampDisplay } from '../../utils/dateTime';
 import { Badge, Modal, PageHeader, StatCard } from '../ui';
+import { ReviewNotes } from './ReviewNotes';
 import { ui } from '../ui/formStyles';
 import { auditActionLabel } from '../../utils/auditLabels';
 import { StatusPill } from '../ui/StatusPill';
@@ -247,6 +248,8 @@ export const ActivityLogView: React.FC = () => {
           </>
         }
       />
+
+      <ReviewNotes />
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
