@@ -18,7 +18,10 @@ import {
   FileCheck2,
   RefreshCw,
   Eye,
-  Search
+  Search,
+  Download,
+  ChevronDown,
+  Printer
 } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { Participant } from '../../types/mtq';
@@ -39,6 +42,10 @@ import { ConfirmDialog, Modal, Badge, Button, Select, Textarea, Input, Card, Pag
 import { ui } from '../ui/formStyles';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { StatusPill } from '../ui/StatusPill';
+import { PrintResultsModal } from './PrintResultsModal';
+import type { ResultsDocRow } from '../../print/resultsDocument';
+import { exportFilename, exportSheetsExcel } from '../../utils/excelHelper';
+import { exportEventWorkbook } from '../../print/eventExport';
 
 const DEFAULT_HASIL_FILTERS = {
   selectedStageName: '',
@@ -65,7 +72,11 @@ export const HasilKelulusanView: React.FC = () => {
     setCurrentView,
     setSelectedParticipantId,
     refreshSupabaseConnection,
-    reviseStageResult
+    reviseStageResult,
+    kafilahs,
+    errorCategories,
+    activityLogs,
+    isOfflineDemoSimulation
   } = useMtq();
 
   // Sekali muat ulang saat halaman Hasil & Kelulusan dibuka (data pengesahan harus paling mutakhir).
@@ -855,6 +866,112 @@ export const HasilKelulusanView: React.FC = () => {
     const diff = Math.round((inside.displayScore - outside.displayScore) * 100) / 100;
     return diff > 0 && diff <= 0.05 ? { boundary, diff } : null;
   }, [evaluatedParticipants, nextStage, quota, championCount]);
+  // ---------- Cetak & Unduh Excel ----------
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const close = (e: MouseEvent) => {
+      if (!exportMenuRef.current?.contains(e.target as Node)) setIsExportMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsExportMenuOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isExportMenuOpen]);
+
+  const docFields = useMemo(
+    () =>
+      Array.from(new Set(rankedParticipants.flatMap((item) => Object.keys(item.fieldScores || {})))).sort((a, b) =>
+        a.localeCompare(b, 'id')
+      ),
+    [rankedParticipants]
+  );
+  const docRows = useMemo<ResultsDocRow[]>(
+    () =>
+      rankedParticipants.map((item) => {
+        const p = item.participant;
+        const championRank = item.championRank ?? item.participation?.championRank;
+        const status = !item.isFullyFinalized
+          ? 'Menunggu penilaian'
+          : nextStage
+          ? item.isQualified
+            ? 'Lolos'
+            : '—'
+          : item.championTitle || (championRank ? `Juara ${championRank}` : '—');
+        return {
+          rank: item.isFullyFinalized ? serverRankMap.get(p.id)?.rank ?? item.rank : null,
+          lottery: item.participation?.lotteryNumber || '',
+          name: p.name,
+          kafilah: p.kafilahName,
+          score: item.displayScore,
+          fieldScores: item.fieldScores || {},
+          status,
+          championRank: !nextStage && item.isFullyFinalized && championRank ? championRank : undefined,
+          isQualified: item.isQualified
+        };
+      }),
+    [rankedParticipants, nextStage, serverRankMap]
+  );
+  const docBranchName = effectiveBranchName || currentStage?.branchName || 'Semua Cabang';
+
+  const handleExportStageExcel = async () => {
+    setIsExportMenuOpen(false);
+    setExportBusy(true);
+    try {
+      await exportSheetsExcel(
+        [
+          {
+            name: `${selectedStageName} ${docBranchName}`,
+            rows: [
+              ['Peringkat', 'No. Undian', 'ID Peserta', 'Nama Peserta', 'Kafilah', ...docFields, 'Nilai Akhir', 'Status'],
+              ...rankedParticipants.map((item, i) => {
+                const r = docRows[i];
+                return [
+                  r.rank ?? '',
+                  r.lottery,
+                  item.participant.participantId,
+                  r.name,
+                  r.kafilah,
+                  ...docFields.map((f) => (typeof r.fieldScores[f] === 'number' ? Number(r.fieldScores[f].toFixed(2)) : '')),
+                  r.score === null ? '' : Number(r.score.toFixed(2)),
+                  r.status
+                ];
+              })
+            ],
+            textColumns: [2, 3]
+          }
+        ],
+        exportFilename('Hasil', currentTenant.code, `${docBranchName}_${selectedStageName}`)
+      );
+    } finally {
+      setExportBusy(false);
+    }
+  };
+  const handleExportEventExcel = async () => {
+    setIsExportMenuOpen(false);
+    setExportBusy(true);
+    try {
+      await exportEventWorkbook({
+        tenant: currentTenant,
+        kafilahs,
+        participants,
+        stages,
+        stageParticipations,
+        assessments,
+        errorCategories,
+        activityLogs
+      });
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
   const thinMarginText = thinMargin
     ? `Peringkat ${thinMargin.boundary} dan ${thinMargin.boundary + 1} hanya berselisih ${thinMargin.diff.toFixed(2).replace('.', ',')}.`
     : '';
@@ -1022,7 +1139,92 @@ export const HasilKelulusanView: React.FC = () => {
       <PageHeader
         title="Hasil & Kelulusan"
         description="Peringkat peserta dan pengesahan yang lolos."
+        actions={
+          <div className="flex flex-wrap gap-2.5">
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                className={ui.btnSecondary}
+                onClick={() => setIsExportMenuOpen((v) => !v)}
+                disabled={exportBusy}
+                aria-haspopup="menu"
+                aria-expanded={isExportMenuOpen}
+                data-testid="hasil-export-excel"
+              >
+                <Download className="w-4 h-4" />
+                <span>{exportBusy ? 'Menyiapkan…' : 'Unduh Excel'}</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {isExportMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 z-30 w-[290px] rounded-xl border border-slate-200 bg-white shadow-lg p-1.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportStageExcel()}
+                    disabled={rankedParticipants.length === 0}
+                    className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                    data-testid="hasil-export-stage"
+                  >
+                    <span className="block text-sm font-semibold text-slate-900">Hasil babak ini</span>
+                    <span className="block text-xs text-slate-500 mt-0.5">Peringkat, nilai per bidang, status lolos</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportEventExcel()}
+                    className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+                    data-testid="hasil-export-event"
+                  >
+                    <span className="block text-sm font-semibold text-slate-900">Semua data acara</span>
+                    <span className="block text-xs text-slate-500 mt-0.5">
+                      Satu berkas: kafilah, peserta, maqra, nilai hakim, rekap, hasil, log
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className={ui.btnSecondary}
+              onClick={() => setIsPrintOpen(true)}
+              disabled={!currentStage || rankedParticipants.length === 0}
+              data-testid="hasil-print"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Cetak</span>
+            </button>
+          </div>
+        }
       />
+      {currentStage && (
+        <PrintResultsModal
+          isOpen={isPrintOpen}
+          onClose={() => setIsPrintOpen(false)}
+          tenantId={currentTenant.id}
+          useDb={supabaseDataService.isLive() && !isOfflineDemoSimulation}
+          rows={docRows}
+          base={{
+            tenant: {
+              name: currentTenant.name,
+              eventName: currentTenant.eventName,
+              region: currentTenant.region,
+              edition: currentTenant.edition,
+              period: currentTenant.period,
+              logoUrl: currentTenant.logoUrl
+            },
+            branchName: docBranchName,
+            stageName: selectedStageName,
+            nextStageName: nextStage?.name,
+            quota: nextStage ? quota : undefined,
+            isFinalized: Boolean(currentStage.isFinalized),
+            rows: docRows,
+            fields: docFields
+          }}
+        />
+      )}
 
       {/* Alerts for feedback */}
       {advancementSuccessMessage && (

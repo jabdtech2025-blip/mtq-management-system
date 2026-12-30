@@ -104,7 +104,7 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
       'Pilih cabang dan babak.',
       'Angka berwarna krem adalah nilai sementara (lembar belum dikunci hakim).',
       'Tekan baris peserta untuk melihat rincian per hakim dan per bidang.',
-      'Tekan Ekspor CSV untuk mengunduh rekap.'
+      'Tekan Unduh Excel untuk mengunduh rekap, lengkap dengan potongan dan nilai tiap hakim.'
     ],
     guideHref: '/panduan/admin',
     video: 'rekap'
@@ -116,19 +116,21 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
       'Pilih cabang dan babak; pastikan semua peserta sudah dinilai lengkap.',
       'Bila ada nilai seri di batas kuota atau posisi juara, putuskan dalam sidang pleno.',
       'Tekan tombol Sahkan (atau Sahkan Juara di babak final) dan konfirmasi.',
-      'Koreksi setelah disahkan hanya lewat Revisi Hasil, dengan alasan yang tercatat.'
+      'Koreksi setelah disahkan hanya lewat Revisi Hasil, dengan alasan yang tercatat.',
+      'Tekan Cetak untuk daftar peringkat, daftar juara, atau berita acara pengesahan (bisa disimpan sebagai PDF). Unduh Excel berisi hasil babak ini atau semua data acara.'
     ],
     guideHref: '/panduan/admin',
     video: 'hasil'
   },
   live_scoring: {
     title: 'Sesi Live Scoring',
-    intro: 'Mengatur layar Live untuk aula dan penonton: layar pembuka, nomor tampil, dan maqra peserta di alamat /live/<kode penyelenggara>. Nilai tidak pernah ditampilkan.',
+    intro: 'Mengatur layar Live untuk aula dan penonton: layar pembuka, nomor tampil, maqra peserta, dan pengumuman juara di alamat /live/<kode penyelenggara>. Nilai peserta yang sedang tampil tidak pernah ditampilkan.',
     steps: [
       'Pilih cabang dan babak, lalu tekan Mulai Sesi Live. Layar pembuka tampil lebih dulu.',
       'Buka alamat layar Live di komputer yang tersambung ke proyektor.',
       'Pilih Peserta untuk menampilkan peserta, atau Layar Pembuka saat jeda (boleh ditambah pesan, mis. waktu istirahat).',
-      'Atur peserta yang sedang tampil dan maqra yang ditampilkan dari halaman ini.'
+      'Atur peserta yang sedang tampil dan maqra yang ditampilkan dari halaman ini.',
+      'Setelah babak final disahkan, pilih Pengumuman Juara: buka juara satu per satu dari juara terakhir, dan pilih apakah nilai ikut tampil.'
     ],
     guideHref: '/panduan/admin'
   },

@@ -2107,6 +2107,36 @@ export const supabaseDataService = {
     return { success: true, session: normalizeLiveSessionRow(data) || undefined };
   },
 
+  /** Pengumuman juara di layar Live (RPC live_session_announce). */
+  async liveSessionAnnounce(params: {
+    stageId: string;
+    action: 'show' | 'next' | 'all' | 'options';
+    showScore?: boolean | null;
+    showOrigin?: boolean | null;
+  }): Promise<{ success: boolean; message?: string; session?: LiveSessionRow }> {
+    const client = getActiveClient();
+    if (!this.isLive() || !client) {
+      return { success: false, message: 'Live scoring membutuhkan koneksi database.' };
+    }
+    if (!isValidUuid(params.stageId)) return { success: false, message: 'Babak tidak valid.' };
+    const { data, error } = await client.rpc('live_session_announce', {
+      p_stage_id: params.stageId,
+      p_action: params.action,
+      p_show_score: params.showScore ?? null,
+      p_show_origin: params.showOrigin ?? null
+    });
+    if (error) {
+      const missing = /live_session_announce/i.test(error.message) && /find|exist|schema cache/i.test(error.message);
+      return {
+        success: false,
+        message: missing
+          ? 'Fungsi pengumuman juara belum ada di database. Jalankan migrasi 20261225_v160.sql di SQL Editor Supabase.'
+          : error.message.replace(/^LIVE_[A-Z_]+:\s*/, '')
+      };
+    }
+    return { success: true, session: normalizeLiveSessionRow(data) || undefined };
+  },
+
   async computeStageRankingsRpc(stageId: string): Promise<RpcServiceResult> {
     const uuidCheck = this.validateReferences({ p_stage_id: stageId });
     if (!uuidCheck.valid) {

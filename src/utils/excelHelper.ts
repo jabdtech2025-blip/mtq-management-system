@@ -1830,3 +1830,60 @@ export async function downloadImportErrorReport<TData>(
   );
   void triggerWorkbookDownload(wb, filename);
 }
+
+/** Satu lembar ekspor: baris pertama judul kolom, sisanya data. */
+export interface ExportSheet {
+  name: string;
+  rows: Array<Array<string | number | null | undefined>>;
+  /** Kolom (1-based) yang disimpan sebagai teks agar "007" tidak menjadi 7 */
+  textColumns?: number[];
+}
+
+/** Nama lembar Excel: maks. 31 huruf, tanpa karakter terlarang, unik. */
+export function safeSheetName(name: string, used: Set<string>): string {
+  const base = (name.replace(/[\\/?*[\]:]/g, ' ').trim() || 'Lembar').slice(0, 31);
+  let out = base;
+  let i = 2;
+  while (used.has(out.toLowerCase())) {
+    const suffix = ` (${i++})`;
+    out = base.slice(0, 31 - suffix.length) + suffix;
+  }
+  used.add(out.toLowerCase());
+  return out;
+}
+
+/**
+ * Ekspor beberapa lembar ke satu berkas .xlsx: judul kolom tebal, baris judul dibekukan,
+ * lebar kolom menyesuaikan isi. Dipakai Rekap Nilai, Hasil & Kelulusan, dan "Semua data acara".
+ */
+export async function exportSheetsExcel(sheets: ExportSheet[], filename: string): Promise<void> {
+  const ExcelLib = await loadExcelJS();
+  const wb = new ExcelLib.Workbook();
+  wb.creator = 'Manajemen MTQ';
+  const used = new Set<string>();
+  sheets.forEach((sheet) => {
+    const ws = wb.addWorksheet(safeSheetName(sheet.name, used));
+    const rows = sheet.rows.length > 0 ? sheet.rows : [['Keterangan'], ['Tidak ada data']];
+    rows.forEach((r) => ws.addRow(r.map((v) => (v === null || v === undefined ? '' : v))));
+    ws.getRow(1).font = { bold: true };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    (sheet.textColumns || []).forEach((c) => {
+      ws.getColumn(c).numFmt = '@';
+    });
+    const widths = rows[0].map((_, ci) =>
+      Math.min(60, Math.max(8, ...rows.slice(0, 500).map((r) => String(r[ci] ?? '').length + 2)))
+    );
+    widths.forEach((w, ci) => {
+      ws.getColumn(ci + 1).width = w;
+    });
+  });
+  await triggerWorkbookDownload(wb, filename);
+}
+
+/** Nama berkas aman: Rekap_LPTQ-JBR_2026-12-25.xlsx */
+export function exportFilename(prefix: string, tenantCode?: string, extra?: string): string {
+  const code = (tenantCode || 'MTQ').replace(/[^A-Za-z0-9_-]/g, '');
+  const stamp = new Date().toISOString().slice(0, 10);
+  const tail = extra ? `_${extra.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-|-$/g, '')}` : '';
+  return `${prefix}_${code}${tail}_${stamp}.xlsx`;
+}

@@ -14,6 +14,7 @@ import {
 } from '../services/liveScoring';
 import { LiveDisplayCard } from './LiveDisplayCard';
 import { LiveCoverScreen } from './LiveCoverScreen';
+import { LiveAnnouncementScreen } from './LiveAnnouncementScreen';
 import { LiveFrame } from './LiveFrame';
 import { LiveSettings } from './liveSettings';
 
@@ -168,8 +169,9 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
       </nav>
     ) : null;
 
-  const isCover = Boolean(selected?.display?.cover);
-  const hasMaqra = !isCover && Boolean(selected?.display?.participant?.maqra);
+  const announcement = selected?.display?.announcement || null;
+  const isCover = !announcement && Boolean(selected?.display?.cover);
+  const hasMaqra = !isCover && !announcement && Boolean(selected?.display?.participant?.maqra);
   const sponsorLogos = branding?.sponsorLogos || [];
   const showSponsors = isCover ? settings.cover.show.sponsors : settings.show.sponsors;
   const hasSponsors = showSponsors && sponsorLogos.length > 0;
@@ -183,7 +185,7 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
       sponsorAlign={hasMaqra ? 'info' : 'center'}
       settings={settings}
       headerExtra={sessionNav}
-      showHeader={!isCover}
+      showHeader={!isCover && !announcement}
       showSponsors={showSponsors}
     >
       {!isLiveScoringConfigured() ? (
@@ -194,6 +196,14 @@ const LiveScoringPage: React.FC<{ tenantCode: string }> = ({ tenantCode }) => {
         <Notice text={settings.messages.offline} />
       ) : !state?.found || !selected?.display ? (
         <Notice text={settings.messages.noSession} />
+      ) : announcement ? (
+        <LiveAnnouncementScreen
+          announcement={announcement}
+          branchName={selected.display.branchName}
+          stageName={selected.display.stageName}
+          eventName={state.eventName}
+          reserveFooter={hasSponsors}
+        />
       ) : isCover ? (
         <LiveCoverScreen
           info={{

@@ -27,6 +27,7 @@ import { PageHeader } from '../ui';
 import { AppModal } from '../common/AppModal';
 import { stageNamesForBranch } from '../../utils/stageOptions';
 import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
+import { exportFilename, exportSheetsExcel } from '../../utils/excelHelper';
 
 const ALLOWED_REKAP_STATUSES = [
   'Semua Status',
@@ -213,7 +214,7 @@ export const RekapNilaiView: React.FC = () => {
   const pageContainerRef = useRef<HTMLDivElement>(null);
   const [headerBlockWidth, setHeaderBlockWidth] = useState<number | null>(null);
 
-  // Ukur lebar area <main> agar judul, tombol Ekspor CSV, dan bilah filter tetap sejajar layar
+  // Ukur lebar area <main> agar judul, tombol Unduh Excel, dan bilah filter tetap sejajar layar
   // saat tabel lebar digulir horizontal, sementara scroll vertikal menyatu penuh di <main>.
   // useLayoutEffect: diukur SEBELUM layar digambar, sehingga bilah filter tidak berpindah baris
   // dan mendorong tabel ke bawah setelah halaman tampil (layout shift).
@@ -407,8 +408,9 @@ export const RekapNilaiView: React.FC = () => {
     return getJudgeAssessmentFromContext(participantId, judgeId, stageName, questionId);
   };
 
-  // Export CSV dynamically including all assigned maqras per participant
-  const handleExportCSV = () => {
+  // Unduh Excel: satu baris per maqra per peserta, lengkap dengan potongan & nilai tiap hakim
+  const [isExporting, setIsExporting] = useState(false);
+  const handleExportExcel = async () => {
     const headers = [
       'No Undian',
       'ID Peserta',
@@ -424,112 +426,72 @@ export const RekapNilaiView: React.FC = () => {
       'Rata-rata Keseluruhan',
       'Status Kelengkapan'
     ];
-
-    const rows: string[] = [];
+    const num = (v: number | null | undefined) => (v === null || v === undefined ? '-' : Number(v.toFixed(2)));
+    const rows: Array<Array<string | number | undefined>> = [];
 
     filteredParticipants.forEach((p) => {
       const stageQuestions = getParticipantStageQuestions(p.id, p.stageName);
       const overallProgress = getParticipantProgress(p.id, p.stageName);
-
-      // Compute participant overall average across all maqras
-      let allScoresSum = 0;
-      let allScoresCount = 0;
-      let allUnitsFinalized = true;
-
-      stageQuestions.forEach((q) => {
-        activeJudges.forEach((j) => {
-          const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
-          if (asm && asm.status === 'finalized') {
-            allScoresSum += asm.finalScore;
-            allScoresCount++;
-          } else {
-            allUnitsFinalized = false;
-            if (asm) {
-              allScoresSum += asm.finalScore;
-              allScoresCount++;
-            }
-          }
-        });
-      });
-
       const overallScore = computeParticipantScore(p, stageQuestions);
-      const participantOverallAvg =
+      const overall =
         overallScore.value !== null
-          ? `${overallScore.value.toFixed(2)}${!overallScore.isFinal ? ' (Sementara)' : ''}`
+          ? overallScore.isFinal
+            ? Number(overallScore.value.toFixed(2))
+            : `${overallScore.value.toFixed(2)} (Sementara)`
           : '-';
-      void allScoresSum;
-      void allScoresCount;
-      void allUnitsFinalized;
+      const base = [p.lotteryNumber, p.participantId, p.name, p.kafilahName, p.stageName];
 
       if (stageQuestions.length === 0) {
         rows.push([
-          `"${p.lotteryNumber}"`,
-          `"${p.participantId}"`,
-          `"${p.name.replace(/"/g, '""')}"`,
-          `"${p.kafilahName.replace(/"/g, '""')}"`,
-          `"${p.stageName}"`,
-          `"-"`,
-          `"Maqra Belum Ditetapkan"`,
-          ...activeJudges.map(() => `"-"`),
-          ...activeJudges.map(() => `"-"`),
-          `"-"`,
-          `"Belum Ditetapkan"`,
-          `"-"`,
-          `"${overallProgress}"`
-        ].join(','));
-      } else {
-        stageQuestions.forEach((q) => {
-          const judgeAssessments = activeJudges.map((j) =>
-            getJudgeAssessment(p.id, j.id, p.stageName, q.questionId)
-          );
-          const deductions = judgeAssessments.map((a) => (a ? `-${a.totalDeductions.toFixed(2)}` : `"-"`));
-          const scores = judgeAssessments.map((a) => (a ? `"${a.finalScore.toFixed(2)}"` : `"-"`));
-          const validScores = judgeAssessments
-            .map((a) => (a ? a.finalScore : null))
-            .filter((s): s is number => s !== null);
-
-          const maqraScore = computeParticipantScore(p, [q]);
-          const isMaqraFinalized = maqraScore.isFinal;
-          void validScores;
-
-          const maqraAvg =
-            maqraScore.value !== null
-              ? `${maqraScore.value.toFixed(2)}${!isMaqraFinalized ? ' (Sementara)' : ''}`
-              : '-';
-
-          const maqraStatus = isMaqraFinalized
-            ? 'Selesai'
-            : judgeAssessments.some((a) => a?.status === 'in_progress')
-            ? 'Berlangsung'
-            : 'Menunggu';
-
-          rows.push([
-            `"${p.lotteryNumber}"`,
-            `"${p.participantId}"`,
-            `"${p.name.replace(/"/g, '""')}"`,
-            `"${p.kafilahName.replace(/"/g, '""')}"`,
-            `"${p.stageName}"`,
-            `"${q.code}"`,
-            `"${q.title.replace(/"/g, '""')}"`,
-            ...deductions,
-            ...scores,
-            `"${maqraAvg}"`,
-            `"${maqraStatus}"`,
-            `"${participantOverallAvg}"`,
-            `"${overallProgress}"`
-          ].join(','));
-        });
+          ...base,
+          '-',
+          'Maqra Belum Ditetapkan',
+          ...activeJudges.map(() => '-'),
+          ...activeJudges.map(() => '-'),
+          '-',
+          'Belum Ditetapkan',
+          '-',
+          overallProgress
+        ]);
+        return;
       }
+      stageQuestions.forEach((q) => {
+        const judgeAssessments = activeJudges.map((j) => getJudgeAssessment(p.id, j.id, p.stageName, q.questionId));
+        const maqraScore = computeParticipantScore(p, [q]);
+        const maqraAvg =
+          maqraScore.value !== null
+            ? maqraScore.isFinal
+              ? Number(maqraScore.value.toFixed(2))
+              : `${maqraScore.value.toFixed(2)} (Sementara)`
+            : '-';
+        const maqraStatus = maqraScore.isFinal
+          ? 'Selesai'
+          : judgeAssessments.some((a) => a?.status === 'in_progress')
+          ? 'Berlangsung'
+          : 'Menunggu';
+        rows.push([
+          ...base,
+          q.code,
+          q.title,
+          ...judgeAssessments.map((a) => (a ? num(-a.totalDeductions) : '-')),
+          ...judgeAssessments.map((a) => (a ? num(a.finalScore) : '-')),
+          maqraAvg,
+          maqraStatus,
+          overall,
+          overallProgress
+        ]);
+      });
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `rekap_mtq_${currentTenant.code}_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setIsExporting(true);
+    try {
+      await exportSheetsExcel(
+        [{ name: 'Rekap Nilai', rows: [headers, ...rows], textColumns: [1, 2] }],
+        exportFilename('Rekap_Nilai', currentTenant.code)
+      );
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const NO_JUDGE_STATUS_TITLE =
@@ -590,7 +552,7 @@ export const RekapNilaiView: React.FC = () => {
         className="mx-auto w-fit"
         style={headerBlockWidth ? { minWidth: `${headerBlockWidth}px` } : undefined}
       >
-        {/* Blok Judul, Ekspor CSV, dan Filter: tergulir ke atas saat scroll vertikal, stabil saat scroll horizontal */}
+        {/* Blok Judul, Unduh Excel, dan Filter: tergulir ke atas saat scroll vertikal, stabil saat scroll horizontal */}
         <div
           className="sticky left-4 sm:left-8 space-y-5 mb-5"
           style={headerBlockWidth ? { width: `${headerBlockWidth}px` } : undefined}
@@ -605,11 +567,13 @@ export const RekapNilaiView: React.FC = () => {
             }
             actions={
               <button
-                onClick={handleExportCSV}
-                className={ui.btnPrimary}
+                onClick={() => void handleExportExcel()}
+                disabled={isExporting}
+                className={ui.btnSecondary}
+                data-testid="rekap-export-excel"
               >
                 <Download className="w-4 h-4" />
-                <span>Ekspor CSV</span>
+                <span>{isExporting ? 'Menyiapkan…' : 'Unduh Excel'}</span>
               </button>
             }
           />

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.0 — 25 Desember 2026 (Cetak hasil, Unduh Excel, Pengumuman juara)
+
+> **Wajib:** jalankan `supabase/migrations/20261225_v160.sql` di Supabase → SQL Editor (setelah `20261224_v152.sql`). Langkah lengkap ada di `PANDUAN-PASANG-v1.6.0.md`.
+
+### Hasil & Kelulusan
+- Tombol **Cetak**: daftar peringkat, daftar juara, atau berita acara pengesahan di kertas A4 berkop (logo dan nama acara). Bisa menampilkan nilai akhir, nilai per bidang, dan asal kafilah. Jendela cetak peramban juga bisa **Simpan sebagai PDF**.
+- Penanda tangan (jabatan dan nama) serta tempat disimpan di database penyelenggara, jadi sama untuk semua admin. Babak yang belum disahkan dicetak dengan tanda **DRAF**.
+- Tombol **Unduh Excel**: *Hasil babak ini* (peringkat, nilai per bidang, status) atau *Semua data acara* (satu berkas: ringkasan, kafilah, peserta, babak, nomor & maqra, nilai tiap hakim, hasil babak, log aktivitas).
+
+### Rekap Nilai
+- **Ekspor CSV** diganti **Unduh Excel** (.xlsx), dengan kolom yang sama: potongan dan nilai tiap hakim per maqra.
+
+### Layar Live
+- Pilihan ketiga **Pengumuman Juara** (selain Layar Pembuka dan Peserta), hanya untuk babak final yang sudah disahkan.
+- Tampil sebagai podium juara 1–3; juara ke-4 dan seterusnya berjajar di bawahnya.
+- Juara dibuka satu per satu dari juara terakhir (**Buka Juara 3 → 2 → 1**) atau sekaligus (**Tampilkan semua**). Nama juara yang belum dibuka tidak dikirim ke layar publik.
+- Pilihan **Tampilkan nilai** dan **Tampilkan asal kafilah**.
+
+### Lain-lain
+- Kartu harga paket Acara: "Live score & cetak hasil" menjadi **"Layar Live & cetak hasil"**.
+- Bantuan halaman Rekap Nilai, Hasil & Kelulusan, dan Sesi Live diperbarui.
+
 ## 1.5.2 — 22 Desember 2026 (Aturan Cabang opsional & layar pembuka Live)
 
 > **Wajib:** jalankan `supabase/migrations/20261224_v152.sql` di Supabase → SQL Editor (setelah `20261223_bisnis_v150.sql`). Langkah lengkap ada di `PANDUAN-PASANG-v1.5.2.md`.

@@ -605,6 +605,7 @@ export async function runSupabaseTests(): Promise<{
     'utf-8'
   );
   const v152Sql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261224_v152.sql'), 'utf-8');
+  const v160Sql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261225_v160.sql'), 'utf-8');
   const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8');
 
   // 36. Honest connection state & schema_missing detection
@@ -740,6 +741,7 @@ export async function runSupabaseTests(): Promise<{
       await pg.exec(lotterySafeupdate20261216Sql);
       await pg.exec(revisions20261222Sql);
       await pg.exec(v152Sql);
+      await pg.exec(v160Sql);
       // Data uji lama menyisipkan stage_participations langsung (sebagai superuser) ke babak-babak acak.
       // Flag sesi ini mengizinkan setup tersebut; tes K1 mematikannya secara eksplisit.
       await pg.exec(`SELECT set_config('mtq.rpc_participation_setup', 'true', false);`);
@@ -4029,6 +4031,7 @@ export async function runSupabaseTests(): Promise<{
       await asSuper(lotterySafeupdate20261216Sql);
       await asSuper(revisions20261222Sql);
       await asSuper(v152Sql);
+      await asSuper(v160Sql);
     } catch (e: any) {
       t7RerunOk = false;
       t7RerunError = String(e?.message || e);
@@ -4702,6 +4705,71 @@ export async function runSupabaseTests(): Promise<{
           cvAfterHide.ok && cvD(cvAfterHide)?.participant?.name_hidden === false &&
           cvStop.ok && cvStop.rows[0]?.r?.show_cover === false && cvStop.rows[0]?.r?.cover_message === null,
         `start=${cvStart.error} ${JSON.stringify(cvD(cvStart))}; msg=${cvMsg.error} ${cvD(cvMsg)?.cover_message}; public=${JSON.stringify(cvPublic)?.slice(0, 300)}; next=${cvNext.error}; long=${cvLong.error}; hide=${cvHide.error}; after=${JSON.stringify(cvD(cvAfterHide)?.participant)}; stop=${cvStop.error}`
+      );
+    }
+
+    // ---------- 97h4. v1.6.0: pengumuman juara di layar Live ----------
+    {
+      const anStage = await makeStage('IG Live Final Juara', 9, 3);
+      const anSp: string[] = [];
+      for (const [no, nm] of [['21', 'Juara Satu'], ['22', 'Juara Dua'], ['23', 'Juara Tiga'], ['24', 'Finalis Empat']] as const) {
+        anSp.push((await makeEntrant(anStage, no, nm)).spId);
+      }
+      const an = (action: string, score: boolean | null = null, origin: boolean | null = null) =>
+        runAs(igAdminId, `SELECT live_session_announce('${anStage}'::uuid, '${action}', ${score === null ? 'NULL' : score}, ${origin === null ? 'NULL' : origin}) AS r`);
+      await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'start') AS r`);
+      const anBefore = await an('show');
+      // Simulasi pengesahan babak final: peringkat & juara 1–3
+      await asSuper(`
+        UPDATE stage_participations SET rank = 1, champion_rank = 1, champion_title = 'Juara 1', final_score = 96.4 WHERE id = '${anSp[0]}';
+        UPDATE stage_participations SET rank = 2, champion_rank = 2, champion_title = 'Juara 2', final_score = 95.85 WHERE id = '${anSp[1]}';
+        UPDATE stage_participations SET rank = 3, champion_rank = 3, champion_title = 'Juara 3', final_score = 94.1 WHERE id = '${anSp[2]}';
+        UPDATE stage_participations SET rank = 4, final_score = 90 WHERE id = '${anSp[3]}';
+        BEGIN;
+        SELECT set_config('mtq.rpc_stage_finalize_active', 'true', true);
+        UPDATE stages SET is_finalized = true, status = 'Selesai' WHERE id = '${anStage}';
+        COMMIT;`);
+      const anShow = await an('show');
+      const anNext = await an('next');
+      const anPublic = (await lvAnon(`SELECT get_live_sessions('${lvCode}') AS r`)).rows[0]?.r;
+      const anPub = (anPublic?.sessions || []).find((x: any) => x.stage_id === anStage)?.display?.announcement;
+      const anScore = await an('options', true, false);
+      const anAll = await an('all');
+      const anHide = await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'hide_maqra') AS r`);
+      const anBack = await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'participant') AS r`);
+      const anAnon = await lvAnon(`SELECT live_session_announce('${anStage}'::uuid, 'all') AS r`);
+      await runAs(igAdminId, `SELECT live_session_control('${anStage}'::uuid, 'stop') AS r`);
+      const ann = (res: any) => res.rows?.[0]?.r?.display?.announcement;
+      const pubJson = JSON.stringify(anPub || {});
+      assert(
+        '97h4. v1.6.0 Pengumuman juara: hanya babak final yang disahkan; juara dibuka dari juara 3 ke 1 dan nama yang belum dibuka tidak dikirim ke publik; nilai/asal bisa diatur; tampilan lain menutup pengumuman',
+        !anBefore.ok && /LIVE_NO_CHAMPIONS/.test(anBefore.error || '') &&
+          anShow.ok && ann(anShow)?.total === 3 && ann(anShow)?.revealed === 0 && ann(anShow)?.winners?.every((w: any) => w.revealed === false && !('name' in w)) &&
+          anNext.ok && ann(anNext)?.revealed === 1 && ann(anNext)?.winners?.[2]?.name === 'Juara Tiga' && ann(anNext)?.winners?.[2]?.score === null &&
+          anPub?.revealed === 1 && !pubJson.includes('Juara Satu') && !pubJson.includes('Juara Dua') && pubJson.includes('Juara Tiga') &&
+          anScore.ok && ann(anScore)?.show_score === true && ann(anScore)?.winners?.[2]?.score === 94.1 && ann(anScore)?.winners?.[2]?.origin === null &&
+          anAll.ok && ann(anAll)?.revealed === 3 && ann(anAll)?.winners?.[0]?.name === 'Juara Satu' && Number(ann(anAll)?.winners?.[0]?.score) === 96.4 &&
+          anHide.ok && ann(anHide)?.revealed === 3 &&
+          anBack.ok && ann(anBack) === null && anBack.rows[0]?.r?.announce === false &&
+          !anAnon.ok,
+        `before=${anBefore.error}; show=${anShow.error} ${JSON.stringify(ann(anShow))}; next=${JSON.stringify(ann(anNext))}; pub=${pubJson.slice(0, 300)}; score=${anScore.error} ${JSON.stringify(ann(anScore)?.winners?.[2])}; all=${anAll.error}; hide=${anHide.error} ${JSON.stringify(ann(anHide))?.slice(0, 80)}; back=${anBack.error}; anon=${anAnon.error}`
+      );
+    }
+
+    // ---------- 97h5. v1.6.0: pengaturan cetak per penyelenggara ----------
+    {
+      const psSave = await runAs(
+        igAdminId,
+        `INSERT INTO tenant_print_settings (tenant_id, settings) VALUES ('${tenantJabarId}', '{"place":"Purwokerto","signers":[{"title":"Ketua Dewan Hakim","name":"KH. Uji"}]}'::jsonb)
+         ON CONFLICT (tenant_id) DO UPDATE SET settings = EXCLUDED.settings`
+      );
+      const psRead = await runAs(igAdminId, `SELECT settings FROM tenant_print_settings WHERE tenant_id = '${tenantJabarId}'`);
+      const psJudge = await runAs(igJudgeAllId, `SELECT settings FROM tenant_print_settings WHERE tenant_id = '${tenantJabarId}'`);
+      const psAnon = await lvAnon(`SELECT settings FROM tenant_print_settings`);
+      assert(
+        '97h5. v1.6.0 Pengaturan cetak: admin menyimpan dan membaca penanda tangan; hakim dan publik tidak bisa membacanya',
+        psSave.ok && psRead.rows[0]?.settings?.place === 'Purwokerto' && (psJudge.rows || []).length === 0 && (!psAnon.ok || (psAnon.rows || []).length === 0),
+        `save=${psSave.error}; read=${JSON.stringify(psRead.rows)}; judge=${JSON.stringify(psJudge.rows)}; anon=${psAnon.error}`
       );
     }
 

@@ -286,7 +286,7 @@ export const landingContent: LandingContent = {
         unit: 'per acara',
         description: 'Untuk satu acara hingga 100 peserta.',
         badge: '',
-        features: ['Semua cabang & babak', 'Penilaian hakim di tablet', 'Rekap, hasil & pengesahan', 'Live score & cetak hasil']
+        features: ['Semua cabang & babak', 'Penilaian hakim di tablet', 'Rekap, hasil & pengesahan', 'Layar Live & cetak hasil']
       },
       {
         name: 'Acara Besar',

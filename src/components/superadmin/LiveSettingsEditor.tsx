@@ -73,6 +73,7 @@ const SAMPLE_DISPLAY = (withMaqra: boolean): LiveDisplay => ({
   total: 10,
   cover: false,
   coverMessage: null,
+  announcement: null,
   participant: {
     lotteryNumber: '07',
     name: 'Nama Peserta Contoh',

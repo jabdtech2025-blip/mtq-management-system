@@ -17,6 +17,7 @@ import {
   LiveSessionRow,
   LIVE_COVER_MESSAGE_MAX,
   buildLiveDisplay,
+  buildLocalAnnouncement,
   formatLiveMaqra,
   liveScoringPath,
   orderLiveEntries,
@@ -29,6 +30,7 @@ import { LiveSettings } from '../../live/liveSettings';
 import { LiveDisplayCard } from '../../live/LiveDisplayCard';
 import { LiveFrame } from '../../live/LiveFrame';
 import { LiveCoverScreen } from '../../live/LiveCoverScreen';
+import { LiveAnnouncementScreen } from '../../live/LiveAnnouncementScreen';
 import { ageFromBirthDate } from '../../utils/birthDate';
 import { isValidUuid, toDeterministicUuid } from '../../utils/uuid';
 import { Badge, Button, Card, PageHeader, Select } from '../ui';
@@ -42,8 +44,24 @@ type LocalSession = {
   shownMaqraIndex: number | null;
   cover: boolean;
   coverMessage: string | null;
+  announce: boolean;
+  revealed: number;
+  showScore: boolean;
+  showOrigin: boolean;
 };
-const EMPTY_LOCAL: LocalSession = { isActive: false, currentId: null, shownMaqraIndex: null, cover: false, coverMessage: null };
+const EMPTY_LOCAL: LocalSession = {
+  isActive: false,
+  currentId: null,
+  shownMaqraIndex: null,
+  cover: false,
+  coverMessage: null,
+  announce: false,
+  revealed: 0,
+  showScore: false,
+  showOrigin: true
+};
+type AnnounceAction = 'show' | 'next' | 'all' | 'options';
+const withBabak = (name: string) => (name.toLowerCase().startsWith('babak') ? name : `babak ${name}`);
 
 const sameId = (a?: string, b?: string) =>
   Boolean(a && b) && (a === b || toDeterministicUuid(a!) === toDeterministicUuid(b!));
@@ -157,7 +175,25 @@ export const LiveScoringControlView: React.FC = () => {
   const serverSession = stage ? serverSessions.find((s) => sameId(s.stageId, stage.id)) : undefined;
   const localSession = stage ? localSessions[stage.id] : undefined;
   const isActive = isLive ? Boolean(serverSession?.isActive) : Boolean(localSession?.isActive);
-  const showCover = isLive ? Boolean(serverSession?.showCover) : Boolean(localSession?.cover);
+  const isAnnounce = isLive ? Boolean(serverSession?.announce) : Boolean(localSession?.announce);
+  const showCover = !isAnnounce && (isLive ? Boolean(serverSession?.showCover) : Boolean(localSession?.cover));
+
+  // Juara babak ini (hanya ada setelah babak final disahkan)
+  const winners = useMemo(() => {
+    if (!stage?.isFinalized) return [];
+    return stageParticipations
+      .filter((sp) => sp.tenantId === currentTenant.id && sameId(sp.stageId, stage.id) && sp.championRank)
+      .map((sp) => {
+        const p = participants.find((x) => x.id === sp.participantId);
+        return {
+          rank: sp.championRank as number,
+          name: p?.name || '-',
+          origin: p?.kafilahName || null,
+          score: typeof sp.finalScore === 'number' ? sp.finalScore : null
+        };
+      })
+      .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'id'));
+  }, [stage, stageParticipations, participants, currentTenant.id]);
   const coverMessage = (isLive ? serverSession?.coverMessage : localSession?.coverMessage) || '';
   const currentId = isLive ? serverSession?.currentStageParticipationId || null : localSession?.currentId || null;
   const shownMaqraIndex = isLive ? serverSession?.shownMaqraIndex ?? null : localSession?.shownMaqraIndex ?? null;
@@ -176,9 +212,13 @@ export const LiveScoringControlView: React.FC = () => {
       currentId,
       shownMaqraIndex,
       cover: showCover,
-      coverMessage
+      coverMessage,
+      announcement: localSession?.announce
+        ? buildLocalAnnouncement(winners, localSession.revealed, localSession.showScore, localSession.showOrigin)
+        : null
     });
-  }, [stage, isActive, isLive, serverSession?.display, entries, currentId, shownMaqraIndex, showCover, coverMessage]);
+  }, [stage, isActive, isLive, serverSession?.display, entries, currentId, shownMaqraIndex, showCover, coverMessage, localSession, winners]);
+  const announcement = display?.announcement || null;
 
   // Isian pesan layar pembuka (dikirim saat Enter / keluar dari isian)
   const [messageDraft, setMessageDraft] = useState('');
@@ -222,11 +262,15 @@ export const LiveScoringControlView: React.FC = () => {
           return {
             ...prev,
             [stage.id]: {
+              ...cur,
               isActive: action === 'start' ? true : action === 'stop' ? false : cur.isActive,
               currentId: nextId,
               shownMaqraIndex: maqra,
               cover,
-              coverMessage: msg
+              coverMessage: msg,
+              // Perintah tampilan lain menutup pengumuman juara
+              announce: action === 'hide_maqra' ? cur.announce : false,
+              revealed: action === 'start' || action === 'stop' ? 0 : cur.revealed
             }
           };
         });
@@ -252,6 +296,61 @@ export const LiveScoringControlView: React.FC = () => {
     },
     [stage, busy, canControl, isLive, entries]
   );
+
+  /** Pengumuman juara: buka layar, buka juara berikutnya, buka semua, atau ubah pilihan tampil. */
+  const runAnnounce = useCallback(
+    async (action: AnnounceAction, opts: { showScore?: boolean; showOrigin?: boolean } = {}) => {
+      if (!stage || busy || !canControl) return;
+      setMessage(null);
+      if (!isLive) {
+        setLocalSessions((prev) => {
+          const cur = prev[stage.id] || EMPTY_LOCAL;
+          const total = winners.length;
+          const revealed =
+            action === 'show' && !cur.announce
+              ? 0
+              : action === 'next'
+              ? Math.min(cur.revealed + 1, total)
+              : action === 'all'
+              ? total
+              : Math.min(cur.revealed, total);
+          return {
+            ...prev,
+            [stage.id]: {
+              ...cur,
+              announce: true,
+              cover: false,
+              shownMaqraIndex: null,
+              revealed,
+              showScore: opts.showScore ?? cur.showScore,
+              showOrigin: opts.showOrigin ?? cur.showOrigin
+            }
+          };
+        });
+        return;
+      }
+      setBusy(true);
+      const res = await supabaseDataService.liveSessionAnnounce({
+        stageId: toDeterministicUuid(stage.id),
+        action,
+        showScore: opts.showScore ?? null,
+        showOrigin: opts.showOrigin ?? null
+      });
+      setBusy(false);
+      if (!res.success || !res.session) {
+        setMessage({ type: 'error', text: res.message || 'Perintah pengumuman juara gagal.' });
+        return;
+      }
+      const session = res.session;
+      setServerSessions((prev) => [...prev.filter((s) => s.id !== session.id), session]);
+    },
+    [stage, busy, canControl, isLive, winners]
+  );
+  const nextToReveal =
+    announcement && announcement.revealed < announcement.total
+      ? announcement.winners[announcement.total - announcement.revealed - 1]
+      : undefined;
+  const openedRanks = announcement ? announcement.winners.filter((w) => w.revealed).map((w) => w.rank) : [];
 
   // Pintasan keyboard operator: panah kanan/kiri (atau Page Down/Up) untuk peserta berikut/sebelumnya
   useEffect(() => {
@@ -382,16 +481,24 @@ export const LiveScoringControlView: React.FC = () => {
                   <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" role="radiogroup" aria-label="Yang tampil di layar">
                     {([
                       { id: 'cover', label: 'Layar Pembuka', active: showCover },
-                      { id: 'participant', label: 'Peserta', active: !showCover }
+                      { id: 'participant', label: 'Peserta', active: !showCover && !isAnnounce },
+                      { id: 'announce', label: 'Pengumuman Juara', active: isAnnounce }
                     ] as const).map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         role="radio"
                         aria-checked={opt.active}
-                        disabled={busy || !canControl}
+                        disabled={busy || !canControl || (opt.id === 'announce' && winners.length === 0)}
+                        title={
+                          opt.id === 'announce' && winners.length === 0
+                            ? 'Tersedia setelah babak final disahkan'
+                            : undefined
+                        }
                         onClick={() => {
-                          if (!opt.active) void runAction(opt.id);
+                          if (opt.active) return;
+                          if (opt.id === 'announce') void runAnnounce('show');
+                          else void runAction(opt.id);
                         }}
                         data-testid={`live-mode-${opt.id}`}
                         className={`px-3 py-1.5 rounded-md text-sm font-semibold cursor-pointer disabled:cursor-not-allowed ${
@@ -403,6 +510,66 @@ export const LiveScoringControlView: React.FC = () => {
                     ))}
                   </div>
                 </div>
+                {isAnnounce ? (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-3" data-testid="live-announce-panel">
+                    <div className="flex items-center justify-between gap-3">
+                      <b className="text-sm text-slate-900">Juara {stage ? withBabak(stage.name) : ''}</b>
+                      <span className="text-xs text-slate-500">Babak sudah disahkan</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-6 gap-y-2">
+                      <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 accent-emerald-800"
+                          checked={Boolean(announcement?.showScore)}
+                          disabled={busy || !canControl}
+                          onChange={(e) => void runAnnounce('options', { showScore: e.target.checked })}
+                          data-testid="live-announce-score"
+                        />
+                        Tampilkan nilai
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 accent-emerald-800"
+                          checked={announcement ? announcement.showOrigin : true}
+                          disabled={busy || !canControl}
+                          onChange={(e) => void runAnnounce('options', { showOrigin: e.target.checked })}
+                          data-testid="live-announce-origin"
+                        />
+                        Tampilkan asal kafilah
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={busy || !canControl || !nextToReveal}
+                        onClick={() => void runAnnounce('next')}
+                        data-testid="live-announce-next"
+                      >
+                        {nextToReveal ? `Buka Juara ${nextToReveal.rank}` : 'Semua juara terbuka'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy || !canControl || !nextToReveal}
+                        onClick={() => void runAnnounce('all')}
+                        data-testid="live-announce-all"
+                      >
+                        Tampilkan semua
+                      </Button>
+                      <span className="text-xs text-slate-500">
+                        {openedRanks.length > 0
+                          ? `Terbuka: ${openedRanks.map((r) => `Juara ${r}`).join(', ')}`
+                          : 'Belum ada juara yang dibuka'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Juara dibuka satu per satu dari juara terakhir. Nama yang belum dibuka tidak dikirim ke layar publik.
+                    </p>
+                  </div>
+                ) : (
                 <label className="block">
                   <span className="block text-xs font-bold text-slate-700 mb-1.5">
                     Pesan di layar pembuka <span className="font-normal text-slate-500">(opsional)</span>
@@ -429,6 +596,7 @@ export const LiveScoringControlView: React.FC = () => {
                     data-testid="live-cover-message-input"
                   />
                 </label>
+                )}
               </div>
             )}
             {stage && entries.length === 0 && (
@@ -559,11 +727,19 @@ export const LiveScoringControlView: React.FC = () => {
               organizerLogoUrl={currentTenant.logoUrl}
               sponsorLogos={currentTenant.liveSponsorLogos || []}
               settings={liveSettings}
-              showHeader={!display.cover}
-              showSponsors={display.cover ? liveSettings.cover.show.sponsors : undefined}
+              showHeader={!display.cover && !announcement}
+              showSponsors={display.cover && !announcement ? liveSettings.cover.show.sponsors : undefined}
               compact
             >
-              {display.cover ? (
+              {announcement ? (
+                <LiveAnnouncementScreen
+                  announcement={announcement}
+                  branchName={display.branchName}
+                  stageName={display.stageName}
+                  eventName={currentTenant.eventName}
+                  compact
+                />
+              ) : display.cover ? (
                 <LiveCoverScreen
                   info={{
                     eventName: currentTenant.eventName,

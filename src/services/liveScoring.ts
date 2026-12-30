@@ -61,6 +61,89 @@ export interface LiveDisplay {
   cover: boolean;
   /** Pesan singkat di layar pembuka (mis. "Istirahat · dilanjutkan pukul 13.30"); null = tanpa pesan */
   coverMessage: string | null;
+  /** Pengumuman juara (babak final yang sudah disahkan); null = tidak sedang diumumkan */
+  announcement: LiveAnnouncement | null;
+}
+
+export interface LiveAnnouncementWinner {
+  rank: number;
+  /** false = belum dibuka: nama, asal, dan nilai tidak dikirim */
+  revealed: boolean;
+  name?: string;
+  origin?: string | null;
+  score?: number | null;
+}
+
+export interface LiveAnnouncement {
+  total: number;
+  revealed: number;
+  showScore: boolean;
+  showOrigin: boolean;
+  /** Urut juara 1, 2, 3, ... */
+  winners: LiveAnnouncementWinner[];
+}
+
+/** Normalisasi data pengumuman dari server/perangkat. */
+export function normalizeLiveAnnouncement(raw: unknown): LiveAnnouncement | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const a = raw as Record<string, unknown>;
+  const list = Array.isArray(a.winners) ? a.winners : [];
+  const winners: LiveAnnouncementWinner[] = list
+    .filter((w): w is Record<string, unknown> => Boolean(w) && typeof w === 'object')
+    .map((w) => {
+      const revealed = Boolean(w.revealed);
+      const score = w.score === null || w.score === undefined || w.score === '' ? null : Number(w.score);
+      return {
+        rank: Number(w.rank) || 0,
+        revealed,
+        ...(revealed
+          ? {
+              name: String(w.name ?? ''),
+              origin: w.origin ? String(w.origin) : null,
+              score: score !== null && Number.isFinite(score) ? score : null
+            }
+          : {})
+      };
+    });
+  return {
+    total: Number(a.total) || winners.length,
+    revealed: Math.max(0, Number(a.revealed) || 0),
+    showScore: Boolean(a.show_score ?? a.showScore),
+    showOrigin: a.show_origin === undefined && a.showOrigin === undefined ? true : Boolean(a.show_origin ?? a.showOrigin),
+    winners
+  };
+}
+
+/**
+ * Pengumuman juara di perangkat (Mode Demo), aturan sama dengan database:
+ * juara dibuka dari peringkat terakhir; yang belum dibuka tanpa nama.
+ */
+export function buildLocalAnnouncement(
+  winners: Array<{ rank: number; name: string; origin?: string | null; score?: number | null }>,
+  revealed: number,
+  showScore: boolean,
+  showOrigin: boolean
+): LiveAnnouncement {
+  const sorted = winners.slice().sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'id'));
+  const total = sorted.length;
+  const open = Math.min(Math.max(revealed, 0), total);
+  return {
+    total,
+    revealed: open,
+    showScore,
+    showOrigin,
+    winners: sorted.map((w, i) =>
+      i + 1 > total - open
+        ? {
+            rank: w.rank,
+            revealed: true,
+            name: w.name,
+            origin: showOrigin ? w.origin ?? null : null,
+            score: showScore && typeof w.score === 'number' ? Math.round(w.score * 100) / 100 : null
+          }
+        : { rank: w.rank, revealed: false }
+    )
+  };
 }
 
 export interface LiveSessionRow {
@@ -74,6 +157,8 @@ export interface LiveSessionRow {
   shownMaqraIndex: number | null;
   /** Layar pembuka sedang tampil */
   showCover: boolean;
+  /** Pengumuman juara sedang tampil */
+  announce: boolean;
   coverMessage: string | null;
   display: LiveDisplay | null;
   startedAt?: string | null;
@@ -120,6 +205,7 @@ export function normalizeLiveDisplay(raw: unknown): LiveDisplay | null {
     updatedAt: d.updated_at || d.updatedAt ? str(d.updated_at ?? d.updatedAt) : undefined,
     cover: Boolean(d.cover),
     coverMessage: String(d.cover_message ?? d.coverMessage ?? '').trim() || null,
+    announcement: normalizeLiveAnnouncement(d.announcement),
     participant: p
       ? {
           lotteryNumber: str(p.lottery_number ?? p.lotteryNumber, '-'),
@@ -161,6 +247,7 @@ export function normalizeLiveSessionRow(raw: unknown): LiveSessionRow | null {
     currentStageParticipationId: r.current_stage_participation_id ? str(r.current_stage_participation_id) : null,
     shownMaqraIndex: num(r.shown_maqra_index ?? r.shownMaqraIndex) ?? null,
     showCover: Boolean(r.show_cover ?? r.showCover ?? display?.cover),
+    announce: Boolean(r.announce ?? display?.announcement),
     coverMessage: String(r.cover_message ?? r.coverMessage ?? display?.coverMessage ?? '').trim() || null,
     display,
     startedAt: r.started_at ? str(r.started_at) : null,
@@ -479,6 +566,7 @@ export function buildLiveDisplay(params: {
   /** Layar pembuka tampil */
   cover?: boolean;
   coverMessage?: string | null;
+  announcement?: LiveAnnouncement | null;
 }): LiveDisplay {
   const ordered = orderLiveEntries(params.entries);
   const index = params.currentId ? ordered.findIndex((e) => e.id === params.currentId) : -1;
@@ -492,6 +580,7 @@ export function buildLiveDisplay(params: {
     updatedAt: new Date().toISOString(),
     cover: Boolean(params.cover),
     coverMessage: params.coverMessage?.trim() || null,
+    announcement: params.announcement ?? null,
     participant: current
       ? {
           lotteryNumber: current.lotteryNumber || '-',

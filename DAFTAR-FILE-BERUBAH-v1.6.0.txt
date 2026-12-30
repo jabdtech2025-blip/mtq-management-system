@@ -1,0 +1,28 @@
+Manajemen MTQ v1.6.0 — cetak hasil & berita acara, unduh Excel, pengumuman juara di Live.
+Zip ini berisi file yang berubah sejak v1.5.2 (sudah di GitHub).
+Migrasi wajib: supabase/migrations/20261225_v160.sql. Lihat PANDUAN-PASANG-v1.6.0.md.
+
+File baru atau berubah:
+  CHANGELOG.md
+  PANDUAN-PASANG-v1.6.0.md
+  package.json
+  src/components/live/LiveScoringControlView.tsx
+  src/components/rekap/RekapNilaiView.tsx
+  src/components/stages/HasilKelulusanView.tsx
+  src/components/stages/PrintResultsModal.tsx
+  src/components/superadmin/LiveSettingsEditor.tsx
+  src/content/helpContent.ts
+  src/content/landing.ts
+  src/live/LiveAnnouncementScreen.tsx
+  src/live/LiveScoringPage.tsx
+  src/print/eventExport.ts
+  src/print/printSettings.ts
+  src/print/resultsDocument.ts
+  src/services/liveScoring.ts
+  src/services/supabaseDataService.ts
+  src/tests/supabaseRules.test.ts
+  src/utils/excelHelper.ts
+  supabase/functions/ai-assistant/knowledge.ts
+  supabase/migrations/20261225_v160.sql
+  tests/e2e/15-v160-cetak-excel.spec.ts
+  DAFTAR-FILE-BERUBAH-v1.6.0.txt
