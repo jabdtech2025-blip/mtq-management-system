@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { detectLocalMushaf, getKnownLocalMushafAvailability, getMushafPageSources } from '../services/mushafSource';
 import { LiveDisplay, formatLiveMaqra, liveMushafPages } from '../services/liveScoring';
 import { DEFAULT_LIVE_SETTINGS, LiveSettings } from './liveSettings';
+import { LivePresetCard } from './LivePresetCard';
 
 /** Satu halaman mushaf dengan sumber cadangan (R2 → lokal → pihak ketiga). */
 const MushafPageImage: React.FC<{ page: number; hasLocal: boolean }> = ({ page, hasLocal }) => {
@@ -26,7 +27,7 @@ const MushafPageImage: React.FC<{ page: number; hasLocal: boolean }> = ({ page, 
 };
 
 /** Panel mushaf tanpa bingkai: halaman bertumpuk, digulir vertikal, bisa diperbesar layar penuh. */
-const MushafPanel: React.FC<{ pages: number[]; compact: boolean }> = ({ pages, compact }) => {
+export const MushafPanel: React.FC<{ pages: number[]; compact: boolean }> = ({ pages, compact }) => {
   const [hasLocal, setHasLocal] = useState<boolean | null>(() => getKnownLocalMushafAvailability());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -236,6 +237,10 @@ export const LiveDisplayCard: React.FC<{
       )}
     </div>
   );
+
+  if (settings.style !== 'klasik') {
+    return <LivePresetCard display={display} compact={compact} showMushaf={showMushaf} settings={settings} />;
+  }
 
   const ContainerTag = compact ? 'div' : 'main';
 

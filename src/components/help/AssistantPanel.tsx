@@ -68,14 +68,14 @@ export const AssistantPanel: React.FC<{
           role="dialog"
           aria-label="Asisten MTQ"
           data-testid="assistant-panel"
-          className="fixed inset-x-3 bottom-3 top-16 z-40 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:bottom-[92px] sm:right-6 sm:top-auto sm:h-[560px] sm:max-h-[calc(100vh-120px)] sm:w-[380px]"
+          className="fixed inset-x-3 bottom-3 top-16 z-40 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(0,0,0,0.12)] sm:inset-x-auto sm:bottom-[80px] sm:right-6 sm:top-auto sm:h-[560px] sm:max-h-[calc(100vh-120px)] sm:w-[380px]"
         >
-          <div className="flex items-center justify-between bg-[#062a25] px-4 py-3.5 text-white">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 text-slate-900">
             <div>
-              <p className="m-0 text-[15px] font-bold">Asisten MTQ</p>
-              <p className="m-0 text-[11px] opacity-75">Menjawab dari Panduan aplikasi</p>
+              <p className="m-0 text-sm font-semibold">Asisten MTQ</p>
+              <p className="m-0 text-xs text-slate-500">Menjawab dari Panduan aplikasi</p>
             </div>
-            <button type="button" onClick={() => onOpenChange(false)} aria-label="Tutup asisten" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:text-white cursor-pointer">
+            <button type="button" onClick={() => onOpenChange(false)} aria-label="Tutup asisten" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer">
               <X className="h-[18px] w-[18px]" />
             </button>
           </div>
@@ -150,9 +150,9 @@ export const AssistantPanel: React.FC<{
           aria-label={open ? 'Tutup asisten' : 'Buka Asisten MTQ'}
           aria-expanded={open}
           data-testid="assistant-launcher"
-          className={`fixed bottom-6 right-6 z-40 h-[54px] w-[54px] items-center justify-center rounded-full bg-emerald-800 text-white shadow-[0_10px_24px_rgba(14,90,70,0.35)] hover:bg-emerald-900 cursor-pointer ${open ? 'hidden sm:flex' : 'flex'}`}
+          className={`fixed bottom-5 right-5 z-40 h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-[0_4px_12px_rgba(0,0,0,0.10)] hover:bg-slate-50 hover:text-slate-900 cursor-pointer ${open ? 'hidden sm:flex' : 'flex'}`}
         >
-          {open ? <X className="h-[22px] w-[22px]" /> : <MessageCircle className="h-[22px] w-[22px]" />}
+          {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
         </button>
       )}
     </>

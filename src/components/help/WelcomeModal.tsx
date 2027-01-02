@@ -155,7 +155,7 @@ export const WelcomeModal: React.FC<{ userId: string; open: boolean; onClose: ()
             <button
               type="button"
               onClick={() => (step === 0 ? close() : setStep((s) => s - 1))}
-              className="inline-flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex h-10 md:h-9 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               {step === 0 ? 'Lewati' : 'Kembali'}
             </button>
@@ -163,7 +163,7 @@ export const WelcomeModal: React.FC<{ userId: string; open: boolean; onClose: ()
               type="button"
               data-testid="welcome-next"
               onClick={() => (last ? close() : setStep((s) => s + 1))}
-              className="inline-flex h-10 items-center rounded-md bg-emerald-800 px-5 text-sm font-semibold text-white hover:bg-emerald-900 cursor-pointer"
+              className="inline-flex h-10 md:h-9 items-center rounded-md bg-emerald-800 px-5 text-sm font-semibold text-white hover:bg-emerald-900 cursor-pointer"
             >
               {last ? 'Mulai' : 'Lanjut'}
             </button>

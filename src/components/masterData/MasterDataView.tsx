@@ -44,6 +44,7 @@ import {
   CompetitionRuleConfig
 } from '../../types/mtq';
 import { ui } from '../ui/formStyles';
+import { RowActions } from '../ui/RowActions';
 import { findDefaultRule, isDefaultRule } from '../../services/competitionRules';
 import { StatusPill } from '../ui/StatusPill';
 import { getStageCompletion } from '../../services/completion';
@@ -1306,7 +1307,7 @@ export const MasterDataView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab(it.tab)}
-                className="ml-[34px] sm:ml-0 inline-flex items-center min-h-10 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
+                className="ml-[34px] sm:ml-0 inline-flex items-center min-h-10 md:min-h-9 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
               >
                 {it.action} →
               </button>
@@ -1325,13 +1326,10 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 1: Kategori kesalahan, dikelompokkan per rubrik */}
       {activeTab === 'kategori' && (
-        <div className={`${ui.card} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Kategori kesalahan</h3>
-              <p className="text-[13px] text-slate-500 mt-0.5">Setiap kategori memotong nilai satu bidang rubrik.</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:!h-10">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Setiap kategori memotong nilai satu bidang rubrik.</p>
+            <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:!h-10 md:h-9">
             <button
               type="button"
               onClick={() => setIsCopyCategoriesOpen(true)}
@@ -1348,22 +1346,21 @@ export const MasterDataView: React.FC = () => {
             </div>
           </div>
 
+          <div className={`${ui.card} overflow-hidden`}>
           <TableScroll stack>
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
-                <th className="px-5 py-2.5 w-20 whitespace-nowrap">Kode</th>
-                <th className="px-4 py-2.5">Kategori</th>
+                <th className="px-5 py-2.5">Kategori</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Bidang</th>
                 <th className="px-4 py-2.5 text-right whitespace-nowrap">Potongan</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="relative px-5 py-2.5 w-28"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             {errorCategories.length === 0 ? (
               <tbody>
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
+                  <td colSpan={4} className="px-5 py-12 text-center text-slate-500">
                     Belum ada kategori kesalahan.
                   </td>
                 </tr>
@@ -1372,9 +1369,9 @@ export const MasterDataView: React.FC = () => {
               categoryGroups.map((group) => (
                 <tbody key={group.key} className="divide-y divide-slate-100" data-testid="category-group">
                   <tr>
-                    <td colSpan={6} className="px-5 py-2.5 bg-slate-50">
+                    <td colSpan={4} className="px-5 py-2 bg-slate-50">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[13px] font-bold text-slate-800">{group.title}</span>
+                        <span className="text-[13px] font-medium text-slate-900">{group.title}</span>
                         <span className="text-[13px] text-slate-500">{group.subtitle}</span>
                       </div>
                     </td>
@@ -1384,28 +1381,25 @@ export const MasterDataView: React.FC = () => {
                     const isInactive = cat.status === 'Nonaktif';
                     return (
                       <tr key={`${cat.id}-${idx}`} className={`hover:bg-slate-50/70 ${isInactive ? 'text-slate-500' : ''}`}>
-                        <td className="px-5 py-3"><span className={ui.codeChip}>{cat.code}</span></td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">{cat.name}</p>
-                          {cat.scope && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{cat.scope}</p>}
+                        <td className="px-5 py-3">
+                          <span className="font-medium text-slate-900" title={cat.scope}>{cat.name}</span>
+                          <span className="ml-2 text-xs text-slate-400">{cat.code}</span>
+                          {isInactive && <StatusPill tone="gray" className="ml-2">Nonaktif</StatusPill>}
                         </td>
                         <td data-label="Bidang" className="px-4 py-3">
                           {mappedField ? (
-                            <span className={ui.grayChip}>{mappedField.name}</span>
+                            <span className="text-slate-600">{mappedField.name}</span>
                           ) : (
                             <span className="text-xs font-semibold text-amber-700" data-testid="category-unmapped">
                               Belum terpetakan
                             </span>
                           )}
                         </td>
-                        <td data-label="Potongan" className="px-4 py-3 text-right tabular-nums font-semibold text-rose-600 whitespace-nowrap">
+                        <td data-label="Potongan" className="px-4 py-3 text-right tabular-nums text-slate-900 whitespace-nowrap">
                           −{cat.defaultDeduction.toFixed(2)}
                         </td>
-                        <td className="px-4 py-3">
-                          <StatusPill tone={isInactive ? 'gray' : 'green'}>{cat.status}</StatusPill>
-                        </td>
                         <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="flex items-center justify-end"><RowActions>
                             <button
                               onClick={() => openCategoryForm(cat)}
                               className={iconBtn}
@@ -1455,7 +1449,7 @@ export const MasterDataView: React.FC = () => {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
-                          </div>
+                          </RowActions></div>
                         </td>
                       </tr>
                     );
@@ -1465,6 +1459,7 @@ export const MasterDataView: React.FC = () => {
             )}
           </table>
           </TableScroll>
+          </div>
         </div>
       )}
 
@@ -1472,12 +1467,7 @@ export const MasterDataView: React.FC = () => {
       {activeTab === 'rubrik' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Rubrik penilaian</h3>
-              <p className="text-[13px] text-slate-500 mt-0.5">
-                Rubrik bawaan dipakai semua cabang. Rubrik lain hanya untuk cabang yang punya aturan cabang.
-              </p>
-            </div>
+            <p className="text-sm text-slate-500">Rubrik bawaan dipakai semua cabang. Rubrik lain hanya untuk cabang yang punya aturan cabang.</p>
             <button onClick={() => openRubricForm(null)} className={ui.btnPrimary}>
               <Plus className="w-4 h-4" />
               Buat Rubrik
@@ -1494,61 +1484,24 @@ export const MasterDataView: React.FC = () => {
               const sortedFields = rubric.fields.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
               const usage = rubricUsage(rubric);
               const isDefaultRubric = defaultRule?.rubricVersionId === rubric.id;
+              const hasWeight = sortedFields.some((x) => (x.weight ?? 1) !== 1);
               const sheetsText = usage.sheetCount > 0 ? `${usage.sheetCount} lembar` : 'belum ada lembar';
               return (
                 <div key={`${rubric.id}-${idx}`} className={`${ui.card} overflow-hidden`}>
-                  <div className="px-5 py-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100">
+                  <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-base font-bold text-slate-900">{rubric.name}</h4>
-                        <StatusPill tone={isActive ? 'green' : rubric.status === 'Draft' ? 'amber' : 'gray'}>
-                          {rubric.status || 'Aktif'}
-                        </StatusPill>
-                        <span className="text-xs text-slate-500">v{rubric.version}</span>
+                        <h4 className="text-sm font-semibold text-slate-900">{rubric.name}</h4>
+                        {isDefaultRubric && <StatusPill tone="green"><span data-testid="rubric-default-badge">Bawaan</span></StatusPill>}
+                        {!isActive && <StatusPill tone={rubric.status === 'Draft' ? 'amber' : 'gray'}>{rubric.status}</StatusPill>}
                       </div>
-                      <p className="text-[13px] text-slate-500 mt-1">
-                        {rubric.branchName}
-                        {rubric.officialSource ? ` · ${rubric.officialSource}` : ''}
-                      </p>
-                      <p className="text-[13px] text-slate-700 font-semibold mt-0.5" data-testid="rubric-usage">
-                        {isDefaultRubric ? (
-                          <>
-                            <span className="text-emerald-800" data-testid="rubric-default-badge">
-                              Rubrik bawaan · dipakai semua cabang yang tidak punya aturan cabang
-                            </span>
-                            {usage.branches.length > 0 && ` · juga ${usage.branches.join(', ')}`}
-                            {` · ${sheetsText}`}
-                          </>
-                        ) : (
-                          <>
-                            {usage.branches.length > 0
-                              ? `Dipakai oleh ${usage.branches.join(', ')} (aturan cabang) · ${sheetsText}`
-                              : 'Belum dipakai cabang mana pun'}
-                            {rubric.status !== 'Arsip' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  askConfirm({
-                                    title: 'Jadikan rubrik bawaan?',
-                                    description: (
-                                      <>
-                                        <strong>{rubric.name}</strong> akan dipakai semua cabang yang tidak punya aturan cabang.
-                                        Nilai yang sama di batas kuota atau posisi juara diputuskan dalam sidang pleno.
-                                      </>
-                                    ),
-                                    confirmLabel: 'Jadikan bawaan',
-                                    variant: 'primary',
-                                    run: () => setDefaultRubric(rubric.id)
-                                  })
-                                }
-                                className="ml-2.5 text-emerald-800 underline underline-offset-2 hover:text-emerald-950 cursor-pointer"
-                                data-testid="rubric-make-default"
-                              >
-                                Jadikan rubrik bawaan
-                              </button>
-                            )}
-                          </>
-                        )}
+                      <p className="text-[13px] text-slate-500 mt-0.5" data-testid="rubric-usage">
+                        {isDefaultRubric
+                          ? `Dipakai semua cabang tanpa aturan khusus${usage.branches.length > 0 ? ` dan ${usage.branches.join(', ')}` : ''}`
+                          : usage.branches.length > 0
+                            ? `Dipakai ${usage.branches.join(', ')}`
+                            : 'Belum dipakai cabang mana pun'}
+                        {usage.sheetCount > 0 && ` · ${sheetsText}`}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -1567,6 +1520,7 @@ export const MasterDataView: React.FC = () => {
                           Aktifkan
                         </button>
                       )}
+                      <RowActions label={`Tindakan rubrik ${rubric.name}`}>
                       <button
                         onClick={() => openRubricForm(rubric)}
                         className={iconBtn}
@@ -1599,6 +1553,23 @@ export const MasterDataView: React.FC = () => {
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      {!isDefaultRubric && rubric.status !== 'Arsip' && (
+                        <button type="button" title="Jadikan rubrik bawaan" data-testid="rubric-make-default" onClick={() =>
+                          askConfirm({
+                                    title: 'Jadikan rubrik bawaan?',
+                                    description: (
+                                      <>
+                                        <strong>{rubric.name}</strong> akan dipakai semua cabang yang tidak punya aturan cabang.
+                                        Nilai yang sama di batas kuota atau posisi juara diputuskan dalam sidang pleno.
+                                      </>
+                                    ),
+                                    confirmLabel: 'Jadikan bawaan',
+                                    variant: 'primary',
+                                    run: () => setDefaultRubric(rubric.id)
+                                  })
+                        }><Check className="w-4 h-4" /></button>
+                      )}
+                      </RowActions>
                     </div>
                   </div>
 
@@ -1608,14 +1579,11 @@ export const MasterDataView: React.FC = () => {
                     <TableScroll stack>
                       <table className="w-full text-left border-collapse text-[13px] min-w-[560px]">
                         <thead>
-                          <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500 bg-slate-50 border-b border-slate-100">
-                            <th className="px-5 py-2.5 w-12">No.</th>
-                            <th className="px-4 py-2.5 w-24">Kode</th>
-                            <th className="px-4 py-2.5">Bidang</th>
-                            <th className="px-4 py-2.5 text-right whitespace-nowrap">Nilai maks.</th>
-                            <th className="px-4 py-2.5 text-right">Bobot</th>
-                            <th className="px-4 py-2.5">Status</th>
-                            <th className="relative px-5 py-2.5 w-32"><span className="sr-only">Aksi</span></th>
+                          <tr className="text-[13px] font-medium text-slate-500 border-b border-slate-100">
+                            <th className="px-5 py-2.5">Bidang</th>
+                            <th className="px-4 py-2.5 text-right whitespace-nowrap w-40">Nilai maks.</th>
+                            {hasWeight && <th className="px-4 py-2.5 text-right w-28">Bobot</th>}
+                            <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1623,19 +1591,18 @@ export const MasterDataView: React.FC = () => {
                             const isInactive = fld.status === 'Nonaktif' || fld.status === 'Arsip';
                             return (
                               <tr key={`${fld.id}-${fIdx}`} className={isInactive ? 'text-slate-500' : ''}>
-                                <td className="px-5 py-2.5 tabular-nums">{fld.order}</td>
-                                <td className="px-4 py-2.5"><span className={ui.codeChip}>{fld.code}</span></td>
-                                <td className="px-4 py-2.5 font-semibold">{fld.name}</td>
+                                <td className="px-5 py-2.5 font-medium text-slate-900">
+                                  {fld.name}
+                                  <span className="ml-2 text-xs font-normal text-slate-400">{fld.code}</span>
+                                  {isInactive && <StatusPill tone="gray" className="ml-2">Nonaktif</StatusPill>}
+                                </td>
                                 <td data-label="Nilai maks." className="px-4 py-2.5 text-right tabular-nums">
                                   {fld.minScore ? `${fld.minScore}–` : ''}
                                   {fld.maxScore}
                                 </td>
-                                <td data-label="Bobot" className="px-4 py-2.5 text-right tabular-nums">{fld.weight ?? 1}×</td>
-                                <td className="px-4 py-2.5">
-                                  <StatusPill tone={isInactive ? 'gray' : 'green'}>{isInactive ? 'Nonaktif' : 'Aktif'}</StatusPill>
-                                </td>
+                                {hasWeight && <td data-label="Bobot" className="px-4 py-2.5 text-right tabular-nums">{fld.weight ?? 1}×</td>}
                                 <td className="px-5 py-2.5">
-                                  <div className="flex items-center justify-end gap-1">
+                                  <div className="flex items-center justify-end"><RowActions>
                                     <button
                                       onClick={() => openFieldForm(rubric, fld)}
                                       className={iconBtn}
@@ -1660,7 +1627,7 @@ export const MasterDataView: React.FC = () => {
                                     >
                                       <Trash2 className="w-4 h-4" />
                                     </button>
-                                  </div>
+                                  </RowActions></div>
                                 </td>
                               </tr>
                             );
@@ -1669,12 +1636,11 @@ export const MasterDataView: React.FC = () => {
                       </table>
                     </TableScroll>
                   )}
-                  <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 flex justify-between">
-                    <span>{activeFieldsList.length} bidang aktif</span>
-                    <span className={`tabular-nums font-semibold ${totalFieldsMax === rubric.startingScore ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      Total maks. {totalFieldsMax} dari {rubric.startingScore}
-                    </span>
-                  </div>
+                  {totalFieldsMax !== rubric.startingScore && (
+                    <p className="px-5 py-2.5 border-t border-slate-200 text-[13px] text-amber-700 tabular-nums">
+                      Jumlah nilai maksimal {totalFieldsMax}, seharusnya {rubric.startingScore}.
+                    </p>
+                  )}
                 </div>
               );
             })
@@ -1684,20 +1650,16 @@ export const MasterDataView: React.FC = () => {
 
       {/* Tab 3: Aturan Cabang — rubrik resmi tiap cabang & urutan penentu bila seri */}
       {activeTab === 'aturan_cabang' && (
-        <div className={`${ui.card} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Aturan cabang (opsional)</h3>
-              <p className="text-[13px] text-slate-500 mt-0.5">
-                Hanya untuk cabang yang memakai rubrik lain atau urutan penentu nilai seri sesuai juknis.
-              </p>
-            </div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Opsional. Hanya untuk cabang yang memakai rubrik lain atau urutan penentu nilai seri sesuai juknis.</p>
             <button onClick={() => openRuleForm(null)} className={ui.btnSmallPrimary}>
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Aturan Cabang</span>
             </button>
           </div>
 
+          <div className={`${ui.card} overflow-hidden`}>
           {branchRules.length === 0 ? (
             <div className="px-6 py-9 text-center text-[13px] text-slate-600 leading-relaxed" data-testid="rules-empty">
               <p className="font-bold text-slate-900">Belum ada aturan cabang. Ini tidak wajib.</p>
@@ -1716,13 +1678,12 @@ export const MasterDataView: React.FC = () => {
           ) : (
           <TableScroll stack>
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="px-5 py-2.5">Cabang</th>
                 <th className="px-4 py-2.5">Rubrik</th>
-                <th className="px-4 py-2.5">Urutan penentu bila seri</th>
-                <th className="px-4 py-2.5">Sumber</th>
-                <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                <th className="px-4 py-2.5">Penentu bila nilai sama</th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1734,11 +1695,11 @@ export const MasterDataView: React.FC = () => {
                     ruleRubric && ruleBranch && ruleRubric.branchId && ruleRubric.branchId !== ruleBranch.id;
                   return (
                     <tr key={`${rule.id}-${idx}`} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3 font-semibold text-slate-900">{rule.branchName}</td>
+                      <td className="px-5 py-3 font-medium text-slate-900">{rule.branchName}</td>
                       <td data-label="Rubrik" className="px-4 py-3" data-testid="rule-rubric">
                         {ruleRubric ? (
                           <>
-                            <span className="font-semibold text-slate-900">{ruleRubric.name}</span>
+                            <span className="text-slate-600">{ruleRubric.name}</span>
                             {otherBranchRubric && (
                               <span className="block text-xs font-semibold text-amber-700 mt-0.5">
                                 Rubrik milik cabang {ruleRubric.branchName}
@@ -1749,17 +1710,11 @@ export const MasterDataView: React.FC = () => {
                           <span className="text-xs font-semibold text-amber-700">Belum ada rubrik</span>
                         )}
                       </td>
-                      <td data-label="Urutan penentu bila seri" className="px-4 py-3 text-slate-700">
-                        {rule.tieBreakOrder.map((crit) => (crit === 'total' ? 'Nilai total' : crit)).join(' → ')}
-                      </td>
-                      <td data-label="Sumber" className="px-4 py-3">
-                        <p className="text-slate-700">{rule.officialSource || 'Standar'}</p>
-                        <p className={`text-xs mt-0.5 ${rule.isVerifiedOfficial ? 'text-emerald-700' : 'text-amber-700'}`}>
-                          {rule.isVerifiedOfficial ? 'Terverifikasi resmi' : 'Dibuat penyelenggara'}
-                        </p>
+                      <td data-label="Urutan penentu bila seri" className="px-4 py-3 text-slate-600">
+                        {rule.tieBreakOrder.map((crit) => (crit === 'total' ? 'Nilai total' : crit)).join(', ')}
                       </td>
                       <td className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end"><RowActions>
                           <button
                             onClick={() => openRuleForm(rule)}
                             className={iconBtn}
@@ -1791,7 +1746,7 @@ export const MasterDataView: React.FC = () => {
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        </div>
+                        </RowActions></div>
                       </td>
                     </tr>
                   );
@@ -1801,55 +1756,51 @@ export const MasterDataView: React.FC = () => {
           </table>
           </TableScroll>
           )}
+          </div>
         </div>
       )}
 
       {/* Tab 4: Babak Musabaqah — tempat utama mengatur babak, dikelompokkan per cabang */}
       {activeTab === 'babak' && (
-        <div className={`${ui.card} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Babak per cabang</h3>
-              <p className="text-[13px] text-slate-500 mt-0.5">Babak selesai lewat pengesahan di Hasil &amp; Kelulusan.</p>
-            </div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Babak selesai lewat pengesahan di Hasil &amp; Kelulusan.</p>
             <button type="button" data-testid="add-stage-btn" onClick={() => openAddStageModal()} className={ui.btnPrimary}>
               <Plus className="w-4 h-4" />
               Tambah Babak
             </button>
           </div>
 
+          <div className={`${ui.card} overflow-hidden`}>
           {stagesByBranch.length === 0 ? (
             <p className="px-5 py-10 text-center text-[13px] text-slate-500">
               Belum ada babak. Tambahkan babak Penyisihan dan Final untuk setiap cabang.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <TableScroll stack>
+              <table className="w-full text-left border-collapse text-[13px] min-w-[640px]">
+                <thead className={ui.thead}>
+                  <tr>
+                    <th className="px-5 py-2.5">Babak</th>
+                    <th className="px-4 py-2.5 whitespace-nowrap">Sudah dinilai</th>
+                    <th className="px-4 py-2.5 text-right whitespace-nowrap w-24">Lolos</th>
+                    <th className="px-4 py-2.5 text-right whitespace-nowrap w-24">Juara</th>
+                    <th className="px-4 py-2.5 whitespace-nowrap w-32">Status</th>
+                    <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
+                  </tr>
+                </thead>
               {stagesByBranch.map((group) => (
-                <div key={group.branchName}>
-                  <div className="px-5 py-2.5 bg-slate-50 flex items-center justify-between gap-3">
-                    <span className="text-[13px] font-bold text-slate-800">{group.branchName}</span>
-                    <button
-                      type="button"
-                      onClick={() => openAddStageModal(group.branchName)}
-                      className="inline-flex items-center min-h-10 px-2 -mr-2 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
-                    >
-                      + Tambah babak
-                    </button>
-                  </div>
-                  <TableScroll stack>
-                    <table className="w-full text-left border-collapse text-[13px] min-w-[720px]">
-                      <thead>
-                        <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500 border-b border-slate-100">
-                          <th className="px-5 py-2.5 w-16 whitespace-nowrap">Urutan</th>
-                          <th className="px-4 py-2.5">Babak</th>
-                          <th className="px-4 py-2.5 whitespace-nowrap w-[200px]">Penilaian lengkap</th>
-                          <th className="px-4 py-2.5 text-right whitespace-nowrap">Kuota lolos</th>
-                          <th className="px-4 py-2.5 text-right whitespace-nowrap">Juara</th>
-                          <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                          <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
+                <tbody key={group.branchName} className="divide-y divide-slate-100 border-t border-slate-200">
+                  <tr>
+                    <td colSpan={6} className="px-5 py-2 bg-slate-50">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[13px] font-medium text-slate-900">{group.branchName}</span>
+                        <button type="button" onClick={() => openAddStageModal(group.branchName)} className="text-[13px] text-slate-500 hover:text-slate-900 cursor-pointer">
+                          Tambah babak
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                         {group.items.map((stg) => {
                           const locked = stg.isFinalized || stg.status === 'Selesai';
                           const completion = getStageCompletion({
@@ -1871,9 +1822,8 @@ export const MasterDataView: React.FC = () => {
                           const combined = normalizeCombinedScoring(stg.combinedScoring);
                           return (
                             <tr key={stg.id} className="hover:bg-slate-50/70">
-                              <td data-label="Urutan" className="px-5 py-3 tabular-nums font-semibold text-slate-600">{stg.order}</td>
-                              <td className="px-4 py-3">
-                                <p className="font-semibold text-slate-900">{stg.name}</p>
+                              <td className="px-5 py-3">
+                                <p className="font-medium text-slate-900">{stg.name}</p>
                                 {combined && (
                                   <p className="text-xs text-emerald-700 mt-0.5" data-testid="stage-combined-badge">
                                     Nilai gabungan:{' '}
@@ -1887,24 +1837,14 @@ export const MasterDataView: React.FC = () => {
                                   </p>
                                 )}
                               </td>
-                              <td data-label="Penilaian lengkap" className="px-4 py-3">
+                              <td data-label="Sudah dinilai" className="px-4 py-3">
                                 {total === 0 ? (
                                   <span className="text-slate-500">Belum ada peserta</span>
                                 ) : (
-                                  <div className="flex items-center gap-2.5">
-                                    <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                                      <div
-                                        className={`h-full rounded-full ${done === total ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                                        style={{ width: `${Math.round((done / total) * 100)}%` }}
-                                      />
-                                    </div>
-                                    <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                                      {done}/{total} peserta
-                                    </span>
-                                  </div>
+                                  <span className="text-slate-600 tabular-nums">{done} dari {total} peserta</span>
                                 )}
                               </td>
-                              <td data-label="Kuota lolos" className="px-4 py-3 text-right tabular-nums">{stg.qualificationQuota}</td>
+                              <td data-label="Lolos" className="px-4 py-3 text-right tabular-nums">{stg.qualificationQuota}</td>
                               <td data-label="Juara" className="px-4 py-3 text-right tabular-nums">{stg.championCount ?? 3}</td>
                               <td className="px-4 py-3">
                                 <StatusPill tone={locked ? 'gray' : stg.status === 'Aktif' ? 'green' : 'amber'}>
@@ -1912,7 +1852,7 @@ export const MasterDataView: React.FC = () => {
                                 </StatusPill>
                               </td>
                               <td className="px-5 py-3">
-                                <div className="flex items-center justify-end gap-1">
+                                <div className="flex items-center justify-end"><RowActions>
                                   <button
                                     type="button"
                                     disabled={locked}
@@ -1945,52 +1885,51 @@ export const MasterDataView: React.FC = () => {
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
-                                </div>
+                                </RowActions></div>
                               </td>
                             </tr>
                           );
                         })}
-                      </tbody>
-                    </table>
-                  </TableScroll>
-                </div>
+                </tbody>
               ))}
-            </div>
+              </table>
+            </TableScroll>
           )}
           {cabangWithoutStages.length > 0 && (
-            <div className="px-5 py-3 border-t border-amber-200 bg-amber-50 text-[13px] text-amber-900">
+            <div className="px-5 py-3 border-t border-slate-200 text-[13px] text-slate-500">
               Belum punya babak: <strong>{cabangWithoutStages.join(', ')}</strong>. Peserta, maqra, dan hakim cabang ini
               baru bisa didaftarkan setelah babaknya dibuat.
             </div>
           )}
         </div>
+        </div>
       )}
 
       {/* Tab 6: Cabang / Golongan */}
       {activeTab === 'cabang' && (
-        <div className={`${ui.card} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-            <h3 className="text-base font-bold text-slate-900">Cabang &amp; golongan</h3>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Cabang lomba yang bisa dipilih di seluruh aplikasi.</p>
             <button onClick={() => openCabangForm(null)} className={ui.btnPrimary}>
               <Plus className="w-4 h-4" />
               Tambah Cabang
             </button>
           </div>
 
+          <div className={`${ui.card} overflow-hidden`}>
           <TableScroll stack>
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
-                <th className="px-5 py-2.5 w-28 whitespace-nowrap">Kode</th>
-                <th className="px-4 py-2.5">Cabang / golongan</th>
-                <th className="px-4 py-2.5 w-32 whitespace-nowrap">Status</th>
-                <th className="relative px-5 py-2.5 w-20"><span className="sr-only">Aksi</span></th>
+                <th className="px-5 py-2.5">Cabang</th>
+                <th className="px-4 py-2.5 w-40 whitespace-nowrap">Kode</th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {cabangList.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-5 py-12 text-center text-slate-500">
+                  <td colSpan={3} className="px-5 py-12 text-center text-slate-500">
                     Belum ada cabang.
                   </td>
                 </tr>
@@ -2000,15 +1939,13 @@ export const MasterDataView: React.FC = () => {
                     key={`${item.id}-${idx}`}
                     className="hover:bg-slate-50/70 transition-colors"
                   >
-                    <td className="px-5 py-3">
-                      <span className={ui.codeChip}>{item.code}</span>
+                    <td className="px-5 py-3 font-medium text-slate-900">
+                      {item.name}
+                      {item.status !== 'Aktif' && <StatusPill tone="gray" className="ml-2">{item.status}</StatusPill>}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
-                    <td className="px-4 py-3">
-                      <StatusPill tone={item.status === 'Aktif' ? 'green' : 'gray'}>{item.status}</StatusPill>
-                    </td>
+                    <td data-label="Kode" className="px-4 py-3 text-slate-500">{item.code}</td>
                     <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end"><RowActions>
                         <button
                           onClick={() => openCabangForm(item)}
                           className={iconBtn}
@@ -2046,7 +1983,7 @@ export const MasterDataView: React.FC = () => {
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
-                      </div>
+                      </RowActions></div>
                     </td>
                   </tr>
                 ))
@@ -2054,14 +1991,15 @@ export const MasterDataView: React.FC = () => {
             </tbody>
           </table>
           </TableScroll>
+          </div>
         </div>
       )}
 
       {/* Tab 7: Penugasan Hakim */}
       {activeTab === 'hakim' && (
-        <div className={`${ui.card} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-            <h3 className="text-base font-bold text-slate-900">Penugasan hakim</h3>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Bidang yang dinilai tiap hakim, per cabang dan babak.</p>
             <button
               onClick={() => {
                 const firstJudge = users.find((u) => u.role === 'judge');
@@ -2082,13 +2020,14 @@ export const MasterDataView: React.FC = () => {
             </button>
           </div>
 
+          <div className={`${ui.card} overflow-hidden`}>
           <TableScroll stack>
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="px-5 py-2.5">Hakim</th>
                 <th className="px-4 py-2.5">Bidang</th>
-                <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             {assignmentGroups.length === 0 ? (
@@ -2103,12 +2042,10 @@ export const MasterDataView: React.FC = () => {
               assignmentGroups.map((group) => (
                 <tbody key={group.key} className="divide-y divide-slate-100" data-testid="assignment-group">
                   <tr>
-                    <td colSpan={3} className="px-5 py-2.5 bg-slate-50">
+                    <td colSpan={3} className="px-5 py-2 bg-slate-50">
                       <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <span className="text-[13px] font-bold text-slate-800">{group.title}</span>
-                        {group.rubric ? (
-                          <span className="text-[13px] text-slate-500">{group.rubric.name}</span>
-                        ) : (
+                        <span className="text-[13px] font-medium text-slate-900">{group.title}</span>
+                        {group.rubric ? null : (
                           <span className="text-xs font-semibold text-amber-700">Belum ada rubrik</span>
                         )}
                       </div>
@@ -2126,9 +2063,9 @@ export const MasterDataView: React.FC = () => {
                     const fieldName = (fieldId && fieldById.get(fieldId)?.name) || ja.judgeField;
                     return (
                       <tr key={`${ja.id}-${idx}`} className="hover:bg-slate-50/70">
-                        <td className="px-5 py-3 font-semibold text-slate-900">{ja.judgeName}</td>
+                        <td className="px-5 py-3 font-medium text-slate-900">{ja.judgeName}</td>
                         <td data-label="Bidang" className="px-4 py-3">
-                          <span className={ui.grayChip}>{fieldName}</span>
+                          <span className="text-slate-600">{fieldName}</span>
                           {fromOtherRubric && (
                             <span className="ml-2 text-xs font-semibold text-amber-700" data-testid="assignment-other-rubric">
                               Bidang dari rubrik lain
@@ -2136,7 +2073,7 @@ export const MasterDataView: React.FC = () => {
                           )}
                         </td>
                         <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="flex items-center justify-end"><RowActions>
                             {group.rubric && (
                               <button
                                 onClick={() => {
@@ -2174,14 +2111,14 @@ export const MasterDataView: React.FC = () => {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
-                          </div>
+                          </RowActions></div>
                         </td>
                       </tr>
                     );
                   })}
                   {group.uncoveredFields.length > 0 && (
                     <tr>
-                      <td colSpan={3} className="px-5 py-2.5 text-xs font-semibold text-amber-700" data-testid="assignment-uncovered">
+                      <td colSpan={3} className="px-5 py-3 text-[13px] text-amber-700" data-testid="assignment-uncovered">
                         Bidang {group.uncoveredFields.join(', ')} belum punya hakim.
                       </td>
                     </tr>
@@ -2191,6 +2128,7 @@ export const MasterDataView: React.FC = () => {
             )}
           </table>
           </TableScroll>
+          </div>
         </div>
       )}
 
@@ -2204,9 +2142,9 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isAddCategoryOpen}
         onClose={() => setIsAddCategoryOpen(false)}
-        title={editingCategory ? 'Edit Kategori Kesalahan' : 'Tambah Kategori Kesalahan'}
+        title={editingCategory ? 'Ubah Kategori' : 'Tambah Kategori'}
         isBusy={isSaving}
-        size="sm"
+        size="md"
         footer={
           <>
             <button
@@ -2404,18 +2342,18 @@ export const MasterDataView: React.FC = () => {
             }
           >
             <div className="space-y-4 text-[13px]" data-testid="category-revision-modal">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-md border border-slate-200 px-3 py-2">
-                  <p className="text-xs text-slate-500">Potongan sekarang</p>
-                  <p className="font-bold text-rose-600 tabular-nums">−{fmt(pv.oldDeduction)}</p>
-                  {fieldChanged && <p className="text-xs text-slate-500 mt-0.5">Bidang {pv.oldField || '–'}</p>}
-                </div>
-                <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2">
-                  <p className="text-xs text-emerald-800">Potongan baru</p>
-                  <p className="font-bold text-rose-600 tabular-nums">−{fmt(pv.newDeduction)}</p>
-                  {fieldChanged && <p className="text-xs text-emerald-800 mt-0.5">Bidang {pv.newField || '–'}</p>}
-                </div>
+              <div>
+                <span className={ui.label}>Potongan</span>
+                <p className="flex min-h-9 items-center text-sm text-slate-900 tabular-nums">
+                  {fmt(pv.oldDeduction)} menjadi <b className="ml-1 font-semibold">{fmt(pv.newDeduction)}</b>
+                </p>
               </div>
+              {fieldChanged && (
+                <div>
+                  <span className={ui.label}>Bidang</span>
+                  <p className="flex min-h-9 items-center text-sm text-slate-900">{pv.oldField || '–'} menjadi {pv.newField || '–'}</p>
+                </div>
+              )}
 
               <label className="block">
                 <span className={ui.label}>
@@ -2433,7 +2371,7 @@ export const MasterDataView: React.FC = () => {
               </label>
 
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.05em] text-slate-500 mb-1.5">
+                <p className="text-xs font-bold text-slate-500 mb-1.5">
                   Dampak · {changedCount} peserta, {pv.recalculatedSheets ?? 0} lembar
                 </p>
                 {impact.length === 0 ? (
@@ -2442,7 +2380,7 @@ export const MasterDataView: React.FC = () => {
                   <div className="rounded-lg border border-slate-200 overflow-hidden">
                     <TableScroll>
                       <table className="w-full text-left">
-                        <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                        <thead className="text-[13px] font-medium text-slate-500">
                           <tr>
                             <th className="px-3 py-2">No.</th>
                             <th className="px-3 py-2">Peserta</th>
@@ -2521,7 +2459,7 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isAddRubricOpen}
         onClose={() => setIsAddRubricOpen(false)}
-        title={editingRubricMeta ? 'Ubah Rubrik' : 'Buat Rubrik Baru'}
+        title={editingRubricMeta ? 'Ubah Rubrik' : 'Buat Rubrik'}
         isBusy={isSaving}
         size="md"
         footer={
@@ -2675,7 +2613,7 @@ export const MasterDataView: React.FC = () => {
         <Modal
           isOpen={isEditFieldOpen}
           onClose={() => setIsEditFieldOpen(false)}
-          title={editingField ? `Edit Batas Nilai Bidang: ${editingField.name}` : `Tambah Bidang ke ${editingRubric.name}`}
+          title={editingField ? `Ubah Bidang ${editingField.name}` : `Tambah Bidang`}
           size="md"
           footer={
             <>
@@ -2816,7 +2754,7 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isEditRuleOpen}
         onClose={() => setIsEditRuleOpen(false)}
-        title={editingRule ? `Edit Aturan Cabang: ${editingRule.branchName}` : 'Tambah Aturan Cabang'}
+        title={editingRule ? `Ubah Aturan ${editingRule.branchName}` : 'Tambah Aturan Cabang'}
         size="md"
         footer={
           <>
@@ -2838,7 +2776,7 @@ export const MasterDataView: React.FC = () => {
           </>
         }
       >
-        <form id="master-rule-form" onSubmit={handleSaveRuleConfig} className="space-y-5">
+        <form id="master-rule-form" onSubmit={handleSaveRuleConfig} className="space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={ui.label}>
@@ -2906,10 +2844,7 @@ export const MasterDataView: React.FC = () => {
           {/* Dynamic Tie-Break Dropdown Builder */}
           <div>
             <div className="flex items-center justify-between gap-3 mb-2">
-              <div className={ui.sectionTitle}>
-                <span className={ui.sectionNumber}>1</span>
-                Urutan penentu peringkat bila nilai sama
-              </div>
+              <p className="text-sm text-slate-700">Bila nilai sama, lihat urutan ini</p>
               <button
                 type="button"
                 onClick={() => {
@@ -2977,17 +2912,9 @@ export const MasterDataView: React.FC = () => {
                 ));
               })()}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Pilihan diambil dari bidang pada rubrik yang dipilih.
-            </p>
-          </div>
-
-          <div className={ui.sectionTitle}>
-            <span className={ui.sectionNumber}>2</span>
-            Sumber aturan
           </div>
           <div>
-            <label className={ui.label}>Sumber regulasi</label>
+            <label className={ui.label}>Sumber aturan</label>
             <input
               type="text"
               value={ruleOfficialSource}
@@ -2997,7 +2924,7 @@ export const MasterDataView: React.FC = () => {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:!h-10">
+          <div className="flex flex-wrap items-center gap-2 sm:pl-[170px] max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:!h-10 md:h-9">
             <input
               type="checkbox"
               id="ruleVerifiedCheck"
@@ -3006,7 +2933,7 @@ export const MasterDataView: React.FC = () => {
               className="h-4 w-4 rounded border-slate-300 accent-emerald-800"
             />
             <label htmlFor="ruleVerifiedCheck" className="text-[13px] text-slate-700">
-              Regulasi resmi terverifikasi LPTQ
+              Aturan resmi LPTQ
             </label>
           </div>
           {editingRule && ruleRubricId && ruleRubricId !== editingRule.rubricVersionId && sheetsInBranch(ruleBranchName) > 0 && (
@@ -3026,7 +2953,7 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isAddStageOpen}
         onClose={() => setIsAddStageOpen(false)}
-        title={editingStageId ? 'Ubah Babak' : 'Tambah Babak Baru'}
+        title={editingStageId ? 'Ubah Babak' : 'Tambah Babak'}
         size="md"
         footer={
           <>
@@ -3049,7 +2976,7 @@ export const MasterDataView: React.FC = () => {
           </>
         }
       >
-        <form id="master-stage-form" onSubmit={handleSaveStage} className="space-y-4 text-sm" data-testid="stage-form">
+        <form id="master-stage-form" onSubmit={handleSaveStage} className="space-y-3.5 text-sm" data-testid="stage-form">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={ui.label}>Cabang</label>
@@ -3114,7 +3041,7 @@ export const MasterDataView: React.FC = () => {
               />
             </div>
             <div>
-              <label className={ui.label}>Juara final</label>
+              <label className={ui.label}>Jumlah juara</label>
               <input
                 type="number"
                 min={1}
@@ -3138,19 +3065,16 @@ export const MasterDataView: React.FC = () => {
           </div>
           {combinedEligibleStages.length > 0 && (
             <div
-              className="rounded-lg border border-slate-200 px-4 py-3 space-y-3 text-[13px]"
+              className="border-t border-slate-200 pt-4 space-y-3 text-sm"
               data-testid="combined-scoring-section"
             >
               <div className={ui.sectionTitle}>Nilai juara gabungan</div>
-              <p className="text-xs text-slate-500 -mt-1.5">
-                Centang babak sebelumnya yang nilainya ikut dihitung, lalu isi bobotnya. Nilai babak sebelumnya
-                diambil dari hasil resmi yang sudah disahkan. Biarkan tanpa centang untuk memakai nilai babak ini saja.
-              </p>
+              <p className="text-[13px] text-slate-500 !mt-1">Centang babak lain yang nilainya ikut dihitung, lalu isi bobotnya.</p>
               {combinedEligibleStages.map((st) => {
                 const entry = stageCombinedSources[st.id] || { checked: false, weight: '1' };
                 return (
                   <div key={st.id} className="flex items-center gap-3">
-                    <label className="flex flex-1 items-center gap-2 cursor-pointer min-w-0">
+                    <label className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1 cursor-pointer min-w-0">
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-emerald-800 shrink-0"
@@ -3163,8 +3087,8 @@ export const MasterDataView: React.FC = () => {
                           }))
                         }
                       />
-                      <span className="font-semibold text-slate-900">{st.name}</span>
-                      {!st.isFinalized && <StatusPill tone="amber">Belum disahkan</StatusPill>}
+                      <span className="text-slate-900">{st.name}</span>
+                      {!st.isFinalized && <span className="text-[13px] text-slate-400">belum disahkan</span>}
                     </label>
                     <span className="text-xs text-slate-500">Bobot</span>
                     <input
@@ -3207,16 +3131,9 @@ export const MasterDataView: React.FC = () => {
                   Nilai Gabungan = {combinedFormulaPreview}. Peringkat dan juara memakai nilai ini; bila sama,
                   nilai babak ini yang lebih tinggi didahulukan.
                 </p>
-              ) : (
-                <p className="text-xs text-slate-500">Saat ini memakai nilai babak ini saja.</p>
-              )}
+              ) : null}
             </div>
           )}
-          <p className="text-xs text-slate-500">
-            Urutan dihitung per cabang: Penyisihan = 1, Final = 2. Kuota lolos dipakai saat pengesahan babak;
-            jumlah juara dipakai di babak terakhir. Setelah ada lembar penilaian, nama, cabang, dan urutan
-            terkunci. Kuota dan jumlah juara terkunci setelah babak disahkan.
-          </p>
           {stageFormError && (
             <div className="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-[13px] text-rose-800" role="alert">
               {stageFormError}
@@ -3231,7 +3148,7 @@ export const MasterDataView: React.FC = () => {
         onClose={() => setIsAddGenericOpen(false)}
         title={editingCabangId ? 'Ubah Cabang' : 'Tambah Cabang'}
         isBusy={isSaving}
-        size="sm"
+        size="md"
         footer={
           <>
             <button
@@ -3302,8 +3219,8 @@ export const MasterDataView: React.FC = () => {
       <Modal
         isOpen={isAssignJudgeOpen}
         onClose={() => setIsAssignJudgeOpen(false)}
-        title="Penugasan Dewan Hakim"
-        size="sm"
+        title="Tambah Penugasan"
+        size="md"
         footer={
           <>
             <button
@@ -3324,9 +3241,9 @@ export const MasterDataView: React.FC = () => {
           </>
         }
       >
-        <form id="master-assign-judge-form" onSubmit={handleSaveJudgeAssignment} className="space-y-4">
+        <form id="master-assign-judge-form" onSubmit={handleSaveJudgeAssignment} className="space-y-3.5">
           <div>
-            <label className={ui.label}>Dewan hakim</label>
+            <label className={ui.label}>Hakim</label>
             <select
               value={selectedJudgeId}
               onChange={(e) => setSelectedJudgeId(e.target.value)}
@@ -3384,12 +3301,7 @@ export const MasterDataView: React.FC = () => {
 
           <div>
             <label className={ui.label}>Bidang penilaian</label>
-            <p className="text-xs text-slate-500 mb-2">
-              {assignmentRubric
-                ? `Bidang dari rubrik "${assignmentRubric.name}". Centang satu atau beberapa bidang yang dipegang hakim ini.`
-                : 'Pilih cabang untuk melihat bidang rubrik resminya. Centang satu atau beberapa bidang.'}
-            </p>
-            <label className="flex items-center gap-2 px-3 py-2 mb-2 border border-slate-200 rounded-md bg-slate-50 cursor-pointer text-[13px]">
+            <label className="flex items-center gap-2.5 min-h-9 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 className="h-4 w-4 accent-emerald-800"
@@ -3399,10 +3311,9 @@ export const MasterDataView: React.FC = () => {
                   if (e.target.checked) setAssignFieldIds([]);
                 }}
               />
-              <span className="font-semibold text-slate-800">Semua bidang</span>
-              <span className="text-slate-500">(hakim menilai seluruh bidang rubrik)</span>
+              <span className="text-slate-900">Semua bidang</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="divide-y divide-slate-100 border-y border-slate-200">
               {availableFieldsForAssignment.map((fld) => {
                 const alreadyHeld = existingAssignmentsForSelection.some(
                   (ja) => (ja.rubricFieldId || ja.judgeFieldId) === fld.id || ja.judgeField === fld.name
@@ -3411,13 +3322,7 @@ export const MasterDataView: React.FC = () => {
                 return (
                   <label
                     key={fld.id}
-                    className={`flex items-center gap-2 px-3 py-2 border rounded-md text-[13px] ${
-                      assignAllFields || alreadyHeld
-                        ? 'opacity-50 cursor-not-allowed border-slate-200'
-                        : checked
-                          ? 'border-emerald-600 bg-emerald-50 cursor-pointer'
-                          : 'border-slate-300 cursor-pointer'
-                    }`}
+                    className={`flex items-center gap-2.5 min-h-10 text-sm ${assignAllFields || alreadyHeld ? 'text-slate-400 cursor-not-allowed' : 'text-slate-900 cursor-pointer'}`}
                   >
                     <input
                       type="checkbox"
@@ -3430,8 +3335,8 @@ export const MasterDataView: React.FC = () => {
                         )
                       }
                     />
-                    <span className="font-semibold text-slate-800">{fld.name}</span>
-                    {alreadyHeld && <span className="text-xs text-slate-500">sudah ditugaskan</span>}
+                    <span>{fld.name}</span>
+                    {alreadyHeld && <span className="ml-auto text-[13px]">sudah ditugaskan</span>}
                   </label>
                 );
               })}
@@ -3592,7 +3497,7 @@ export const MasterDataView: React.FC = () => {
         onClose={() => setEditAssignment(null)}
         title="Ubah bidang penugasan"
         subtitle={editAssignment ? editAssignment.ja.judgeName : undefined}
-        size="sm"
+        size="md"
         isBusy={isSaving}
         footer={
           <>

@@ -19,6 +19,7 @@ import { User, UserRole } from '../../types/mtq';
 import { buildJudgeAssignmentLabels } from '../../utils/judgeAssignmentLabels';
 import { Badge, ConfirmDialog, Modal, PageHeader } from '../ui';
 import { ui } from '../ui/formStyles';
+import { RowActions } from '../ui/RowActions';
 
 const MAX_ASSIGNMENT_ROWS = 3;
 
@@ -225,23 +226,8 @@ export const UserManagementView: React.FC = () => {
 
   const userProvStatus = (u: (typeof filteredUsers)[number]) =>
     u.provisioningStatus || (u.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif');
-  const renderUserRole = (u: (typeof filteredUsers)[number]) => (<>
-                        <Badge
-                          variant={
-                            u.role === 'superadmin'
-                              ? 'neutral'
-                              : u.role === 'admin'
-                              ? 'success'
-                              : 'info'
-                          }
-                        >
-                          {u.role === 'superadmin'
-                            ? 'Superadmin'
-                            : u.role === 'admin'
-                            ? 'Admin MTQ'
-                            : u.judgeCategory || 'Dewan Hakim'}
-                        </Badge>
-                      </>);
+  const renderUserRole = (u: (typeof filteredUsers)[number]) =>
+    u.role === 'superadmin' ? 'Superadmin' : u.role === 'admin' ? 'Admin MTQ' : u.judgeCategory || 'Dewan Hakim';
   const renderUserAssignments = (u: (typeof filteredUsers)[number]) => (<>
                         {u.role === 'judge' ? (
                           (() => {
@@ -249,7 +235,7 @@ export const UserManagementView: React.FC = () => {
                             if (labels.length === 0) {
                               return (
                                 <div>
-                                  <Badge variant="warning">Belum ditugaskan</Badge>
+                                  <span className="text-amber-700">Belum ditugaskan</span>
                                   {u.judgeField && (
                                     <p className="text-xs text-slate-500 mt-1">Bidang akun: {u.judgeField}</p>
                                   )}
@@ -257,25 +243,14 @@ export const UserManagementView: React.FC = () => {
                               );
                             }
                             const shown = labels.slice(0, MAX_ASSIGNMENT_ROWS);
-                            const hidden = labels.slice(MAX_ASSIGNMENT_ROWS);
                             return (
-                              <div className="space-y-1.5">
-                                {shown.map((a) => (
-                                  <div key={a.key}>
-                                    <p className="font-medium text-slate-800">{a.field}</p>
-                                    <p className="text-xs text-slate-500">
-                                      {a.branch} ({a.stage})
-                                    </p>
-                                  </div>
-                                ))}
-                                {hidden.length > 0 && (
-                                  <p
-                                    className="text-xs font-semibold text-emerald-800"
-                                    title={hidden.map((a) => `${a.field} · ${a.branch} (${a.stage})`).join('\n')}
-                                  >
-                                    +{hidden.length} penugasan lainnya
-                                  </p>
-                                )}
+                              <div className="text-slate-600" title={labels.map((a) => `${a.field} · ${a.branch} (${a.stage})`).join('\n')}>
+                                {Array.from(new Set(labels.map((a) => a.field))).join(', ')}
+                                <p className="text-slate-500 mt-0.5">
+                                  {Array.from(new Set(shown.map((a) => `${a.branch}, ${a.stage}`))).slice(0, 1).join('')}
+                                  {new Set(labels.map((a) => `${a.branch}, ${a.stage}`)).size > 1 &&
+                                    ` dan ${new Set(labels.map((a) => `${a.branch}, ${a.stage}`)).size - 1} lainnya`}
+                                </p>
                               </div>
                             );
                           })()
@@ -283,7 +258,7 @@ export const UserManagementView: React.FC = () => {
                           <span className="text-slate-300">—</span>
                         )}
                       </>);
-  const renderUserStatus = (u: (typeof filteredUsers)[number], provStatus: string) => (<>
+  const renderUserStatus = (u: (typeof filteredUsers)[number], provStatus: string) => provStatus === 'Aktif' && !u.provisioningMessage ? null : (<>
                         <div className="space-y-1">
                           <Badge
                             variant={
@@ -295,7 +270,6 @@ export const UserManagementView: React.FC = () => {
                                 ? 'danger'
                                 : 'neutral'
                             }
-                            icon={provStatus === 'Aktif' ? <CheckCircle2 /> : <XCircle />}
                           >
                             {provStatus}
                           </Badge>
@@ -307,7 +281,7 @@ export const UserManagementView: React.FC = () => {
                         </div>
                       </>);
   const renderUserActions = (u: (typeof filteredUsers)[number], provStatus: string) => (<>
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <RowActions label={`Tindakan akun ${u.name}`}>
                           {provStatus === 'Gagal / Perlu Tindakan Admin' && (
                             <button
                               type="button"
@@ -323,7 +297,7 @@ export const UserManagementView: React.FC = () => {
                               type="button"
                               onClick={() => handleSendPasswordReset(u.email)}
                               className={ui.btnSmall}
-                              title="Kirim Email Reset Kata Sandi"
+                              title="Kirim reset kata sandi"
                             >
                               Reset Sandi
                             </button>
@@ -332,11 +306,12 @@ export const UserManagementView: React.FC = () => {
                             type="button"
                             onClick={() => handleOpenEdit(u)}
                             className={ui.iconBtn}
-                            title="Edit Profil" aria-label="Edit Profil">
+                            title="Ubah akun" aria-label="Edit Profil">
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
+                            data-menu={u.status !== 'Nonaktif' ? 'Nonaktifkan akun' : 'Aktifkan akun'}
                             onClick={async () => {
                               const res = await toggleUserStatus(u.id);
                               setOperationBanner({
@@ -368,6 +343,7 @@ export const UserManagementView: React.FC = () => {
                           </button>
                           <button
                             type="button"
+                            data-menu="Hapus akun"
                             onClick={() => setDeletingUser(u)}
                             disabled={
                               u.id === currentUser.id ||
@@ -387,7 +363,7 @@ export const UserManagementView: React.FC = () => {
                             }>
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        </div>
+                        </RowActions>
                       </>);
 
   return (
@@ -459,7 +435,7 @@ export const UserManagementView: React.FC = () => {
               setSearchQuery('');
               setSelectedRoleFilter('Semua Peran');
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -476,20 +452,13 @@ export const UserManagementView: React.FC = () => {
             filteredUsers.map((u, idx) => {
               const provStatus = userProvStatus(u);
               return (
-                <div key={`m-${u.id}-${idx}`} className="p-4 space-y-3 text-[13px]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-slate-900">{u.name}</p>
-                      <p className="text-xs text-slate-500 mt-0.5 break-all">{[u.username, u.email].filter(Boolean).join(' · ')}</p>
-                      {u.mimbarLocation && <p className="text-xs text-slate-500">{u.mimbarLocation}</p>}
-                    </div>
-                    <div className="shrink-0">{renderUserRole(u)}</div>
+                <div key={`m-${u.id}-${idx}`} className="flex items-start justify-between gap-3 px-4 py-3 text-[13px]">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">{u.name}{renderUserStatus(u, provStatus)}</div>
+                    <p className="text-slate-500 break-all">{renderUserRole(u)} · {u.email || u.username}</p>
+                    {u.role === 'judge' && renderUserAssignments(u)}
                   </div>
-                  {u.role === 'judge' && <div>{renderUserAssignments(u)}</div>}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div>{renderUserStatus(u, provStatus)}</div>
-                    <div className="[&_button]:min-h-10 [&_button]:min-w-10">{renderUserActions(u, provStatus)}</div>
-                  </div>
+                  {renderUserActions(u, provStatus)}
                 </div>
               );
             })
@@ -497,20 +466,19 @@ export const UserManagementView: React.FC = () => {
         </div>
         <TableScroll className="hidden md:block">
           <table className="w-full text-left border-collapse min-w-[780px] text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="px-5 py-2.5">Nama</th>
-                <th className="px-4 py-2.5">Username</th>
+                <th className="px-4 py-2.5">Email</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Peran</th>
                 <th className="px-4 py-2.5">Penugasan</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-500">
+                  <td colSpan={5} className="p-8 text-center text-slate-500">
                     Tidak ada akun yang sesuai.
                   </td>
                 </tr>
@@ -521,18 +489,11 @@ export const UserManagementView: React.FC = () => {
                   return (
                     <tr key={`${u.id}-${idx}`} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3">
-                        <p className="font-semibold text-slate-900">{u.name}</p>
-                        {u.mimbarLocation && (
-                          <p className="text-xs text-slate-500 mt-0.5">{u.mimbarLocation}</p>
-                        )}
+                        <div className="flex items-center gap-2 font-medium text-slate-900">{u.name}{renderUserStatus(u, provStatus)}</div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        <p>{u.username}</p>
-                        {u.email && <p className="text-xs text-slate-500">{u.email}</p>}
-                      </td>
-                      <td className="px-4 py-3">{renderUserRole(u)}</td>
+                      <td className="px-4 py-3 text-slate-600">{u.email || u.username}</td>
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{renderUserRole(u)}</td>
                       <td className="px-4 py-3">{renderUserAssignments(u)}</td>
-                      <td className="px-4 py-3">{renderUserStatus(u, provStatus)}</td>
                       <td className="px-5 py-3 text-right whitespace-nowrap">{renderUserActions(u, provStatus)}</td>
                     </tr>
                   );
@@ -547,7 +508,7 @@ export const UserManagementView: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingUser ? 'Edit Pengguna / Hakim' : 'Tambah Pengguna Baru'}
+        title={editingUser ? 'Ubah Pengguna' : 'Tambah Pengguna'}
         size="md"
         footer={
           <>
@@ -571,7 +532,7 @@ export const UserManagementView: React.FC = () => {
         <form id="user-management-form" onSubmit={handleSaveUser} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className={ui.label}>Nama Lengkap & Gelar</label>
+              <label className={ui.label}>Nama lengkap</label>
               <input
                 type="text"
                 value={formName}
@@ -582,7 +543,7 @@ export const UserManagementView: React.FC = () => {
               />
             </div>
             <div>
-              <label className={ui.label}>Peran Akun</label>
+              <label className={ui.label}>Peran</label>
               <select aria-label="Peran akun"
                 value={formRole}
                 onChange={(e) => setFormRole(e.target.value as UserRole)}
@@ -608,7 +569,7 @@ export const UserManagementView: React.FC = () => {
             </div>
             <div>
               <label className={ui.label}>
-                Email {!editingUser && formPassword ? '(Wajib)' : '(Opsional)'}
+                Email {!editingUser && formPassword && <span className={ui.required}>*</span>}
               </label>
               <input
                 type="email"
@@ -624,29 +585,26 @@ export const UserManagementView: React.FC = () => {
           {!editingUser && (
             <div>
               <label className={ui.label}>
-                Kata Sandi Awal (Minimal 8 Karakter)
+                Kata sandi awal
               </label>
               <input
                 type="password"
                 minLength={8}
                 value={formPassword}
                 onChange={(e) => setFormPassword(e.target.value)}
-                placeholder="Isi kata sandi untuk langsung membuat akun login"
+                placeholder="Minimal 8 karakter"
                 className={ui.input}
               />
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Jika diisi, sistem akan langsung membuat akun login dengan kata sandi ini tanpa mengeluarkan sesi aktif Anda.
+                Diisi: akun langsung bisa dipakai masuk.
               </p>
             </div>
           )}
 
           {formRole === 'judge' && (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-3">
-              <p className="font-bold text-xs uppercase tracking-wider text-emerald-800">
-                Bidang & Penugasan Hakim
-              </p>
+            <div className="space-y-3.5">
               <div>
-                <label className={ui.label}>Bidang Penilaian Utama</label>
+                <label className={ui.label}>Bidang penilaian</label>
                 <select aria-label="Bidang penilaian utama"
                   value={formField}
                   onChange={(e) => setFormField(e.target.value)}
@@ -665,8 +623,8 @@ export const UserManagementView: React.FC = () => {
 
               {editingUser && (assignmentsByJudge.get(editingUser.id) || []).length > 0 && (
                 <div>
-                  <p className="font-bold text-slate-600 mb-1">Penugasan saat ini</p>
-                  <ul className="space-y-0.5 text-slate-700">
+                  <p className={ui.label}>Penugasan saat ini</p>
+                  <ul className="space-y-0.5 text-sm text-slate-700 sm:pt-2">
                     {(assignmentsByJudge.get(editingUser.id) || []).map((a) => (
                       <li key={a.key}>
                         <span className="font-semibold">{a.field}</span>
@@ -679,24 +637,13 @@ export const UserManagementView: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-start gap-2 rounded-lg bg-white border border-slate-200 p-2.5 text-slate-600 leading-relaxed">
-                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-700" />
-                <div className="space-y-1.5">
-                  <p>
-                    {editingUser
-                      ? 'Cabang, babak, dan bidang yang dinilai hakim diatur di menu Penugasan Hakim, bukan di formulir ini.'
-                      : 'Setelah akun dibuat, tugaskan hakim pada cabang, babak, dan bidang di menu Penugasan Hakim.'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={openJudgeAssignmentPage}
-                    className="inline-flex items-center gap-1 font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer"
-                  >
-                    <span>Buka Master Data &amp; Rubrik › Penugasan Hakim</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+              <p className="text-[13px] text-slate-500 sm:pl-[170px]">
+                Cabang dan babak diatur di{' '}
+                <button type="button" onClick={openJudgeAssignmentPage} className="text-slate-900 underline underline-offset-2 cursor-pointer">
+                  Penugasan Hakim
+                </button>
+                .
+              </p>
             </div>
           )}
         </form>

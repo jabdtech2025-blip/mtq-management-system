@@ -79,7 +79,7 @@ export const Tabs: React.FC<TabsProps> = ({ items, activeTab, onChange, ariaLabe
     'absolute top-1 z-10 w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm inline-flex items-center justify-center hover:bg-slate-50 cursor-pointer';
 
   return (
-    <div className={`relative border-b border-slate-200 ${className}`}>
+    <div className={`relative ${className}`}>
       {edge.left && (
         <button type="button" aria-label="Tab sebelumnya" onClick={() => nudge(-1)} className={`${arrowBtn} left-0`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -95,7 +95,7 @@ export const Tabs: React.FC<TabsProps> = ({ items, activeTab, onChange, ariaLabe
         className="overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={mask ? { WebkitMaskImage: mask, maskImage: mask } : undefined}
       >
-      <div role="tablist" aria-label={ariaLabel} className="flex items-end gap-1 min-w-max">
+      <div role="tablist" aria-label={ariaLabel} className="inline-flex items-center gap-1 min-w-max rounded-md bg-slate-100 p-[3px]">
         {items.map((item) => {
           const isActive = item.id === activeTab;
           return (
@@ -107,18 +107,17 @@ export const Tabs: React.FC<TabsProps> = ({ items, activeTab, onChange, ariaLabe
               disabled={item.disabled}
               data-testid={item.testId}
               onClick={() => onChange(item.id)}
-              className={`inline-flex items-center gap-2 h-10 px-3.5 -mb-px border-b-2 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 ${
+              className={`inline-flex items-center gap-2 h-9 md:h-[30px] px-3 rounded-sm text-sm font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 ${
                 isActive
-                  ? 'border-emerald-700 text-emerald-800'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {item.icon && <span className="shrink-0 inline-flex">{item.icon}</span>}
               <span>{item.label}</span>
               {item.badge !== undefined && (
                 <span
                   className={`h-5 min-w-5 px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
-                    isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'
+                    isActive ? 'bg-slate-100 text-slate-700' : 'bg-slate-200/70 text-slate-600'
                   }`}
                 >
                   {item.badge}

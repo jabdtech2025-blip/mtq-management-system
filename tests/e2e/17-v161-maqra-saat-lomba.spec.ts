@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { enterDemoSimulation } from './helpers/auth';
+import { pickRowAction } from './helpers/rowMenu';
 
 /** Mode Demo: kosongkan maqra peserta #06 di babak Penyisihan (seperti maqra yang ditetapkan saat lomba). */
 async function clearMaqraOf06(page: Page) {
@@ -59,7 +60,7 @@ test.describe('E2E v1.6.1: maqra saat lomba, catatan untuk ditinjau, Live Publik
     await page.getByRole('button', { name: /Bank Soal & Maqra/ }).first().click();
     await page.getByRole('tab', { name: 'Penetapan' }).or(page.getByRole('button', { name: 'Penetapan' })).first().click();
     await expect(page.getByRole('button', { name: 'Tambah Maqra Peserta' })).toBeVisible();
-    await page.getByTestId('assign-edit').first().click();
+    await pickRowAction(page, 'Ubah maqra');
     await expect(page.getByTestId('onsite-maqra-scope')).toBeVisible();
     await page.getByTestId('onsite-maqra-end').last().fill('14');
     await page.getByTestId('onsite-maqra-reason').fill('Salah ketik ayat selesai');

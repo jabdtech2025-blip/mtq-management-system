@@ -45,7 +45,7 @@ test.describe('E2E: Lembar Penilaian Dewan Hakim, Dual Panel & Anotasi Mushaf', 
     await expect(page.getByTitle(/Penghapus Anotasi/i)).toBeVisible();
 
     // Verifikasi panel kanan: Peserta Sedang Dinilai & Nilai Akhir
-    await expect(page.getByText(/Peserta Sedang Dinilai/i).first()).toBeVisible();
+    await expect(page.getByText(/Sedang dinilai/i).first()).toBeVisible();
     await expect(page.getByText(/Nilai Akhir Hakim/i).first()).toBeVisible();
     await expect(page.getByText(/\/ 100/i).first()).toBeVisible();
   });

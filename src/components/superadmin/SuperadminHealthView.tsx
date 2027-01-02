@@ -33,33 +33,33 @@ interface ManualHealthCheckDefinition {
 const MANUAL_HEALTH_CHECKS: ManualHealthCheckDefinition[] = [
   {
     id: 'db_point_in_time_recovery',
-    label: 'PITR & Cadangan Otomatis Supabase Aktif',
+    label: 'Cadangan otomatis menyala',
     description:
-      'Aktifkan backup otomatis atau PITR di Database → Backups untuk menjaga keamanan data nilai.'
+      'Supabase, Database, Backups.'
   },
   {
     id: 'auth_email_rate_limit',
-    label: 'Rate Limiting Auth Supabase Proporsional',
+    label: 'Batas login cukup longgar',
     description:
-      'Sesuaikan Authentication → Rate Limits agar dewan hakim tidak terblokir saat login massal.'
+      'Supabase, Authentication, Rate Limits. Agar hakim tidak terblokir saat login bersamaan.'
   },
   {
     id: 'self_signup_disabled',
-    label: 'Pendaftaran Mandiri Supabase Dinonaktifkan',
+    label: 'Pendaftaran mandiri dimatikan',
     description:
-      'Matikan "Allow new users to sign up" di Authentication → Providers agar akun hanya lewat undangan admin.'
+      'Supabase, Authentication, Providers. Akun hanya lewat undangan.'
   },
   {
     id: 'realtime_publication',
-    label: 'Realtime Supabase Aktif untuk Rekap Nilai',
+    label: 'Rekap nilai diperbarui langsung',
     description:
-      'Pastikan publikasi Realtime aktif pada tabel penilaian, partisipasi, dan babak lomba.'
+      'Supabase Realtime menyala untuk penilaian dan babak.'
   },
   {
     id: 'auth_redirect_urls',
-    label: 'Site URL / Redirect URLs Auth Memuat /app',
+    label: 'Alamat undangan dan reset sandi benar',
     description:
-      'Cantumkan rute /app pada Authentication → URL Configuration untuk undangan dan reset sandi.'
+      'Supabase, Authentication, URL Configuration memuat /app.'
   }
 ];
 
@@ -362,7 +362,7 @@ export const SuperadminHealthView: React.FC = () => {
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title="Kesehatan Sistem"
-        description="Pemeriksaan otomatis data dan keamanan."
+        description={<>Terakhir diperiksa <span data-testid="health-last-checked" className="tabular-nums">{lastCheckedAt}</span></>}
         actions={
           <Button
             type="button"
@@ -378,280 +378,91 @@ export const SuperadminHealthView: React.FC = () => {
         }
       />
 
-      {/* Kartu Ringkasan Status */}
-      <section
-        aria-label="Health Dashboard Platform"
-        data-testid="platform-health-dashboard"
-        className="bg-white rounded-lg border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Activity className="w-4 h-4 text-emerald-700" />
-            <span>
-              Waktu Pemeriksaan Terakhir:{' '}
-              <strong
-                data-testid="health-last-checked"
-                className="tabular-nums text-slate-800"
-              >
-                {lastCheckedAt}
-              </strong>
-            </span>
+      <div aria-label="Ringkasan kesehatan" data-testid="platform-health-dashboard" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {(
+          [
+            ['health-summary-critical', 'Kritis', criticalCount, 'Harus segera diperbaiki', criticalCount > 0 ? 'text-rose-700' : 'text-slate-900'],
+            ['health-summary-warning', 'Perlu dicek', warningCount, 'Sebaiknya diperiksa', warningCount > 0 ? 'text-amber-700' : 'text-slate-900'],
+            ['health-summary-ok', 'Normal', okCount, `dari ${healthItems.length} pemeriksaan`, 'text-slate-900'],
+            ['health-summary-manual', 'Cek manual', `${manualCheckedCount}/${MANUAL_HEALTH_CHECKS.length}`, 'sudah ditandai selesai', 'text-slate-900']
+          ] as const
+        ).map(([id, label, value, sub, tone]) => (
+          <div key={id} data-testid={id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-sm text-slate-500">{label}</p>
+            <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value}</p>
+            <p className="mt-0.5 text-[13px] text-slate-500">{sub}</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500">
-            {healthItems.length} pemeriksaan
-          </span>
-        </div>
+        ))}
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div
-            data-testid="health-summary-critical"
-            className={`p-4 rounded-md border flex items-center justify-between ${
-              criticalCount > 0
-                ? 'bg-rose-50/80 border-rose-200 text-rose-900'
-                : 'bg-slate-50 border-slate-200 text-slate-700'
-            }`}
-          >
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
-                Kritis
-              </p>
-              <p className="text-2xl font-extrabold tabular-nums mt-1">
-                {criticalCount}
-              </p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Gangguan skema / nilai
-              </p>
-            </div>
-            <XCircle
-              className={`w-8 h-8 shrink-0 ${
-                criticalCount > 0 ? 'text-rose-600' : 'text-slate-300'
-              }`}
-            />
-          </div>
-
-          <div
-            data-testid="health-summary-warning"
-            className={`p-4 rounded-md border flex items-center justify-between ${
-              warningCount > 0
-                ? 'bg-amber-50/80 border-amber-200 text-amber-900'
-                : 'bg-slate-50 border-slate-200 text-slate-700'
-            }`}
-          >
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                Peringatan
-              </p>
-              <p className="text-2xl font-extrabold tabular-nums mt-1">
-                {warningCount}
-              </p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Perlu ditindaklanjuti
-              </p>
-            </div>
-            <AlertTriangle
-              className={`w-8 h-8 shrink-0 ${
-                warningCount > 0 ? 'text-amber-600' : 'text-slate-300'
-              }`}
-            />
-          </div>
-
-          <div
-            data-testid="health-summary-ok"
-            className="p-4 rounded-md border bg-emerald-50/70 border-emerald-200 text-emerald-950 flex items-center justify-between"
-          >
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                Normal
-              </p>
-              <p className="text-2xl font-extrabold tabular-nums mt-1">
-                {okCount}
-              </p>
-              <p className="text-xs text-emerald-700 mt-0.5">
-                Lolos tanpa temuan
-              </p>
-            </div>
-            <CheckCircle2 className="w-8 h-8 shrink-0 text-emerald-600" />
-          </div>
-        </div>
-
-        {/* Daftar Pemeriksaan Otomatis (Accordion 9 Item) */}
-        <div className="space-y-2 pt-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Pemeriksaan otomatis
-            </h2>
-            <span className="text-xs text-slate-500">
-              Klik baris untuk rincian
-            </span>
-          </div>
-
-          <div className="divide-y divide-slate-200 border border-slate-200 rounded-md overflow-hidden">
-            {healthItems.map((item) => {
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <h2 className="px-5 py-3.5 border-b border-slate-200 text-sm font-semibold text-slate-900">Pemeriksaan otomatis</h2>
+          <div className="divide-y divide-slate-100">
+            {[...healthItems]
+              .sort((a, b) => ({ critical: 0, warning: 1, ok: 2 })[a.status] - { critical: 0, warning: 1, ok: 2 }[b.status])
+              .map((item) => {
               const isExpanded = Boolean(expandedKeys[item.key]);
-              const badgeVariant =
-                item.status === 'critical'
-                  ? 'danger'
-                  : item.status === 'warning'
-                  ? 'warning'
-                  : 'success';
-              const statusLabel =
-                item.status === 'critical'
-                  ? 'Kritis'
-                  : item.status === 'warning'
-                  ? 'Peringatan'
-                  : 'Normal';
-
               return (
-                <div
-                  key={item.key}
-                  data-testid={`health-check-${item.key}`}
-                  className="bg-white"
-                >
+                <div key={item.key} data-testid={`health-check-${item.key}`}>
                   <button
                     type="button"
                     onClick={() => toggleExpand(item.key)}
                     aria-expanded={isExpanded}
                     data-testid={`health-toggle-${item.key}`}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                    className="w-full px-5 py-3 flex items-center gap-3 hover:bg-slate-50 transition-colors text-left text-sm cursor-pointer"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {item.status === 'critical' ? (
-                        <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                      ) : item.status === 'warning' ? (
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 truncate">
-                          {item.label}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-xs tabular-nums font-bold text-slate-700">
-                        {item.count} temuan
-                      </span>
-                      <Badge variant={badgeVariant}>{statusLabel}</Badge>
-                      {isExpanded ? (
-                        <ChevronUp className="w-4 h-4 text-slate-500" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-500" />
-                      )}
-                    </div>
+                    <span className="min-w-0 flex-1 text-slate-900">{item.label}</span>
+                    {item.status === 'ok' ? (
+                      <span className="text-[13px] text-slate-400">Normal</span>
+                    ) : (
+                      <Badge variant={item.status === 'critical' ? 'danger' : 'warning'}>{item.count} temuan</Badge>
+                    )}
+                    <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                   </button>
-
                   {isExpanded && (
-                    <div
-                      data-testid={`health-detail-${item.key}`}
-                      className="px-4 pb-4 pt-2 bg-slate-50/80 border-t border-slate-100 space-y-3 text-xs"
-                    >
-                      <div className="p-3 rounded-sm bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <Wrench className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold text-slate-800">Langkah Perbaikan:</p>
-                            <p className="text-slate-600 mt-0.5 leading-relaxed">
-                              {item.how_to_fix}
-                            </p>
-                          </div>
-                        </div>
-
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleNavigateFromHealthItem(item)}
-                          data-testid={`health-action-${item.key}`}
-                          className="shrink-0"
-                        >
-                          <span>{getActionLabelForCheck(item.key)}</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-
-                      {item.detail && item.detail.length > 0 ? (
-                        <div className="space-y-1.5">
-                          <p className="font-bold text-slate-700">
-                            Contoh Data ({item.detail.length} baris ditampilkan, maks. 20):
-                          </p>
-                          <div className="max-h-56 overflow-y-auto rounded-sm border border-slate-200 bg-white divide-y divide-slate-100">
-                            {item.detail.map((row, rIdx) => (
-                              <div
-                                key={rIdx}
-                                className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700"
-                              >
-                                {Object.entries(row).map(([k, v]) => (
-                                  <span key={k} className="mr-3">
-                                    <strong className="text-slate-500">{k}:</strong>{' '}
-                                    {String(v ?? '-')}
-                                  </span>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-emerald-700 font-medium">
-                          Tidak ada temuan bermasalah pada indikator ini.
-                        </p>
-                      )}
+                    <div data-testid={`health-detail-${item.key}`} className="px-5 pb-4 text-[13px] text-slate-600">
+                          <p className="max-w-prose leading-relaxed">{item.status === 'ok' ? 'Tidak ada temuan.' : item.how_to_fix}</p>
+                          {item.detail && item.detail.length > 0 && (
+                            <ul className="mt-3 max-h-56 overflow-y-auto divide-y divide-slate-100 border-y border-slate-100">
+                              {item.detail.map((row, rIdx) => (
+                                <li key={rIdx} className="py-2">
+                                  {Object.entries(row).filter(([k, v]) => v && !/(^|_)id$/i.test(k)).map(([, v]) => String(v)).join(' · ')}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {item.status !== 'ok' && <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => handleNavigateFromHealthItem(item)} data-testid={`health-action-${item.key}`}>
+                            {getActionLabelForCheck(item.key)}
+                          </Button>}
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Seksi Pemeriksaan Manual */}
-        <div
-          data-testid="health-manual-section"
-          className="pt-4 border-t border-slate-200 space-y-3"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CheckSquare className="w-4 h-4 text-emerald-700" />
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Pemeriksaan Manual Infrastruktur & Keamanan Produksi
-              </h2>
-            </div>
-            <Badge
-              variant={
-                manualCheckedCount === MANUAL_HEALTH_CHECKS.length ? 'success' : 'warning'
-              }
-            >
-              {manualCheckedCount} / {MANUAL_HEALTH_CHECKS.length} Terverifikasi Manual
-            </Badge>
+        <section data-testid="health-manual-section" className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">Cek manual</h2>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {MANUAL_HEALTH_CHECKS.map((m) => {
-              const isChecked = Boolean(siteSettings.manualChecks?.[m.id]);
-              return (
-                <div
-                  key={m.id}
-                  className={`p-3.5 rounded-md border transition-colors ${
-                    isChecked
-                      ? 'bg-emerald-50/40 border-emerald-200'
-                      : 'bg-slate-50/70 border-slate-200'
-                  }`}
-                >
-                  <Checkbox
-                    id={`manual-check-${m.id}`}
-                    data-testid={`manual-check-${m.id}`}
-                    checked={isChecked}
-                    onChange={(e) => void handleToggleManualCheck(m.id, e.target.checked)}
-                    label={m.label}
-                    description={m.description}
-                  />
-                </div>
-              );
-            })}
+          <div className="divide-y divide-slate-100">
+            {MANUAL_HEALTH_CHECKS.map((m) => (
+              <div key={m.id} className="px-5 py-3">
+                <Checkbox
+                  id={`manual-check-${m.id}`}
+                  data-testid={`manual-check-${m.id}`}
+                  checked={Boolean(siteSettings.manualChecks?.[m.id])}
+                  onChange={(e) => void handleToggleManualCheck(m.id, e.target.checked)}
+                  label={m.label}
+                  description={m.description}
+                />
+              </div>
+            ))}
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <SupervisionModal
         tenant={supervisionTarget?.tenant || null}

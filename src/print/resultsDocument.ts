@@ -62,9 +62,9 @@ const withPrefix = (prefix: string, value: string) =>
   value.toLowerCase().startsWith(prefix.toLowerCase()) ? value : `${prefix} ${value}`;
 
 export const RESULTS_DOC_TITLES: Record<ResultsDocKind, string> = {
-  peringkat: 'DAFTAR PERINGKAT',
-  juara: 'DAFTAR JUARA',
-  berita: 'BERITA ACARA PENGESAHAN HASIL'
+  peringkat: 'Daftar Peringkat',
+  juara: 'Daftar Juara',
+  berita: 'Berita Acara Pengesahan Hasil'
 };
 
 /** Baris yang dicetak untuk jenis dokumen ini. */
@@ -81,27 +81,28 @@ export function buildResultsDocument(p: ResultsDocParams): string {
   const stageLabel = withPrefix('Babak', p.stageName);
   const isFinalStage = !p.nextStageName;
 
-  const head = [
-    p.kind === 'juara' ? 'Juara' : 'Peringkat',
-    'No.',
-    'Nama Peserta',
-    ...(p.showOrigin ? ['Asal Kafilah'] : []),
-    ...(p.showFields ? p.fields : []),
-    ...(p.showScore ? ['Nilai Akhir'] : []),
-    ...(p.kind === 'juara' ? [] : ['Keterangan'])
+  const head: Array<[string, string]> = [
+    [p.kind === 'juara' ? 'Juara' : 'Peringkat', 'r'],
+    ['Undian', 'u'],
+    ['Nama peserta', ''],
+    ...(p.showOrigin ? ([['Asal', '']] as Array<[string, string]>) : []),
+    ...(p.showFields ? p.fields.map((f) => [f, 'n'] as [string, string]) : []),
+    ...(p.showScore ? ([['Nilai akhir', 'n']] as Array<[string, string]>) : []),
+    ...(p.kind === 'juara' ? [] : ([['Keterangan', 'n']] as Array<[string, string]>))
   ];
   const body = rows
     .map((r) => {
-      const cells = [
-        { v: p.kind === 'juara' ? r.championRank : r.rank ?? '—', c: true },
-        { v: r.lottery || '—', c: true },
-        { v: r.name, c: false },
-        ...(p.showOrigin ? [{ v: r.kafilah, c: false }] : []),
-        ...(p.showFields ? p.fields.map((f) => ({ v: fmtScore(r.fieldScores[f] ?? null), c: true })) : []),
-        ...(p.showScore ? [{ v: fmtScore(r.score), c: true }] : []),
-        ...(p.kind === 'juara' ? [] : [{ v: r.status || '—', c: true }])
+      const cells: Array<[unknown, string]> = [
+        [p.kind === 'juara' ? r.championRank : r.rank ?? '—', 'r'],
+        [r.lottery || '—', 'u'],
+        [r.name, 'nm'],
+        ...(p.showOrigin ? ([[r.kafilah, 'm']] as Array<[unknown, string]>) : []),
+        ...(p.showFields ? p.fields.map((f) => [fmtScore(r.fieldScores[f] ?? null), 'n m'] as [unknown, string]) : []),
+        ...(p.showScore ? ([[fmtScore(r.score), 'n akhir']] as Array<[unknown, string]>) : []),
+        ...(p.kind === 'juara' ? [] : ([[r.status || '—', 'ket']] as Array<[unknown, string]>))
       ];
-      return `<tr>${cells.map((x) => `<td class="${x.c ? 'c' : ''}">${esc(x.v)}</td>`).join('')}</tr>`;
+      const top = Boolean(r.championRank) || r.isQualified;
+      return `<tr${top ? ' class="top"' : ''}>${cells.map(([v, c]) => `<td class="${c}">${esc(v)}</td>`).join('')}</tr>`;
     })
     .join('');
 
@@ -123,67 +124,79 @@ export function buildResultsDocument(p: ResultsDocParams): string {
   const signBlock =
     signers.length === 0
       ? ''
-      : `<div class="date">${esc(p.place ? `${p.place}, ` : '')}${esc(formatLongDate(p.date))}</div>
+      : `<div class="akhiran"><p class="date">${esc(p.place ? `${p.place}, ` : '')}${esc(formatLongDate(p.date))}</p>
     <div class="signs">${signers
-      .map(
-        (s) => `<div class="sign">${esc(s.title)}<div class="space"></div>${
-          s.name ? `<b class="u">${esc(s.name)}</b>` : '<b>..............................</b>'
-        }</div>`
-      )
-      .join('')}</div>`;
+      .map((s) => `<div>${esc(s.title)}<div class="space"></div><div class="garis">${esc(s.name)}</div></div>`)
+      .join('')}</div></div>`;
   const draft = !p.isFinalized
-    ? '<div class="draft">DRAF · babak ini belum disahkan; peringkat dapat berubah</div>'
+    ? '<div class="draft">Draf. Babak ini belum disahkan, peringkat masih dapat berubah.</div>'
     : '';
+  const fontBase = typeof window !== 'undefined' ? window.location.origin : '';
   const printedAt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
 
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(RESULTS_DOC_TITLES[p.kind])} · ${esc(
     p.branchName
   )} · ${esc(stageLabel)}</title>
 <style>
-@page{size:A4 portrait;margin:16mm 16mm 14mm}
+@font-face{font-family:Geist;src:url(${fontBase}/fonts/geist.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:'Source Serif 4';src:url(${fontBase}/fonts/source-serif.woff2) format('woff2');font-weight:200 900}
+@page{size:A4 portrait;margin:18mm 18mm 16mm}
 *{box-sizing:border-box}
-body{margin:0;font-family:'Times New Roman',Times,serif;color:#111;font-size:12.5pt}
-.kop{display:flex;align-items:center;gap:16px;border-bottom:3px double #111;padding-bottom:10px}
-.kop img{width:62px;height:62px;object-fit:contain}
-.kop .t{flex:1;text-align:center}
-.kop .org{font-size:12.5pt;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.kop .ev{font-size:15pt;font-weight:700}
-.kop .sub{font-size:10.5pt}
-.kop .pad{width:62px}
-h1{text-align:center;font-size:14pt;margin:20px 0 4px;text-decoration:underline}
-.what{text-align:center;font-size:11.5pt;margin-bottom:14px}
-.para{line-height:1.6;text-align:justify;margin:10px 0}
-table{width:100%;border-collapse:collapse;font-size:11pt;margin-top:6px}
-th,td{border:1px solid #111;padding:5px 7px;vertical-align:top}
-th{background:#f1f1f1}
-td.c{text-align:center;white-space:nowrap}
+body{margin:0;font-family:Geist,Arial,sans-serif;color:#171717;font-size:10pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kop{display:flex;align-items:center;gap:14px;border-bottom:1.5px solid #1f4d3f;padding-bottom:14px}
+.kop img{width:54px;height:54px;object-fit:contain}
+.org{font-size:9.5pt;color:#525252}
+.ev{font:600 14.5pt/1.25 'Source Serif 4',Georgia,serif}
+.sub{font-size:9pt;color:#737373}
+h1{font:600 20pt/1.2 'Source Serif 4',Georgia,serif;margin:26px 0 0}
+.info{display:flex;gap:36px;margin:14px 0 20px;padding:0}
+.info div span{display:block;font-size:8.5pt;color:#737373}
+.info div b{font-weight:500}
+.para{font-size:10.5pt;line-height:1.65;margin:0 0 16px}
+table+.para{margin:20px 0 0}
+table{width:100%;border-collapse:collapse}
+th,th.u,th.m{font-weight:500;font-size:8.5pt;color:#737373;text-align:left;padding:0 8px 7px;border-bottom:1px solid #171717;vertical-align:bottom}
+td{padding:8px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+th:first-child,td:first-child{padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.r{width:64px;font-variant-numeric:tabular-nums}
+.u{width:56px;font-variant-numeric:tabular-nums}
+.m{color:#525252}
+.nm{font-weight:500}
+.top td.r,.top .nm,.top td.akhir{font-weight:600}
+.top td.r{color:#1f4d3f}
+td.ket{text-align:right;color:#525252;white-space:nowrap}
+.top td.ket{color:#1f4d3f;font-weight:500}
 tr{page-break-inside:avoid}
 thead{display:table-header-group}
-.date{text-align:right;margin-top:16px}
-.signs{display:flex;justify-content:space-between;margin-top:12px;text-align:center;page-break-inside:avoid}
-.sign{width:46%}
-.space{height:70px}
-.u{text-decoration:underline}
-.draft{margin-top:10px;border:1px solid #b45309;color:#92400e;padding:6px 10px;font:600 9.5pt sans-serif;text-align:center}
-.foot{margin-top:28px;border-top:1px solid #ddd;padding-top:6px;font:9pt sans-serif;color:#666}
-.empty{padding:14px;text-align:center;border:1px dashed #999;font-style:italic}
+.akhiran{page-break-inside:avoid;margin-top:26px}
+.date{margin:0 0 12px}
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+.space{height:64px}
+.garis{border-top:1px solid #171717;padding-top:6px;min-height:26px;font-weight:500}
+.draft{font-size:9pt;color:#92400e;margin:-8px 0 18px}
+.foot{margin-top:30px;font-size:8pt;color:#a3a3a3}
+.empty{padding:22px 0;color:#737373;border-top:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5}
 </style></head><body>
-<div class="kop">${logo ? `<img src="${esc(logo)}" alt="">` : '<div class="pad"></div>'}
-<div class="t"><div class="org">${esc(t.name)}</div>${t.eventName ? `<div class="ev">${esc(t.eventName)}</div>` : ''}${
+<div class="kop">${logo ? `<img src="${esc(logo)}" alt="">` : ''}
+<div>${t.eventName ? `<div class="org">${esc(t.name)}</div><div class="ev">${esc(t.eventName)}</div>` : `<div class="ev">${esc(t.name)}</div>`}${
     sub ? `<div class="sub">${esc(sub)}</div>` : ''
-  }</div><div class="pad"></div></div>
+  }</div></div>
 <h1>${esc(RESULTS_DOC_TITLES[p.kind])}</h1>
-<div class="what">Cabang ${esc(p.branchName)} · ${esc(stageLabel)}</div>
+<div class="info"><div><span>Cabang</span><b>${esc(p.branchName)}</b></div><div><span>Babak</span><b>${esc(p.stageName)}</b></div><div><span>Peserta</span><b>${rows.length}</b></div>${
+    !isFinalStage && p.quota ? `<div><span>Kuota lolos</span><b>${p.quota}</b></div>` : ''
+  }</div>
 ${draft}
 ${intro}
 ${
   rows.length > 0
-    ? `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`
+    ? `<table><thead><tr>${head.map(([h, c]) => `<th class="${c}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`
     : `<div class="empty">${p.kind === 'juara' ? 'Belum ada juara pada babak ini.' : 'Belum ada peserta pada babak ini.'}</div>`
 }
 ${closing}
 ${signBlock}
-<div class="foot">Dicetak dari Manajemen MTQ · ${esc(printedAt)}</div>
+<div class="foot">Dicetak dari Manajemen MTQ, ${esc(printedAt)}</div>
 </body></html>`;
 }
 
@@ -205,6 +218,9 @@ export function printHtmlDocument(html: string): Promise<void> {
       Promise.all(
         imgs.map((img) =>
           img.complete ? Promise.resolve() : new Promise<void>((r) => ((img.onload = () => r()), (img.onerror = () => r())))
+        ).concat(
+          // Tunggu huruf termuat (maks. 3 detik) agar hasil cetak tidak memakai huruf pengganti
+          Promise.race([win.document.fonts?.ready, new Promise((r) => window.setTimeout(r, 3000))]).then(() => undefined)
         )
       ).then(() => {
         win.focus();

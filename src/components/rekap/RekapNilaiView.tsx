@@ -23,6 +23,7 @@ import { resolveFinalizedStageJudgeIds, resolveRequiredJudgeIdsForStage } from '
 import { resolveRekapJudgeColumns } from '../../utils/judgeAssignmentLabels';
 import { StatusPill, progressTone } from '../ui/StatusPill';
 import { ui } from '../ui/formStyles';
+import { SaringHp } from '../ui/SaringHp';
 import { PageHeader } from '../ui';
 import { AppModal } from '../common/AppModal';
 import { stageNamesForBranch } from '../../utils/stageOptions';
@@ -579,8 +580,8 @@ export const RekapNilaiView: React.FC = () => {
           />
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-[2] min-w-[220px]">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-[2] min-w-0 md:min-w-[220px]">
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -592,6 +593,7 @@ export const RekapNilaiView: React.FC = () => {
           />
         </div>
 
+        <SaringHp aktif={[selectedStage !== 'Semua Babak', selectedBranch !== 'Semua Cabang', selectedKafilah !== 'Semua Kafilah', selectedStatus !== 'Semua Status'].filter(Boolean).length}>
         <select aria-label="Filter babak"
           value={selectedStage}
           onChange={(e) => setSelectedStage(e.target.value)}
@@ -640,6 +642,7 @@ export const RekapNilaiView: React.FC = () => {
           <option value="Menunggu Hakim Lain">Menunggu Hakim Lain</option>
           <option value="Lengkap">Lengkap (Final)</option>
         </select>
+        </SaringHp>
 
         {(searchQuery.trim() ||
           selectedStage !== 'Semua Babak' ||
@@ -655,7 +658,7 @@ export const RekapNilaiView: React.FC = () => {
               setSelectedKafilah('Semua Kafilah');
               setSelectedStatus('Semua Status');
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -726,7 +729,7 @@ export const RekapNilaiView: React.FC = () => {
                 <div key={`m-${p.id}-${pIdx}`} className="p-4 space-y-3 text-[13px]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="font-mono font-bold text-[15px] text-emerald-800 tabular-nums leading-6">{p.lotteryNumber || '—'}</span>
+                      <span className="font-mono font-bold text-sm text-slate-900 tabular-nums leading-6">{p.lotteryNumber || '—'}</span>
                       <div className="min-w-0">
                         <p className="font-semibold text-sm text-slate-900 leading-6">{p.name}</p>
                         <p className="text-xs text-slate-500">{[p.participantId, p.kafilahName, p.stageName].filter(Boolean).join(' · ')}</p>
@@ -735,8 +738,8 @@ export const RekapNilaiView: React.FC = () => {
                     <div className="shrink-0 text-right">
                       {overallScore.value !== null ? (
                         <>
-                          <p className="text-lg font-extrabold tabular-nums text-emerald-800 leading-6">{overallScore.value.toFixed(2)}</p>
-                          {!overallScore.isFinal && <p className="text-xs font-semibold text-amber-700">Sementara</p>}
+                          <p className="text-base font-semibold tabular-nums text-slate-900 leading-6">{overallScore.value.toFixed(2)}</p>
+                          {!overallScore.isFinal && <p className="text-xs text-slate-400">Sementara</p>}
                         </>
                       ) : (
                         <p className="text-lg text-slate-300 leading-6">—</p>
@@ -754,7 +757,7 @@ export const RekapNilaiView: React.FC = () => {
                             <span className="tabular-nums whitespace-nowrap">
                               {asm ? (
                                 <>
-                                  <span className={asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-500'}>
+                                  <span className={'text-slate-400'}>
                                     {asm.totalDeductions > 0 ? `\u2212${asm.totalDeductions.toFixed(2)}` : '0.00'}
                                   </span>
                                   <span className="ml-2 font-bold text-slate-900">{asm.finalScore.toFixed(2)}</span>
@@ -782,7 +785,7 @@ export const RekapNilaiView: React.FC = () => {
                           setModalSelectedQuestionId(stageQuestions[0]?.questionId || '');
                           setInspectedParticipant(p);
                         }}
-                        className={`${ui.btnSmall} !h-10`}
+                        className={`${ui.btnSmall} !h-10 md:h-9`}
                       >
                         <Eye className="w-4 h-4" aria-hidden="true" />
                         Rincian
@@ -797,7 +800,7 @@ export const RekapNilaiView: React.FC = () => {
 
         {/* Tabel rekap: kolom per hakim (potongan & nilai), angka rata kanan, status satu baris */}
         {(() => {
-          const tableMinWidth = 56 + 210 + 172 + activeJudges.length * 172 + 96 + 190 + 44;
+          const tableMinWidth = 56 + 210 + 176 + activeJudges.length * 98 + 90 + 172 + 44;
           return (
           <>
         <div className="hidden md:block bg-white rounded-lg border border-slate-200" data-testid="rekap-table-scroll">
@@ -808,48 +811,42 @@ export const RekapNilaiView: React.FC = () => {
             <colgroup>
               <col className="w-[56px]" />
               <col className="w-[210px]" />
-              <col className="w-[172px]" />
+              <col className="w-[176px]" />
               {activeJudges.map((j, jIdx) => (
-                <React.Fragment key={`col-${j.id}-${jIdx}`}>
-                  <col className="w-[92px]" />
-                  <col className="w-[80px]" />
-                </React.Fragment>
+                <col key={`col-${j.id}-${jIdx}`} className="w-[98px]" />
               ))}
-              <col className="w-[96px]" />
-              <col className="w-[190px]" />
+              <col className="w-[90px]" />
+              <col className="w-[172px]" />
               <col className="w-[44px]" />
             </colgroup>
-            <thead className="sticky top-0 z-30 bg-slate-50">
-              <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+            <thead className="sticky top-0 z-30 bg-white">
+              <tr className="text-[13px] font-medium text-slate-500">
                 <th
-                  rowSpan={2}
-                  className="md:sticky left-0 z-40 bg-slate-50 px-3 py-2.5 w-[56px] min-w-[56px] max-w-[56px] align-bottom border-b border-slate-200 rounded-tl-lg"
+                  className="md:sticky left-0 z-40 bg-white px-3 py-2.5 w-[56px] min-w-[56px] max-w-[56px] align-bottom border-b border-slate-200 rounded-tl-lg"
                 >
                   No.
                 </th>
                 <th
-                  rowSpan={2}
-                  className="md:sticky left-[56px] z-40 bg-slate-50 px-3 py-2.5 w-[210px] min-w-[210px] max-w-[210px] align-bottom border-b border-slate-200 sticky-col-divider"
+                  className="md:sticky left-[56px] z-40 bg-white px-3 py-2.5 w-[210px] min-w-[210px] max-w-[210px] align-bottom border-b border-slate-200 sticky-col-divider"
                 >
                   Peserta
                 </th>
-                <th rowSpan={2} className="px-3 py-2.5 align-bottom border-b border-slate-200 whitespace-nowrap">
+                <th className="px-3 py-2.5 align-bottom border-b border-slate-200 whitespace-nowrap">
                   Maqra
                 </th>
                 {activeJudges.map((j, jIdx) => (
                   <th
                     key={`${j.id}-${jIdx}`}
-                    colSpan={2}
-                    className="px-2.5 pt-2.5 pb-1.5 border-b border-l border-slate-200 text-center align-bottom normal-case tracking-normal"
+                    className="px-2.5 py-2.5 border-b border-slate-200 text-right align-bottom normal-case tracking-normal"
                   >
                     <span
-                      className="block text-[12px] font-bold text-slate-800 leading-snug line-clamp-2 break-words"
+                      className="block text-[13px] font-medium text-slate-900 leading-snug line-clamp-2 break-words"
                       title={j.name}
                     >
                       {j.name.split(',')[0]}
                     </span>
                     <span
-                      className="block text-xs font-semibold text-slate-500 truncate mt-0.5"
+                      className="block text-xs font-normal text-slate-500 truncate mt-0.5"
                       title={j.field}
                     >
                       {j.field}
@@ -864,29 +861,18 @@ export const RekapNilaiView: React.FC = () => {
                     )}
                   </th>
                 ))}
-                <th colSpan={2} className="z-40 bg-slate-50 px-3 pt-2.5 pb-1.5 border-b border-l border-slate-200 text-center align-bottom normal-case tracking-normal text-[12px] text-slate-800">
-                  Hasil
-                </th>
-                <th rowSpan={2} className="relative z-40 bg-slate-50 px-2 py-2.5 w-[44px] align-bottom border-b border-slate-200 rounded-tr-lg">
+                <th className="z-40 bg-white px-3 py-2.5 text-right align-bottom border-b border-slate-200 whitespace-nowrap">Nilai akhir</th>
+                <th className="z-40 bg-white px-3 py-2.5 align-bottom border-b border-slate-200">Status</th>
+                <th className="relative z-40 bg-white px-2 py-2.5 w-[44px] align-bottom border-b border-slate-200 rounded-tr-lg">
                   <span className="sr-only">Rincian</span>
                 </th>
-              </tr>
-              <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
-                {activeJudges.map((j, jIdx) => (
-                  <React.Fragment key={`${j.id}-${jIdx}`}>
-                    <th className="px-2.5 py-2 text-center border-b border-l border-slate-200 whitespace-nowrap">Potongan</th>
-                    <th className="px-2.5 py-2 text-center border-b border-slate-200 whitespace-nowrap">Nilai</th>
-                  </React.Fragment>
-                ))}
-                <th className="z-40 bg-slate-50 px-2.5 py-2 text-center border-b border-l border-slate-200 whitespace-nowrap">Nilai akhir</th>
-                <th className="z-40 bg-slate-50 px-3 py-2 border-b border-slate-200 whitespace-nowrap">Status</th>
               </tr>
             </thead>
 
             <tbody>
               {filteredParticipants.length === 0 ? (
                 <tr>
-                  <td colSpan={6 + activeJudges.length * 2} className="p-10 text-center text-slate-500">
+                  <td colSpan={6 + activeJudges.length} className="p-10 text-center text-slate-500">
                     Tidak ada data peserta yang cocok dengan filter.
                   </td>
                 </tr>
@@ -905,7 +891,7 @@ export const RekapNilaiView: React.FC = () => {
                           rowSpan={rowSpan}
                           className="md:sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-3 w-[56px] min-w-[56px] max-w-[56px] align-top border-b border-slate-100"
                         >
-                          <span className="font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
+                          <span className="font-bold text-sm text-slate-900 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
                         </td>
                         <td
                           rowSpan={rowSpan}
@@ -923,9 +909,8 @@ export const RekapNilaiView: React.FC = () => {
                     const q = enrichMaqra(raw, bankQuestions);
                     return (
                       <td className="px-3 py-3 border-b border-slate-100 align-top">
-                        <span className="block font-semibold text-slate-900 leading-snug break-words">{maqraFullLabel(q)}</span>
-                        {maqraPageLabel(q) && <span className="block text-xs text-slate-500 mt-0.5">{maqraPageLabel(q)}</span>}
-                        {q.code && <span className="block mt-1 font-mono text-[11px] font-bold text-emerald-700 whitespace-nowrap">{q.code}</span>}
+                        <span className="block font-medium text-slate-900 leading-snug break-words">{maqraFullLabel(q)}</span>
+                        {maqraPageLabel(q) && <span className="block text-xs text-slate-500 mt-0.5" title={q.code}>{maqraPageLabel(q)}</span>}
                       </td>
                     );
                   };
@@ -934,29 +919,27 @@ export const RekapNilaiView: React.FC = () => {
                     activeJudges.map((j, jIdx) => {
                       const asm = getJudgeAssessment(p.id, j.id, p.stageName, q.questionId);
                       return (
-                        <React.Fragment key={`${j.id}-${jIdx}`}>
-                          <td className={`px-2.5 py-3 text-center tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap ${asm && asm.totalDeductions > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
-                            {asm ? (asm.totalDeductions > 0 ? `−${asm.totalDeductions.toFixed(2)}` : '0.00') : <span className="text-slate-300">—</span>}
-                          </td>
-                          <td className="px-2.5 py-3 text-center tabular-nums font-bold text-slate-900 border-b border-slate-100 align-top whitespace-nowrap">
-                            {asm ? (
-                              <span className={asm.status === 'finalized' ? '' : 'text-[#b8965a]'} title={asm.status === 'finalized' ? 'Terkunci' : 'Belum dikunci'} data-draft={asm.status === 'finalized' ? undefined : 'true'}>
+                        <td key={`${j.id}-${jIdx}`} className="px-2.5 py-3 text-right tabular-nums border-b border-slate-100 align-top whitespace-nowrap">
+                          {asm ? (
+                            <>
+                              <span className={asm.status === 'finalized' ? 'text-slate-900' : 'text-slate-400'} title={asm.status === 'finalized' ? 'Terkunci' : 'Belum dikunci'} data-draft={asm.status === 'finalized' ? undefined : 'true'}>
                                 {asm.finalScore.toFixed(2)}
                               </span>
-                            ) : (
-                              <span className="text-slate-300 font-normal">—</span>
-                            )}
-                          </td>
-                        </React.Fragment>
+                              {asm.totalDeductions > 0 && <span className="block text-xs text-slate-400 mt-0.5">−{asm.totalDeductions.toFixed(2)}</span>}
+                            </>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
                       );
                     });
 
                   const scoreCell = (score: { value: number | null; isFinal: boolean }, hasAny: boolean, big: boolean) => (
-                    <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-center tabular-nums border-b border-l border-slate-100 align-top whitespace-nowrap">
+                    <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-right tabular-nums border-b border-slate-100 align-top whitespace-nowrap">
                       {hasAny && score.value !== null ? (
                         <>
-                          <span className={`font-extrabold text-emerald-800 ${big ? 'text-base' : 'text-sm'}`}>{score.value.toFixed(2)}</span>
-                          {!score.isFinal && <span className="block text-xs text-amber-700 font-semibold">Sementara</span>}
+                          <span className={`font-semibold text-slate-900 ${big ? 'text-sm' : ''}`}>{score.value.toFixed(2)}</span>
+                          {!score.isFinal && <span className="block text-xs text-slate-400">Sementara</span>}
                         </>
                       ) : (
                         <span className="text-slate-300">—</span>
@@ -986,12 +969,9 @@ export const RekapNilaiView: React.FC = () => {
                           <span className="text-slate-500 whitespace-nowrap">Belum ditetapkan</span>
                         </td>
                         {activeJudges.map((j, jIdx) => (
-                          <React.Fragment key={`${j.id}-${jIdx}`}>
-                            <td className="px-3 py-3 text-center text-slate-300 border-b border-l border-slate-100">—</td>
-                            <td className="px-3 py-3 text-center text-slate-300 border-b border-slate-100">—</td>
-                          </React.Fragment>
+                          <td key={`${j.id}-${jIdx}`} className="px-2.5 py-3 text-right text-slate-300 border-b border-slate-100">—</td>
                         ))}
-                        <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-center text-slate-300 border-b border-l border-slate-100">—</td>
+                        <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 text-right text-slate-300 border-b border-slate-100">—</td>
                         <td className="z-10 bg-white group-hover:bg-slate-50 px-3 py-3 border-b border-slate-100">
                           <StatusPill tone="amber">Maqra belum ditetapkan</StatusPill>
                         </td>
@@ -1045,9 +1025,9 @@ export const RekapNilaiView: React.FC = () => {
                           </tr>
                         );
                       })}
-                      <tr className="bg-emerald-50">
-                        <td className="px-3 py-2.5 border-b-2 border-slate-200 text-xs font-bold uppercase tracking-[0.05em] text-emerald-900 whitespace-nowrap">
-                          Akumulasi {stageQuestions.length} maqra
+                      <tr className="bg-slate-50">
+                        <td className="px-3 py-2.5 border-b border-slate-200 text-[13px] text-slate-500 whitespace-nowrap">
+                          Rata-rata {stageQuestions.length} maqra
                         </td>
                         {activeJudges.map((j, jIdx) => {
                           const judgeScores = stageQuestions
@@ -1056,28 +1036,25 @@ export const RekapNilaiView: React.FC = () => {
                             .filter((v): v is number => v !== null);
                           const jAvg = judgeScores.length > 0 ? judgeScores.reduce((x, y) => x + y, 0) / judgeScores.length : null;
                           return (
-                            <React.Fragment key={`${j.id}-${jIdx}`}>
-                              <td className="px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-center text-xs text-slate-500">rata-rata</td>
-                              <td className="px-2.5 py-2.5 border-b-2 border-slate-200 text-center tabular-nums font-extrabold text-emerald-950">
+                            <td key={`${j.id}-${jIdx}`} className="px-2.5 py-2.5 border-b border-slate-200 text-right tabular-nums font-medium text-slate-900">
                                 {jAvg !== null ? jAvg.toFixed(2) : <span className="text-slate-300 font-normal">—</span>}
                               </td>
-                            </React.Fragment>
                           );
                         })}
-                        <td className="z-10 bg-emerald-50 px-2.5 py-2.5 border-b-2 border-l border-slate-200 text-center tabular-nums whitespace-nowrap">
+                        <td className="z-10 bg-slate-50 px-2.5 py-2.5 border-b border-slate-200 text-right tabular-nums whitespace-nowrap">
                           {overallScore.value !== null ? (
                             <>
-                              <span className="font-extrabold text-base text-emerald-800">{overallScore.value.toFixed(2)}</span>
-                              {!overallScore.isFinal && <span className="block text-xs text-amber-700 font-semibold">Sementara</span>}
+                              <span className="font-semibold text-sm text-slate-900">{overallScore.value.toFixed(2)}</span>
+                              {!overallScore.isFinal && <span className="block text-xs text-slate-400">Sementara</span>}
                             </>
                           ) : (
                             <span className="text-slate-300">—</span>
                           )}
                         </td>
-                        <td className="z-10 bg-emerald-50 px-3 py-2.5 border-b-2 border-slate-200">
+                        <td className="z-10 bg-slate-50 px-3 py-2.5 border-b border-slate-200">
                           <StatusPill tone={progressTone(overallProgress)} title={statusTitle(overallProgress)}>{overallProgress}</StatusPill>
                         </td>
-                        <td className="z-10 bg-emerald-50 px-2 py-2.5 border-b-2 border-slate-200 text-center">
+                        <td className="z-10 bg-slate-50 px-2 py-2.5 border-b border-slate-200 text-center">
                           <button
                             type="button"
                             onClick={() => openDetail(stageQuestions[0]?.questionId || '')}
@@ -1123,7 +1100,6 @@ export const RekapNilaiView: React.FC = () => {
         const finalizedJudges = participantAssessments.filter((a) => a?.status === 'finalized').length;
         const hasAnyScore = participantAssessments.some(Boolean);
         const inspectedScore = activeQuestion ? computeParticipantScore(inspectedParticipant, [activeQuestion]) : null;
-        const progressPct = activeJudges.length > 0 ? Math.round((finalizedJudges / activeJudges.length) * 100) : 0;
         const maqraState = (questionId: string): 'done' | 'progress' | 'idle' => {
           const list = activeJudges.map((j) => asmFor(j.id, questionId));
           if (list.length > 0 && list.every((a) => a?.status === 'finalized')) return 'done';
@@ -1136,22 +1112,15 @@ export const RekapNilaiView: React.FC = () => {
             <AppModal
               isOpen
               onClose={() => setInspectedParticipant(null)}
-              title={`${inspectedParticipant.lotteryNumber ? `#${inspectedParticipant.lotteryNumber} ` : ''}${inspectedParticipant.name}`}
+              title={inspectedParticipant.name}
               subtitle={[
-                inspectedParticipant.participantId,
-                inspectedParticipant.originInstitution || inspectedParticipant.kafilahName,
+                inspectedParticipant.lotteryNumber ? `Undian ${inspectedParticipant.lotteryNumber}` : '',
                 inspectedParticipant.branchName,
-                `Babak ${inspectedParticipant.stageName}`
+                inspectedParticipant.stageName
               ]
                 .filter(Boolean)
                 .join(' · ')}
               size="lg"
-              footerStart={
-                <span className="inline-flex items-center gap-1.5">
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Tersinkron langsung
-                </span>
-              }
               footer={
                 <button type="button" onClick={() => setInspectedParticipant(null)} className={ui.btnSecondary}>
                   Tutup
@@ -1171,7 +1140,7 @@ export const RekapNilaiView: React.FC = () => {
                           role="tab"
                           aria-selected={selected}
                           onClick={() => setModalSelectedQuestionId(q.questionId)}
-                          className={`flex-1 min-w-[220px] flex items-center gap-2.5 px-3 h-10 rounded-sm text-left text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
+                          className={`flex-1 min-w-[220px] flex items-center gap-2.5 px-3 h-10 md:h-9 rounded-sm text-left text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
                             selected ? 'bg-white shadow-sm' : 'hover:bg-white/60'
                           }`}
                         >
@@ -1189,48 +1158,11 @@ export const RekapNilaiView: React.FC = () => {
                   </div>
                 ) : (
                   activeQuestion && (
-                    <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
-                      {activeQuestion.code && <span className={ui.codeChip}>{activeQuestion.code}</span>}
-                      <b className="font-semibold text-slate-900">{maqraLabel(activeQuestion)}</b>
-                      <span className="text-slate-500">{pageLabel(activeQuestion)}</span>
-                    </div>
+                    <p className="text-sm text-slate-900">
+                      {maqraLabel(activeQuestion)} <span className="text-slate-500">· {pageLabel(activeQuestion)}</span>
+                    </p>
                   )
                 )}
-
-                <div className="grid grid-cols-3 rounded-lg border border-slate-200 divide-x divide-slate-200">
-                  <div className="px-3 py-3 md:px-4">
-                    <div className="text-xs text-slate-500">Dewan hakim</div>
-                    <div className="text-xl md:text-2xl font-extrabold text-slate-900 tabular-nums">{activeJudges.length}</div>
-                  </div>
-                  <div className="px-3 py-3 md:px-4">
-                    <div className="text-xs text-slate-500">Selesai</div>
-                    <div
-                      className={`text-xl md:text-2xl font-extrabold tabular-nums ${
-                        finalizedJudges === activeJudges.length && activeJudges.length > 0 ? 'text-emerald-800' : 'text-slate-900'
-                      }`}
-                    >
-                      {finalizedJudges}/{activeJudges.length}
-                    </div>
-                    <div className="mt-1.5 h-1 rounded-full bg-slate-200 overflow-hidden">
-                      <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
-                    </div>
-                  </div>
-                  <div className="px-3 py-3 md:px-4">
-                    <div className="text-xs text-slate-500">Nilai maqra</div>
-                    <div className="tabular-nums">
-                      {hasAnyScore && inspectedScore?.value != null ? (
-                        <>
-                          <span className="text-xl md:text-2xl font-extrabold text-emerald-800">{inspectedScore.value.toFixed(2)}</span>
-                          {!inspectedScore.isFinal && (
-                            <span className="block md:inline md:ml-2 text-xs font-semibold text-amber-700">Sementara</span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-xl md:text-2xl font-extrabold text-slate-300">—</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
 
                 {(() => {
                   const rows = activeJudges.map((j, jIdx) => {
@@ -1285,24 +1217,17 @@ export const RekapNilaiView: React.FC = () => {
                           className={ui.btnSmall}
                           title="Buka kembali lembar nilai untuk koreksi dewan hakim"
                         >
-                          <LockOpen className="w-3.5 h-3.5" />
                           Buka kunci
                         </button>
                       ) : null;
                     const chips = (
-                      <div className="flex flex-wrap gap-1.5 mt-1.5">
-                        <span className={ui.grayChip}>{j.field}</span>
-                        {annotationCount > 0 && (
-                          <span className={`${ui.grayChip} gap-1`}>
-                            <PenLine className="w-3 h-3" />
-                            {annotationCount} anotasi
-                          </span>
-                        )}
-                      </div>
+                      <p className="text-slate-500 mt-0.5">
+                        {j.field}
+                        {annotationCount > 0 && `, ${annotationCount} anotasi`}
+                      </p>
                     );
                     return { key: `${j.id}-${jIdx}`, name: j.name, chips, errorsNode, cut, cutClass, score, statusNode, unlockNode };
                   });
-                  const hasUnlock = rows.some((r) => r.unlockNode);
                   return (
                     <>
                       {/* Desktop: tabel */}
@@ -1310,35 +1235,50 @@ export const RekapNilaiView: React.FC = () => {
                         <table className="w-full text-[13px]">
                           <thead className={ui.thead}>
                             <tr className="text-left">
-                              <th className="px-4 py-2.5">Dewan hakim</th>
-                              <th className="px-4 py-2.5">Rincian kesalahan</th>
-                              <th className="px-4 py-2.5 text-right">Potongan</th>
-                              <th className="px-4 py-2.5 text-right">Nilai</th>
-                              <th className="px-4 py-2.5">Status</th>
-                              {hasUnlock && <th className="px-4 py-2.5 text-right">Aksi</th>}
+                              <th className="px-4 py-2.5 w-[30%]">Hakim</th>
+                              <th className="px-4 py-2.5">Kesalahan</th>
+                              <th className="px-4 py-2.5 text-right w-24">Potongan</th>
+                              <th className="px-4 py-2.5 text-right w-24">Nilai</th>
+                              <th className="relative px-4 py-2.5 w-32"><span className="sr-only">Status</span></th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {rows.map((r) => (
                               <tr key={r.key} className="align-top">
                                 <td className="px-4 py-3">
-                                  <p className="font-semibold text-slate-900">{r.name}</p>
+                                  <p className="font-medium text-slate-900">{r.name}</p>
                                   {r.chips}
                                 </td>
                                 <td className="px-4 py-3">{r.errorsNode}</td>
-                                <td className={`px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap ${r.cutClass}`}>{r.cut}</td>
-                                <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                                <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap text-slate-600">{r.cut}</td>
+                                <td className="px-4 py-3 text-right font-medium text-slate-900 tabular-nums whitespace-nowrap">
                                   {r.score ?? <span className="text-slate-300 font-normal">—</span>}
                                 </td>
-                                <td className="px-4 py-3">{r.statusNode}</td>
-                                {hasUnlock && <td className="px-4 py-3 text-right">{r.unlockNode}</td>}
+                                <td className="px-4 py-3 text-right">{r.unlockNode || r.statusNode}</td>
                               </tr>
                             ))}
                           </tbody>
+                          <tfoot className="border-t border-slate-200">
+                            <tr>
+                              <td className="px-4 py-3.5 text-slate-500" colSpan={3}>
+                                {finalizedJudges === activeJudges.length && activeJudges.length > 0
+                                  ? 'Nilai maqra, semua hakim sudah mengunci'
+                                  : `Nilai sementara, ${finalizedJudges} dari ${activeJudges.length} hakim sudah mengunci`}
+                              </td>
+                              <td className="px-4 py-3.5 text-right text-lg font-semibold text-slate-900 tabular-nums" data-testid="breakdown-score">
+                                {hasAnyScore && inspectedScore?.value != null ? inspectedScore.value.toFixed(2) : '—'}
+                              </td>
+                              <td />
+                            </tr>
+                          </tfoot>
                         </table>
                       </div>
                       {/* HP: kartu per hakim agar nilai dan status langsung terlihat */}
                       <div className="md:hidden space-y-3">
+                        <p className="flex items-baseline justify-between border-b border-slate-200 pb-3 text-sm text-slate-500">
+                          Nilai maqra
+                          <b className="text-lg font-semibold text-slate-900 tabular-nums">{hasAnyScore && inspectedScore?.value != null ? inspectedScore.value.toFixed(2) : '—'}</b>
+                        </p>
                         {rows.map((r) => (
                           <div key={r.key} className="rounded-lg border border-slate-200 text-[13px]">
                             <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-slate-100">
@@ -1377,7 +1317,7 @@ export const RekapNilaiView: React.FC = () => {
                   }}
                   title="Buka kunci lembar penilaian?"
                   subtitle="Tercatat di Audit Log"
-                  size="sm"
+                  size="md"
                   footer={
                     <>
                       <button

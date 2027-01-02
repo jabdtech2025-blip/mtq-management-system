@@ -46,10 +46,10 @@ test.describe('E2E: Bank Soal & Maqra → Import Nomor Undian', () => {
     const items = page.getByRole('menuitem');
     await expect(items).toHaveCount(4);
     await expect(items).toHaveText([
-      'Import Soal Excel (.xlsx)',
-      'Download Template Soal',
-      'Import Nomor Undian (.xlsx)',
-      'Download Template Undian'
+      'Impor Soal Excel (.xlsx)',
+      'Unduh Templat Soal',
+      'Impor Nomor Undian (.xlsx)',
+      'Unduh Templat Undian'
     ]);
   });
 
@@ -78,7 +78,7 @@ test.describe('E2E: Bank Soal & Maqra → Import Nomor Undian', () => {
 
     await page.getByTestId('import-dropdown-btn').click();
     await page.getByTestId('open-lottery-import-btn').click();
-    await expect(page.getByRole('heading', { name: 'Import Nomor Undian dari Excel' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Impor Nomor Undian dari Excel' })).toBeVisible();
     await page.getByTestId('lottery-excel-file-input').setInputFiles({
       name: 'nomor-undian.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -95,7 +95,7 @@ test.describe('E2E: Bank Soal & Maqra → Import Nomor Undian', () => {
 
     // Pesan & perilaku sama dengan impor lain: modal tertutup, banner hasil tampil
     await expect(page.getByText('Berhasil mengimpor 2 dari 2 nomor undian.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Import Nomor Undian dari Excel' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Impor Nomor Undian dari Excel' })).toHaveCount(0);
 
     // Hasil terlihat di tab Nomor Undian pada babak tersebut
     await page.getByTestId('tab-nomor-undian').click();

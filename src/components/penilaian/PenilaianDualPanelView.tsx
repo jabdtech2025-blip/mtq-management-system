@@ -1197,7 +1197,7 @@ export const PenilaianDualPanelView: React.FC = () => {
             scoringPanel.dragging ? 'bg-emerald-200' : ''
           }`}
         >
-          <span className="h-10 w-0.5 rounded-full bg-slate-300 group-hover:bg-emerald-600 group-focus:bg-emerald-600" />
+          <span className="h-10 md:h-9 w-0.5 rounded-full bg-slate-300 group-hover:bg-emerald-600 group-focus:bg-emerald-600" />
         </div>
 
         {/* Right Panel: Scoring & Deduction Controls */}
@@ -1226,55 +1226,55 @@ export const PenilaianDualPanelView: React.FC = () => {
             )}
 
             {/* Participant Quick Info */}
-            <div className="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-lg shadow-sm border border-emerald-700/30 p-4">
+            <div className="kartu-sorot rounded-lg p-4">
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="font-semibold text-emerald-200 uppercase tracking-wider text-xs">
-                  Peserta Sedang Dinilai
+                <span className="sorot-ket text-xs">
+                  Sedang dinilai
                 </span>
-                <span className="font-mono font-bold text-emerald-900 bg-white/90 px-2 py-0.5 rounded-sm border border-white/40 tabular-nums text-xs">
+                <span className="font-mono font-medium sorot-kotak px-2 py-0.5 rounded-sm tabular-nums text-xs">
                   {currentParticipant.participantId}
                 </span>
               </div>
-              <p className="font-bold text-sm sm:text-base text-white leading-snug">
+              <p className="font-bold text-base  leading-snug">
                 {currentParticipant.name}
               </p>
               {(currentParticipant.fatherName || ageFromBirthDate(currentParticipant.birthDate) !== undefined) && (
-                <p className="text-xs text-emerald-100 mt-0.5" data-testid="scoring-participant-father-age">
+                <p className="text-xs sorot-ket mt-0.5" data-testid="scoring-participant-father-age">
                   {currentParticipant.fatherName && (
                     <>
-                      Nama Ayah: <span className="font-semibold text-white">{currentParticipant.fatherName}</span>
+                      Nama Ayah: <span className="font-semibold ">{currentParticipant.fatherName}</span>
                     </>
                   )}
                   {currentParticipant.fatherName && ageFromBirthDate(currentParticipant.birthDate) !== undefined && ' · '}
                   {ageFromBirthDate(currentParticipant.birthDate) !== undefined && (
                     <>
-                      Usia: <span className="font-semibold text-white">{ageFromBirthDate(currentParticipant.birthDate)} tahun</span>
+                      Usia: <span className="font-semibold ">{ageFromBirthDate(currentParticipant.birthDate)} tahun</span>
                     </>
                   )}
                 </p>
               )}
-              <p className="text-xs text-emerald-100/90 mt-0.5 font-medium">
+              <p className="text-xs sorot-ket mt-0.5 font-medium">
                 {currentParticipant.kafilahName} ·{' '}
                 {currentParticipant.lotteryNumber?.trim() ? `Undian #${currentParticipant.lotteryNumber}` : 'Belum diundi'} · Babak{' '}
                 {activeStageName}
               </p>
-              <div className="mt-2.5 pt-2 border-t border-emerald-700/50 text-xs" data-testid="scoring-maqra-package">
+              <div className="mt-2.5 pt-2 border-t sorot-pisah text-xs" data-testid="scoring-maqra-package">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-emerald-200 font-medium">
+                  <span className="sorot-ket font-medium">
                     {participantAssignedQuestions.length > 1
                       ? `Paket Maqra (${participantAssignedQuestions.length}) — pilih soal aktif:`
                       : 'Paket Maqra:'}
                   </span>
                   {canJudgeSetMaqra && participantAssignedQuestions.length > 0 && (
                     <span className="flex shrink-0 gap-1" data-testid="maqra-actions">
-                      <button type="button" data-testid="maqra-add" onClick={() => setMaqraEdit('add')} className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 font-semibold text-white">+ Tambah</button>
+                      <button type="button" data-testid="maqra-add" onClick={() => setMaqraEdit('add')} className="px-2 py-0.5 rounded-sm border sorot-btn-garis font-medium">+ Tambah</button>
                     </span>
                   )}
                 </div>
                 {participantAssignedQuestions.length === 0 ? (
-                  <span className="text-white font-semibold">{currentParticipant.assignedMaqra || 'Belum Ditetapkan'}</span>
+                  <span className=" font-semibold">{currentParticipant.assignedMaqra || 'Belum Ditetapkan'}</span>
                 ) : participantAssignedQuestions.length === 1 ? (
-                  <p className="text-white font-semibold leading-snug">
+                  <p className=" font-semibold leading-snug">
                     {formatMaqraLabel(participantAssignedQuestions[0])}
                   </p>
                 ) : (
@@ -1290,8 +1290,8 @@ export const PenilaianDualPanelView: React.FC = () => {
                             title={`${q.code || `Soal ${idx + 1}`}: ${q.title}`}
                             className={`w-full text-left px-2.5 py-1.5 rounded-md flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                               isActive
-                                ? 'bg-white text-emerald-950 font-bold shadow-sm'
-                                : 'bg-white/10 text-emerald-100 hover:bg-white/20'
+                                ? 'sorot-kotak font-semibold'
+                                : 'sorot-ket'
                             }`}
                           >
                             <span className="flex items-start gap-1.5 min-w-0">
@@ -1299,7 +1299,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                               <span className="truncate">{formatMaqraLabel(q)}</span>
                             </span>
                             {isActive && (
-                              <span className="shrink-0 px-1.5 py-px rounded bg-emerald-100 text-emerald-900 text-[11px] font-bold uppercase tracking-wide">
+                              <span className="shrink-0 px-1.5 py-px rounded sorot-btn text-[11px] font-medium ">
                                 aktif
                               </span>
                             )}
@@ -1313,8 +1313,8 @@ export const PenilaianDualPanelView: React.FC = () => {
             </div>
 
             {/* Live Score Display — Nilai besar, jelas, tabular-nums anti-shift */}
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 shadow-sm">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+              <p className="text-sm text-slate-500">
                 Nilai Akhir Hakim
               </p>
               <div className="flex items-baseline gap-1.5 mt-1">
@@ -1341,7 +1341,7 @@ export const PenilaianDualPanelView: React.FC = () => {
             {/* Error Categories Counters — Tombol + / - minimal 48x48px (w-12 h-12), tanpa layout shift */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <h3 className="text-sm font-bold text-slate-900">
                   Rubrik Pengurangan Kesalahan
                 </h3>
                 <span className="text-xs text-slate-500 font-medium">
@@ -1384,7 +1384,7 @@ export const PenilaianDualPanelView: React.FC = () => {
                     return (
                       <div
                         key={cat.id}
-                        className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-3 hover:border-slate-300 transition-colors"
+                        className="p-3 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-3 hover:border-slate-300 transition-colors"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5">
@@ -1519,7 +1519,7 @@ export const PenilaianDualPanelView: React.FC = () => {
             <button
               type="button"
               onClick={() => setCurrentView('rekap_nilai')}
-              className="w-full h-10 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-md transition-colors cursor-pointer"
+              className="w-full h-10 md:h-9 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-md transition-colors cursor-pointer"
             >
               Lihat Rekap Nilai Babak Ini
             </button>
@@ -1628,7 +1628,7 @@ export const PenilaianDualPanelView: React.FC = () => {
 
           <p className="text-xs text-slate-600 leading-relaxed">
             Setelah dikunci, formulir penilaian dan coretan mushaf Anda untuk peserta ini akan menjadi{' '}
-            <strong>read-only (tidak dapat diubah)</strong>.
+            <strong>tidak bisa diubah lagi</strong>.
           </p>
         </div>
       </Modal>

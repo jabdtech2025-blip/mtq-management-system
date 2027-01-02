@@ -68,7 +68,7 @@ export function Table<T>({
       {/* Tampilan Tabel Desktop/Tablet >= 768px dengan Header Lengket & Baris Zebra Halus */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-[0.05em] whitespace-nowrap">
+          <thead className="sticky top-0 z-10 border-b border-slate-200 text-[13px] font-medium text-slate-500 whitespace-nowrap">
             <tr>
               {columns.map((col) => (
                 <th

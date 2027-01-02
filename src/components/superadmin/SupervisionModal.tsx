@@ -59,13 +59,12 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
       onClose={onClose}
       isBusy={isSubmitting}
       title="Masuk mode supervisi?"
-      subtitle="Superadmin membuka data operasional milik penyelenggara."
       icon={
         <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
           <ShieldAlert className="w-5 h-5" />
         </div>
       }
-      size="sm"
+      size="md"
       footer={
         <>
           <button
@@ -88,21 +87,14 @@ export const SupervisionModal: React.FC<SupervisionModalProps> = ({ tenant, onCl
         </>
       }
     >
-      <div className="space-y-4">
-        <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 space-y-1.5">
-          <p className="font-bold">
-            Penyelenggara: {tenant.name}
-            {tenant.code ? ` (${tenant.code})` : ''}
-          </p>
-          <p className="text-slate-600">
-            Masuk dan keluar Mode Supervisi dicatat di audit log penyelenggara ini beserta alasannya, dan terlihat
-            di Audit Log Platform. Tombol kembali ke panel platform selalu tersedia di bilah atas.
-          </p>
-        </div>
+      <div className="space-y-3.5">
+        <p className="text-sm text-slate-600 leading-relaxed">
+          Anda akan membuka data <strong className="font-medium text-slate-900">{tenant.name}</strong>. Masuk, keluar, dan alasannya tercatat di log penyelenggara ini.
+        </p>
 
-        <div className="space-y-1.5">
-          <label htmlFor="supervision-reason" className="text-xs font-bold text-slate-700">
-            Alasan / Keperluan Supervisi:
+        <div>
+          <label htmlFor="supervision-reason" className={ui.label}>
+            Alasan
           </label>
           <input
             id="supervision-reason"

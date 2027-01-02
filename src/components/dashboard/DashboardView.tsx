@@ -171,40 +171,40 @@ export const DashboardView: React.FC = () => {
       {/* Active Session & Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Active Participant Scoring Banner (Hero Card: rounded-xl / 20px) */}
-        <div className="lg:col-span-2 bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-xl p-6 shadow-md flex flex-col justify-between">
+        <div className="lg:col-span-2 kartu-sorot rounded-lg p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/10 px-2.5 py-0.5 rounded-full text-emerald-200 border border-white/15">
-                <span className={`w-2 h-2 rounded-full ${ongoingParticipant ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`}></span>
-                Sesi Penilaian Aktif
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+                <span className={`w-2 h-2 rounded-full ${ongoingParticipant ? 'bg-emerald-300' : 'bg-slate-400'}`}></span>
+                Sesi penilaian aktif
               </span>
             </div>
 
             {ongoingParticipant ? (
               <div className="space-y-1">
-                <p className="text-xs text-emerald-300 font-mono tabular-nums">
-                  {ongoingParticipant.lotteryNumber?.trim() ? `NOMOR UNDIAN #${ongoingParticipant.lotteryNumber}` : 'BELUM DIUNDI'} · {ongoingParticipant.participantId} · BABAK {ongoingParticipant.stageName.toUpperCase()}
+                <p className="text-sm sorot-ket tabular-nums">
+                  {ongoingParticipant.lotteryNumber?.trim() ? `Undian #${ongoingParticipant.lotteryNumber}` : 'Belum diundi'} · {ongoingParticipant.participantId} · Babak {ongoingParticipant.stageName}
                 </p>
-                <h3 className="text-2xl font-extrabold text-white">
+                <h3 className="text-2xl font-extrabold tracking-tight">
                   {ongoingParticipant.name}
                 </h3>
-                <p className="text-[13px] text-emerald-100/90 pt-1">
+                <p className="text-sm sorot-ket">
                   {[ongoingParticipant.kafilahName, ongoingParticipant.branchName].filter(Boolean).join(' · ')}
                 </p>
                 {ongoingMaqraLabels.length > 0 && (
-                  <div className="mt-3 inline-flex flex-col gap-1 rounded-md bg-white/10 border border-white/15 px-3 py-2">
+                  <div className="mt-3 inline-flex flex-col gap-1 rounded-md sorot-kotak px-3 py-2">
                     {ongoingMaqraLabels.map((label) => (
-                      <p key={label} className="text-sm font-semibold text-white tabular-nums">{label}</p>
+                      <p key={label} className="text-sm font-semibold tabular-nums">{label}</p>
                     ))}
                   </div>
                 )}
               </div>
             ) : (
               <div className="py-2">
-                <p className="text-base font-bold text-emerald-100">
+                <p className="text-base font-bold">
                   {activeStageParticipants.length === 0 ? 'Tidak ada sesi penilaian aktif' : 'Tidak ada peserta yang sedang dinilai saat ini'}
                 </p>
-                <p className="text-xs text-emerald-300/80 mt-1">
+                <p className="text-sm sorot-ket mt-1">
                   {activeStageParticipants.length === 0
                     ? 'Semua babak yang berisi peserta sudah disahkan atau selesai.'
                     : 'Pilih peserta dari antrean penjurian dewan hakim untuk memulai penilaian mimbar musabaqah.'}
@@ -218,7 +218,7 @@ export const DashboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenActiveScoring}
-                className={`${ui.btnSecondary} border-white text-emerald-950`}
+                className={`${ui.btnSecondary} sorot-btn`}
               >
                 <span>Buka Lembar Mushaf & Penilaian</span>
                 <ArrowRight className="w-4 h-4" />
@@ -227,7 +227,7 @@ export const DashboardView: React.FC = () => {
             <button
               type="button"
               onClick={() => setCurrentView('penilaian_hakim')}
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-white/30 text-white text-sm font-semibold hover:bg-white/10 transition-colors cursor-pointer"
+              className={`${ui.btnSecondary} sorot-btn-garis`}
             >
               Lihat Daftar Antrean Peserta
             </button>
@@ -259,7 +259,7 @@ export const DashboardView: React.FC = () => {
 
           <div className="pt-4 space-y-2">
             <Button
-              variant="primary"
+              variant="secondary"
               size="md"
               fullWidth
               onClick={() => setCurrentView('hasil_kelulusan')}
@@ -287,7 +287,7 @@ export const DashboardView: React.FC = () => {
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-slate-500" />
             <h3 className="font-bold text-sm text-slate-900">
-              Aktivitas Penilaian & Penyimpanan Terbaru
+              Aktivitas terbaru
             </h3>
           </div>
           <button
@@ -295,7 +295,7 @@ export const DashboardView: React.FC = () => {
             onClick={() => setCurrentView('log_aktivitas')}
             className={ui.btnSmall}
           >
-            Lihat Semua Log Aktivitas
+            Lihat semua
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>

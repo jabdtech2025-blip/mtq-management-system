@@ -71,7 +71,8 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
   return (
     <div data-testid="tenant-sponsor-logos">
       <label className={ui.label}>
-        Logo Pendukung (bawah layar Live) <span className="font-normal text-slate-500">· maks. {SPONSOR_LOGO_MAX}</span>
+        Logo pendukung
+        <span className="block text-[13px] text-slate-500">Maksimal {SPONSOR_LOGO_MAX}</span>
       </label>
 
       {value.length > 0 && (
@@ -118,45 +119,17 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
       )}
 
       {!full && (
-        <div className="rounded-lg border border-dashed border-slate-300 p-2.5 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-md p-1 bg-slate-100" role="tablist">
-              {(
-                [
-                  ['upload', 'Unggah', ImageUp],
-                  ['link', 'Tautan', Link2]
-                ] as const
-              ).map(([key, label, Icon]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === key}
-                  disabled={disabled}
-                  onClick={() => {
-                    setMode(key);
-                    setError(null);
-                  }}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-sm text-[13px] font-semibold cursor-pointer ${
-                    mode === key ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {label}
-                </button>
-              ))}
-            </div>
-            <input
-              type="text"
-              value={name}
-              disabled={disabled}
-              maxLength={80}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nama logo (opsional), mis. Ma'had Al Faruq"
-              aria-label="Nama logo pendukung baru"
-              className={`${ui.control} flex-1 min-w-[160px]`}
-            />
-          </div>
+        <div className="space-y-2">
+          <input
+            type="text"
+            value={name}
+            disabled={disabled}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nama pendukung (opsional)"
+            aria-label="Nama logo pendukung baru"
+            className={ui.input}
+          />
           {mode === 'upload' ? (
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -174,10 +147,11 @@ export const TenantSponsorLogosField: React.FC<Props> = ({ value, onChange, disa
                 onClick={() => fileRef.current?.click()}
                 className={ui.btnSmall}
               >
-                <Plus className="w-3.5 h-3.5" />
-                {busy ? 'Memproses…' : 'Pilih Gambar & Tambahkan'}
+                {busy ? 'Memproses…' : 'Unggah gambar'}
               </button>
-              <span className="text-xs text-slate-500">Diperkecil otomatis. Disarankan logo persegi.</span>
+              <button type="button" role="tab" disabled={disabled} onClick={() => { setMode('link'); setError(null); }} className={ui.btnSmall}>
+                Pakai tautan
+              </button>
             </div>
           ) : (
             <div className="flex gap-2">

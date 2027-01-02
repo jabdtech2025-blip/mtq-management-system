@@ -17,6 +17,7 @@ import { useMtq } from '../../context/MtqContext';
 import { User, UserRole } from '../../types/mtq';
 import { Badge, Modal, PageHeader } from '../ui';
 import { ui } from '../ui/formStyles';
+import { RowActions } from '../ui/RowActions';
 
 export const SuperadminUsersView: React.FC = () => {
   const {
@@ -298,7 +299,7 @@ export const SuperadminUsersView: React.FC = () => {
               setSelectedRoleFilter('Semua Peran');
               setSelectedTenantFilter('Semua Tenant');
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -309,20 +310,19 @@ export const SuperadminUsersView: React.FC = () => {
       <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[780px] text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="px-5 py-2.5">Nama</th>
-                <th className="px-4 py-2.5">Username</th>
+                <th className="px-4 py-2.5">Email</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Peran</th>
                 <th className="px-4 py-2.5">Penyelenggara</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                <th className="px-5 py-2.5 text-right whitespace-nowrap">Aksi</th>
+                <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-500">
+                  <td colSpan={5} className="px-5 py-8 text-center text-slate-500">
                     Belum ada akun pengguna yang sesuai dengan filter saat ini. Gunakan tombol <strong>Tambah Akun Baru</strong> untuk mengundang akun. Pendaftaran mandiri dari halaman login dinonaktifkan.
                   </td>
                 </tr>
@@ -333,64 +333,19 @@ export const SuperadminUsersView: React.FC = () => {
                   return (
                     <tr key={`${u.id}-${u.tenantId || ''}-${idx}`} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3">
-                        <p className="font-bold text-slate-900">{u.name}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">{u.judgeCategory || ''}</p>
+                        <span className="font-medium text-slate-900">{u.name}</span>
+                        {provStatus !== 'Aktif' && (
+                          <Badge variant={provStatus.startsWith('Gagal') ? 'danger' : provStatus === 'Nonaktif' ? 'neutral' : 'warning'} className="ml-2">{provStatus}</Badge>
+                        )}
+                        {u.provisioningMessage && <p className="text-slate-500 mt-0.5">{u.provisioningMessage}</p>}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        <p>{u.username}</p>
-                        <p className="text-xs text-slate-500">{u.email || '-'}</p>
+                      <td className="px-4 py-3 text-slate-600">{u.email || u.username}</td>
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                        {u.role === 'superadmin' ? 'Superadmin' : u.role === 'admin' ? 'Admin MTQ' : 'Dewan Hakim'}
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant={
-                            u.role === 'superadmin'
-                              ? 'neutral'
-                              : u.role === 'admin'
-                              ? 'success'
-                              : 'info'
-                          }
-                        >
-                          {u.role === 'superadmin'
-                            ? 'Superadmin'
-                            : u.role === 'admin'
-                            ? 'Admin MTQ'
-                            : 'Dewan Hakim'}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p
-                          className={`font-semibold ${
-                            u.tenantId === 'unassigned' ? 'text-amber-700 italic' : 'text-slate-800'
-                          }`}
-                        >
-                          {getTenantName(u.tenantId)}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
-                          <Badge
-                            variant={
-                              provStatus === 'Aktif'
-                                ? 'success'
-                                : provStatus === 'Menunggu Verifikasi' || provStatus === 'Mengundang...'
-                                ? 'warning'
-                                : provStatus === 'Gagal / Perlu Tindakan Admin'
-                                ? 'danger'
-                                : 'neutral'
-                            }
-                            icon={provStatus === 'Aktif' ? <CheckCircle2 /> : <XCircle />}
-                          >
-                            {provStatus}
-                          </Badge>
-                          {u.provisioningMessage && (
-                            <p className="text-xs text-slate-500 max-w-xs leading-snug">
-                              {u.provisioningMessage}
-                            </p>
-                          )}
-                        </div>
-                      </td>
+                      <td className={`px-4 py-3 ${u.tenantId === 'unassigned' ? 'text-amber-700' : 'text-slate-600'}`}>{getTenantName(u.tenantId)}</td>
                       <td className="px-5 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <RowActions label={`Tindakan akun ${u.name}`}>
                           {provStatus === 'Gagal / Perlu Tindakan Admin' && (
                             <button
                               type="button"
@@ -406,7 +361,7 @@ export const SuperadminUsersView: React.FC = () => {
                               type="button"
                               onClick={() => handleSendPasswordReset(u.email)}
                               className={ui.btnSmall}
-                              title="Kirim Email Reset Kata Sandi"
+                              title="Kirim reset kata sandi"
                             >
                               Reset Sandi
                             </button>
@@ -416,8 +371,8 @@ export const SuperadminUsersView: React.FC = () => {
                               type="button"
                               onClick={() => handleOpenReassign(u)}
                               className={ui.iconBtn}
-                              title={u.tenantId === 'unassigned' ? 'Tetapkan MTQ' : 'Pindah MTQ'}
-                              aria-label={u.tenantId === 'unassigned' ? 'Tetapkan MTQ' : 'Pindah MTQ'}
+                              title={u.tenantId === 'unassigned' ? 'Tetapkan penyelenggara' : 'Pindah penyelenggara'}
+                              aria-label={u.tenantId === 'unassigned' ? 'Tetapkan penyelenggara' : 'Pindah penyelenggara'}
                             >
                               <ArrowRightLeft className="w-4 h-4" />
                             </button>
@@ -426,7 +381,7 @@ export const SuperadminUsersView: React.FC = () => {
                             type="button"
                             onClick={() => handleOpenEdit(u)}
                             className={ui.iconBtn}
-                            title="Edit Akun"
+                            title="Ubah akun"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -444,15 +399,15 @@ export const SuperadminUsersView: React.FC = () => {
                               u.id === currentUser.id
                                 ? 'text-slate-300 cursor-not-allowed'
                                 : u.status === 'Nonaktif'
-                                ? 'text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 cursor-pointer'
-                                : 'text-amber-600 hover:text-amber-800 hover:bg-amber-50 cursor-pointer'
+                                ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer'
                             }`}
                             title={
                               u.id === currentUser.id
                                 ? 'Akun Sedang Digunakan'
                                 : u.status === 'Nonaktif'
-                                ? 'Aktifkan Akun'
-                                : 'Nonaktifkan Akun'
+                                ? 'Aktifkan akun'
+                                : 'Nonaktifkan akun'
                             }
                           >
                             <Power className="w-3.5 h-3.5" />
@@ -462,12 +417,12 @@ export const SuperadminUsersView: React.FC = () => {
                               type="button"
                               onClick={() => setDeleteModalUser(u)}
                               className={ui.iconBtnDanger}
-                              title="Hapus Akun Pengguna"
+                              title="Hapus akun"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   );
@@ -489,7 +444,7 @@ export const SuperadminUsersView: React.FC = () => {
               ? 'Tetapkan Penyelenggara'
               : 'Pindah Penyelenggara'
           }
-          size="sm"
+          size="md"
           footer={
             <>
               <button
@@ -516,7 +471,7 @@ export const SuperadminUsersView: React.FC = () => {
           }
         >
           <div className="space-y-4">
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               {reassignModalUser.tenantId === 'unassigned' ? (
                 <>
                   Anda akan menetapkan hak akses akun <strong>{reassignModalUser.name}</strong> ke penyelenggara MTQ
@@ -531,19 +486,16 @@ export const SuperadminUsersView: React.FC = () => {
               )}
             </p>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500">Status Saat Ini:</span>
-                <span className="font-semibold text-slate-800 text-right">
-                  {getTenantName(reassignModalUser.tenantId)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-emerald-800">
-                <span className="font-bold shrink-0">Tujuan:</span>
-                <select
+            <div>
+              <span className={ui.label}>Sekarang</span>
+              <p className="flex min-h-9 items-center text-sm text-slate-900">{getTenantName(reassignModalUser.tenantId)}</p>
+            </div>
+            <div>
+              <span className={ui.label}>Pindah ke</span>
+              <select
                   value={targetTenantId}
                   onChange={(e) => setTargetTenantId(e.target.value)}
-                  className={`${ui.control} max-w-[65%]`}
+                  className={`${ui.input}`}
                 >
                   {tenants
                     .filter((t) => t.id !== reassignModalUser.tenantId)
@@ -553,13 +505,12 @@ export const SuperadminUsersView: React.FC = () => {
                       </option>
                     ))}
                 </select>
-              </div>
             </div>
 
             {reassignModalUser.tenantId !== 'unassigned' && (
-              <div className="space-y-1">
-                <label htmlFor="reassign-reason" className="text-xs font-bold text-slate-700">
-                  Alasan pemindahan (dicatat di audit log, opsional)
+              <div>
+                <label htmlFor="reassign-reason" className={ui.label}>
+                  Alasan
                 </label>
                 <input
                   id="reassign-reason"
@@ -567,7 +518,7 @@ export const SuperadminUsersView: React.FC = () => {
                   value={reassignReason}
                   maxLength={300}
                   onChange={(e) => setReassignReason(e.target.value)}
-                  placeholder="Mis. rotasi dewan hakim antar-provinsi"
+                  placeholder="Opsional"
                   className={ui.input}
                 />
               </div>
@@ -587,7 +538,7 @@ export const SuperadminUsersView: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         isBusy={isSubmitting}
-        title={editingUser ? 'Edit Akun Pengguna' : 'Tambah Akun Global'}
+        title={editingUser ? 'Ubah Akun' : 'Tambah Akun'}
         size="md"
         footer={
           <>
@@ -650,14 +601,14 @@ export const SuperadminUsersView: React.FC = () => {
           {!editingUser && (
             <div>
               <label className={ui.label}>
-                Kata Sandi Awal (Minimal 8 Karakter)
+                Kata sandi awal
               </label>
               <input
                 type="password"
                 minLength={8}
                 value={formPassword}
                 onChange={(e) => setFormPassword(e.target.value)}
-                placeholder="Isi kata sandi untuk langsung membuat akun login"
+                placeholder="Minimal 8 karakter"
                 className={ui.input}
               />
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">

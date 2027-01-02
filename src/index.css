@@ -293,3 +293,99 @@
     height: 2.5rem;
   }
 }
+
+/* =====================================================================================
+   GAYA SHADCN UNTUK APLIKASI — hanya aktif di <html class="aplikasi"> (dipasang di main.tsx).
+   Landing page & layar Live tidak terpengaruh. Ubah warna, sudut, dan huruf cukup di sini.
+   ===================================================================================== */
+@font-face { font-family: 'Geist'; src: url('/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+html.aplikasi {
+  --font-sans: 'Geist', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --color-slate-50: #fafafa; --color-slate-100: #f5f5f5; --color-slate-200: #e5e5e5; --color-slate-300: #d4d4d4; --color-slate-400: #a1a1a1;
+  --color-slate-500: #737373; --color-slate-600: #525252; --color-slate-700: #404040; --color-slate-800: #262626; --color-slate-900: #171717; --color-slate-950: #0a0a0a;
+  --radius-sm: 8px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 14px; --radius-2xl: 16px;
+  --font-weight-semibold: 500; --font-weight-bold: 600; --font-weight-extrabold: 600;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
+  --border-default: #e5e5e5; --surface-glass-bg: rgba(255, 255, 255, 0.9);
+}
+html.aplikasi .surface-glass-dark { background-color: rgb(23 23 23 / 0.28); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+html.aplikasi :focus-visible { outline: 3px solid rgb(161 161 161 / 0.5); outline-offset: 0; }
+/* Isian: fokus abu lembut, panah pilihan seragam */
+html.aplikasi :is(input, select, textarea):focus { --tw-ring-color: rgb(212 212 212 / 0.6); border-color: #a1a1a1; }
+html.aplikasi select { appearance: none; padding-right: 2.25rem; background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); text-overflow: ellipsis; }
+html.aplikasi .table-scroll > table > thead > tr > th:last-child, html.aplikasi .table-scroll > table > thead > tr > th:first-child { background-color: #fff; }
+/* Tombol di baris tabel: tanpa bingkai di laptop, berlatar saat disentuh kursor */
+@media (min-width: 768px) {
+  html.aplikasi td button.h-8.bg-white { border-color: transparent; background: transparent; }
+  html.aplikasi td button.h-8.bg-white:hover { background: #f5f5f5; }
+}
+
+/* Kartu sorot hijau (sesi aktif & peserta yang dinilai): hijau kalem tanpa gradasi. */
+html.aplikasi { --sorot-bg: #33705a; --sorot-garis: #33705a; --sorot-teks: #ffffff; --sorot-ket: #d5e9df; --sorot-kotak: rgb(255 255 255 / 0.12); --sorot-pisah: rgb(255 255 255 / 0.2); --sorot-btn: #ffffff; --sorot-btn-teks: #17392e; }
+html.aplikasi.sorot-muda { --sorot-bg: #edf6f1; --sorot-garis: #cfe5da; --sorot-teks: #143d30; --sorot-ket: #4d6e61; --sorot-kotak: #ffffff; --sorot-pisah: #cfe5da; --sorot-btn: #065f46; --sorot-btn-teks: #ffffff; }
+.kartu-sorot { background: var(--sorot-bg); border: 1px solid var(--sorot-garis); color: var(--sorot-teks); }
+.kartu-sorot .sorot-ket { color: var(--sorot-ket); }
+.kartu-sorot .sorot-kotak { background: var(--sorot-kotak); color: var(--sorot-teks); }
+.kartu-sorot .sorot-pisah { border-color: var(--sorot-pisah); }
+.kartu-sorot .sorot-btn { background: var(--sorot-btn); color: var(--sorot-btn-teks); border-color: transparent; }
+.kartu-sorot .sorot-btn:hover { opacity: 0.92; }
+.kartu-sorot .sorot-btn-garis { background: transparent; color: var(--sorot-teks); border-color: var(--sorot-pisah); box-shadow: none; }
+.kartu-sorot .sorot-btn-garis:hover { background: var(--sorot-kotak); }
+
+/* HP: baris kartu lebih padat — tombol ikon sejajar baris terakhir, judul kelompok rata kiri. */
+@media (max-width: 767.98px) {
+  html.aplikasi .table-scroll.table-stack > table > tbody > tr { position: relative; }
+  html.aplikasi .table-scroll.table-stack > table > tbody > tr > td[colspan]:not(.text-center) { padding: 2px 0 !important; text-align: left !important; background: transparent; }
+  html.aplikasi .table-scroll.table-stack > table > tbody > tr:has(> td[colspan].bg-slate-50) { background: var(--color-slate-50); padding-block: 10px; }
+  html.aplikasi .table-scroll.table-stack > table > tbody > tr > td:last-child:has(button.w-8):not(:has(button:not(.w-8))) { position: absolute !important; right: 8px; bottom: 6px; padding: 0 !important; }
+  html.aplikasi .table-scroll.table-stack > table > tbody > tr:has(> td:last-child button.w-8):not(:has(> td:last-child button:not(.w-8))) > td:nth-last-child(2) { padding-right: 136px !important; }
+}
+
+/* Isian di modal: nama di kiri, isian di kanan, satu baris satu informasi. HP: nama di atas isian. */
+@media (min-width: 640px) {
+  .modal-baris :has(> .f-label) { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .modal-baris :has(> .f-label) > .f-label { grid-column: 1; margin: 0; padding-top: 8px; line-height: 20px; }
+  .modal-baris :has(> .f-label) > *:not(.f-label) { grid-column: 2; }
+  .modal-baris .grid:has(> * > .f-label) { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+  .modal-baris .grid:has(> * > .f-label) > * { grid-column: auto !important; }
+}
+
+/* Gaya sajian layar Live (LivePresetCard). Satu gaya = satu set warna. */
+@font-face { font-family: 'Source Serif 4'; src: url('/fonts/source-serif.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+.lp { color: var(--lp-teks); font-family: 'Geist', 'Plus Jakarta Sans', system-ui, sans-serif; }
+.lp[data-live-style='gading'] { --lp-bg: #faf8f3; --lp-teks: #1c2a25; --lp-redup: #6f7a74; --lp-aksen: #2f6b57; --lp-garis: #e2ddd0; --lp-kotak: #f1ede2; }
+.lp[data-live-style='panggung'] { --lp-bg: #101413; --lp-teks: #f6f4ee; --lp-redup: #a3aaa6; --lp-aksen: #d9b56c; --lp-garis: #2b3230; --lp-kotak: #1a201e; }
+.lp[data-live-style='zamrud'] { --lp-bg: #245a48; --lp-teks: #ffffff; --lp-redup: #bcd5ca; --lp-aksen: #e6cf95; --lp-garis: rgb(255 255 255 / 0.2); --lp-kotak: rgb(255 255 255 / 0.08); }
+.lp .lp-redup { color: var(--lp-redup); }
+.lp .lp-aksen { color: var(--lp-aksen); }
+.lp .lp-garis, .lp .lp-cincin { border-color: var(--lp-garis); }
+.lp .lp-cincin { border-color: var(--lp-aksen); }
+.lp .lp-serif { font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; }
+.lp .lp-kepala { border-bottom: 1px solid var(--lp-garis); }
+/* Layar pembuka & pengumuman juara memakai kelas lama; warnanya diarahkan ke gaya terpilih. */
+.lp [class*='text-white'], .lp h1, .lp p { color: var(--lp-teks); }
+.lp [class*='text-white/8'] { color: var(--lp-redup); }
+.lp [class*='text-emerald-3'] { color: var(--lp-aksen); }
+.lp [class*='text-emerald-2'], .lp [class*='text-emerald-1'] { color: var(--lp-redup); }
+.lp [class*='bg-white/'] { background: var(--lp-kotak); border-color: var(--lp-garis); }
+.lp [data-testid='live-announcement'] .bg-gradient-to-b { background: var(--lp-aksen); border-color: var(--lp-aksen); color: var(--lp-bg); }
+.lp [data-testid='live-cover'] .shadow-xl { box-shadow: none; border: 1px solid var(--lp-garis); }
+
+html.aplikasi #asisten-tanya:focus-visible { outline: none; }
+/* Modal tenang: tombol tanpa ikon, kotak keterangan abu (bukan kuning/hijau). */
+.modal-kaki button > svg:not(.animate-spin), .modal-kaki button > span > svg:not(.animate-spin) { display: none; }
+.modal-isi [class*='bg-amber-50'].border:not([class*='rounded-full']), .modal-isi [class*='bg-emerald-50'].border:not([class*='rounded-full']):not([aria-checked]):not(button) { background: var(--color-slate-50); border-color: var(--color-slate-200); color: var(--color-slate-700); }
+.modal-isi [class*='bg-amber-50'].border:not([class*='rounded-full']) :is(p, span, b, strong, div), .modal-isi [class*='bg-emerald-50'].border:not(button) p { color: inherit; }
+.modal-isi [class*='bg-amber-50'].border > svg, .modal-isi [class*='bg-amber-50'].border > div > svg { display: none; }
+.modal-kaki-dalam { margin: 20px -16px -20px; padding: 12px 16px; border-top: 1px solid var(--color-slate-200); }
+@media (min-width: 768px) { .modal-kaki-dalam { margin-inline: -24px; padding-inline: 24px; } }
+/* Live: label tanpa huruf kapital & aksen mengikuti gaya */
+.lp .uppercase { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.lp [class*='text-[#E9A23B]'] { color: var(--lp-aksen); }
+.lp [class*='bg-[#E9A23B]'] { background: var(--lp-aksen); color: var(--lp-bg); }
+.lp [data-testid='live-mushaf-fullscreen'] { background: var(--lp-kotak); color: var(--lp-redup); box-shadow: none; }
+
+/* Ruang di bawah halaman agar tombol chat tidak menutupi baris terakhir. */
+html.aplikasi:has([data-testid='assistant-launcher']) #main-content:not(.overflow-hidden) > :first-child { padding-bottom: 88px; }

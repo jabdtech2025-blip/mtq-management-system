@@ -65,7 +65,7 @@ test.describe('E2E: Paket A — Nomor Undian Manual, Salin Kategori, Pembatas Pa
     await page.getByRole('button', { name: /Master Data & Rubrik/i }).first().click();
     await expect(page.getByRole('heading', { name: 'Master Data & Rubrik' })).toBeVisible();
     await page.getByTestId('open-copy-categories').click();
-    await expect(page.getByText('Salin Kategori Kesalahan dari Rubrik Lain')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Salin Kategori' })).toBeVisible();
     await expect(page.getByTestId('copy-categories-source')).toBeVisible();
     const targetOptions = await page.getByTestId('copy-categories-target').locator('option').count();
     if (targetOptions > 1) {

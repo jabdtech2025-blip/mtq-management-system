@@ -1,5 +1,5 @@
 import React from 'react';
-import { PillTone, pillClass, pillDotClass } from './formStyles';
+import { PillTone, pillClass } from './formStyles';
 
 /** Label status satu baris dengan titik warna (desain ulang Nov 2026). */
 export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; className?: string; title?: string }> = ({
@@ -10,9 +10,8 @@ export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; c
 }) => (
   <span
     title={title}
-    className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ${pillClass[tone]} ${className}`}
+    className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 ${pillClass[tone]} ${className}`}
   >
-    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pillDotClass[tone]}`} />
     {children}
   </span>
 );

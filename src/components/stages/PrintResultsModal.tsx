@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { Printer } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Modal } from '../ui';
 import { ui } from '../ui/formStyles';
 import {
@@ -80,21 +79,28 @@ export const PrintResultsModal: React.FC<{
 
   const printable = rowsForKind(kind, rows).length;
 
+  const html = useMemo(
+    () =>
+      isOpen
+        ? buildResultsDocument({
+            ...base,
+            rows,
+            kind,
+            showScore,
+            showFields: showFields && base.fields.length > 0,
+            showOrigin,
+            signers: settings.signers,
+            place: settings.place,
+            date
+          })
+        : '',
+    [isOpen, base, rows, kind, showScore, showFields, showOrigin, settings, date]
+  );
+
   const handlePrint = async () => {
     setBusy(true);
     try {
       await savePrintSettings(tenantId, settings, useDb).catch(() => undefined);
-      const html = buildResultsDocument({
-        ...base,
-        rows,
-        kind,
-        showScore,
-        showFields: showFields && base.fields.length > 0,
-        showOrigin,
-        signers: settings.signers,
-        place: settings.place,
-        date
-      });
       await printHtmlDocument(html);
       onClose();
     } finally {
@@ -107,7 +113,9 @@ export const PrintResultsModal: React.FC<{
       isOpen={isOpen}
       onClose={onClose}
       title="Cetak hasil"
+      subtitle={`${base.branchName} · ${base.stageName}`}
       size="lg"
+      bodyClassName="p-0"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -115,119 +123,67 @@ export const PrintResultsModal: React.FC<{
           </Button>
           <Button
             variant="primary"
-            leftIcon={<Printer />}
             onClick={() => void handlePrint()}
             disabled={busy || printable === 0}
             data-testid="print-results-submit"
           >
-            Cetak / Simpan PDF
+            Cetak atau simpan PDF
           </Button>
         </>
       }
     >
-      <div className="space-y-4" data-testid="print-results-modal">
-        <div>
-          <p className={ui.label}>Dokumen</p>
-          <div className="grid gap-2" role="radiogroup" aria-label="Dokumen">
-            {DOCS.map((d) => {
-              const on = kind === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setKind(d.id)}
-                  data-testid={`print-doc-${d.id}`}
-                  className={`flex items-start gap-3 text-left px-3.5 py-3 rounded-lg border cursor-pointer ${
-                    on ? 'border-emerald-800 bg-emerald-50/60 ring-1 ring-emerald-800' : 'border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 w-4 h-4 rounded-full shrink-0 ${on ? 'border-[5px] border-emerald-800' : 'border-[1.5px] border-slate-400'}`}
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold text-slate-900">{d.title}</span>
-                    <span className="block text-[13px] text-slate-500">{d.desc}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {kind === 'juara' && printable === 0 && (
-            <p className="text-xs text-amber-700 mt-2">Belum ada juara pada babak ini. Daftar juara tersedia setelah babak final disahkan.</p>
-          )}
-        </div>
+      <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]" data-testid="print-results-modal">
+        <div className="space-y-6 px-4 py-5 md:px-6">
+          <fieldset>
+            <legend className={`${ui.sectionTitle} mb-2`}>Dokumen</legend>
+            <div className="space-y-2.5" role="radiogroup" aria-label="Dokumen">
+              {DOCS.map((d) => (
+                <label key={d.id} className="flex items-center gap-2.5 text-sm text-slate-900 cursor-pointer">
+                  <input type="radio" name="dokumen-cetak" checked={kind === d.id} onChange={() => setKind(d.id)} data-testid={`print-doc-${d.id}`} className="h-4 w-4 accent-emerald-800" />
+                  {d.title}
+                </label>
+              ))}
+            </div>
+            {kind === 'juara' && printable === 0 && (
+              <p className="mt-2 text-[13px] text-slate-500">Tersedia setelah babak final disahkan.</p>
+            )}
+          </fieldset>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <p className={ui.label}>Cabang</p>
-            <input className={ui.input} value={base.branchName} readOnly />
-          </div>
-          <div>
-            <p className={ui.label}>Babak</p>
-            <input className={ui.input} value={base.stageName} readOnly />
-          </div>
-        </div>
-        <p className="text-xs text-slate-500 -mt-2">Cabang dan babak mengikuti pilihan di halaman.</p>
+          <fieldset>
+            <legend className={`${ui.sectionTitle} mb-2`}>Kolom</legend>
+            <div className="flex flex-col gap-2.5">
+              <Check label="Nilai akhir" checked={showScore} onChange={setShowScore} testId="print-show-score" />
+              {base.fields.length > 0 && (
+                <Check label="Nilai per bidang" checked={showFields} onChange={setShowFields} testId="print-show-fields" />
+              )}
+              <Check label="Asal peserta" checked={showOrigin} onChange={setShowOrigin} />
+            </div>
+          </fieldset>
 
-        <div className="flex flex-wrap gap-x-7 gap-y-2.5">
-          <Check label="Tampilkan nilai akhir" checked={showScore} onChange={setShowScore} testId="print-show-score" />
-          {base.fields.length > 0 && (
-            <Check label="Tampilkan nilai per bidang" checked={showFields} onChange={setShowFields} testId="print-show-fields" />
-          )}
-          <Check label="Tampilkan asal kafilah" checked={showOrigin} onChange={setShowOrigin} />
-        </div>
-
-        <div>
-          <p className={ui.label}>Penanda tangan</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <fieldset className="space-y-3">
+            <legend className={`${ui.sectionTitle} mb-2`}>Tanda tangan</legend>
             {settings.signers.map((s, i) => (
-              <div key={i} className="grid gap-2">
-                <input
-                  className={ui.input}
-                  value={s.title}
-                  maxLength={60}
-                  placeholder="Jabatan"
-                  onChange={(e) => setSigner(i, 'title', e.target.value)}
-                  data-testid={`print-signer-title-${i}`}
-                />
-                <input
-                  className={ui.input}
-                  value={s.name}
-                  maxLength={80}
-                  placeholder={i === 0 ? 'Nama ketua dewan hakim' : 'Nama ketua panitia'}
-                  onChange={(e) => setSigner(i, 'name', e.target.value)}
-                  data-testid={`print-signer-name-${i}`}
-                />
+              <div key={i} className="space-y-2">
+                <input className={ui.input} value={s.title} maxLength={60} placeholder="Jabatan" aria-label={`Jabatan ${i + 1}`} onChange={(e) => setSigner(i, 'title', e.target.value)} data-testid={`print-signer-title-${i}`} />
+                <input className={ui.input} value={s.name} maxLength={80} placeholder="Nama" aria-label={`Nama ${i + 1}`} onChange={(e) => setSigner(i, 'name', e.target.value)} data-testid={`print-signer-name-${i}`} />
               </div>
             ))}
-          </div>
-          <p className="text-xs text-slate-500 mt-1.5">
-            Tempat dan penanda tangan diingat untuk cetakan berikutnya. Kosongkan jabatan dan nama bila tidak perlu.
-          </p>
-        </div>
+          </fieldset>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <p className={ui.label}>Tempat</p>
-            <input
-              className={ui.input}
-              value={settings.place}
-              maxLength={60}
-              placeholder="mis. Purwokerto"
-              onChange={(e) => setSettings((s) => ({ ...s, place: e.target.value }))}
-              data-testid="print-place"
-            />
-          </div>
-          <div>
-            <p className={ui.label}>Tanggal</p>
-            <input type="date" className={ui.input} value={date} onChange={(e) => setDate(e.target.value)} />
+          <div className="space-y-3">
+            <div>
+              <p className={ui.sectionTitle}>Tempat dan tanggal</p>
+            </div>
+            <input className={ui.input} value={settings.place} maxLength={60} placeholder="Kota" aria-label="Tempat" onChange={(e) => setSettings((s) => ({ ...s, place: e.target.value }))} data-testid="print-place" />
+            <input type="date" className={ui.input} value={date} aria-label="Tanggal" onChange={(e) => setDate(e.target.value)} />
           </div>
         </div>
-        {!base.isFinalized && (
-          <p className="text-xs text-amber-700">Babak ini belum disahkan. Cetakan diberi tanda DRAF.</p>
-        )}
+        <div className="hidden lg:block border-l border-slate-200 bg-slate-100 p-8">
+          {/* Pratinjau A4 (794×1123) diperkecil agar muat */}
+          <div className="sticky top-8 mx-auto w-[476px] h-[674px] overflow-hidden bg-white shadow-sm">
+            <iframe title="Pratinjau dokumen" srcDoc={html.replace('</head>', '<style>body{padding:68px}</style></head>')} tabIndex={-1} className="w-[794px] h-[1123px] origin-top-left scale-[0.6] border-0 pointer-events-none" />
+          </div>
+        </div>
       </div>
     </Modal>
   );

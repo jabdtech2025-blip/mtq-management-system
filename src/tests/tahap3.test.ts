@@ -31,8 +31,9 @@ export async function runTahap3Tests(): Promise<{ passed: number; failed: number
 
   // T3-01: Bank Soal — penanda terkunci, rentang terkunci, simpan/hapus menunggu database
   assert(
-    'T3-01. Bank Soal: penanda "Terkunci · N lembar", rentang ayat/halaman/cabang/babak terkunci saat maqra sudah dipakai lembar, simpan & hapus menunggu jawaban database',
-    /Terkunci · \{sheetsByQuestion\.get\(q\.id\)\} lembar/.test(bank) &&
+    'T3-01. Bank Soal: penanda gembok terkunci, rentang ayat/halaman/cabang/babak terkunci saat maqra sudah dipakai lembar, simpan & hapus menunggu jawaban database',
+    /data-testid="maqra-locked-badge"/.test(bank) &&
+      /Terkunci, sudah dipakai \$\{sheetsByQuestion\.get\(q\.id\)\} lembar penilaian/.test(bank) &&
       (bank.match(/disabled=\{rangeLocked\}/g) || []).length >= 5 &&
       // v1.6.1: cabang & babak tetap terkunci walau rentang sedang dikoreksi
       (bank.match(/disabled=\{placementLocked\}/g) || []).length >= 2 &&
@@ -57,10 +58,9 @@ export async function runTahap3Tests(): Promise<{ passed: number; failed: number
 
   // T3-03: Pratinjau mushaf bersusun
   assert(
-    'T3-03. Pratinjau mushaf: semua halaman bersusun (gulir), tanpa tombol pindah halaman',
+    'T3-03. Pratinjau mushaf: semua halaman tampil sekaligus (berdampingan di laptop), tanpa tombol pindah halaman',
     /data-testid="mushaf-preview-stack"/.test(bank) &&
       /previewPages\.map\(\(pageNum\)/.test(bank) &&
-      /gulir ke bawah untuk halaman berikutnya/.test(bank) &&
       !/Halaman berikutnya/.test(bank) &&
       !/previewPageIdx/.test(bank)
   );
@@ -82,8 +82,8 @@ export async function runTahap3Tests(): Promise<{ passed: number; failed: number
     'T3-05. Hasil: tombol kecil "Revisi Hasil" di samping "Babak sudah disahkan"; jendela Revisi Hasil Pengesahan (keluar/masuk, pratinjau, alasan, centang, Simpan Revisi)',
     /data-testid="open-result-revision"/.test(hasil) &&
       /Revisi Hasil Pengesahan/.test(hasil) &&
-      /Peserta keluar \(gugur\)/.test(hasil) &&
-      /Peserta masuk \(lolos\)/.test(hasil) &&
+      /Peserta keluar </.test(hasil) &&
+      /Peserta masuk </.test(hasil) &&
       /Hasil pengesahan lama tetap tersimpan di riwayat\./.test(hasil) &&
       /Simpan Revisi/.test(hasil) &&
       /reviseStageResultRpc/.test(svc)

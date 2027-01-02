@@ -28,7 +28,7 @@ export interface ModalProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
-const MODAL_WIDTH = { sm: 'max-w-[480px]', md: 'max-w-[720px]', lg: 'max-w-[1000px]' } as const;
+const MODAL_WIDTH = { sm: 'max-w-[440px]', md: 'max-w-[600px]', lg: 'max-w-[920px]' } as const;
 
 /**
  * Komponen Modal / Dialog Aksesibel:
@@ -43,15 +43,14 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   title,
   subtitle,
-  icon,
-  maxWidthClass = 'max-w-lg',
+  maxWidthClass = 'max-w-[600px]',
   isBusy = false,
   footer,
   children,
   headerBgClass = 'bg-white',
   footerStart,
   headerExtra,
-  bodyClassName = 'px-4 py-4 md:px-6 md:py-5',
+  bodyClassName = 'px-4 py-5 md:px-6',
   size
 }) => {
   const widthClass = size ? MODAL_WIDTH[size] : maxWidthClass;
@@ -135,12 +134,11 @@ export const Modal: React.FC<ModalProps> = ({
       >
         {/* Sticky Header */}
         <div
-          className={`px-4 py-4 md:px-6 md:py-5 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0 ${headerBgClass}`}
+          className={`px-4 py-4 md:px-6 flex items-start justify-between gap-3 shrink-0 border-b border-slate-200 ${headerBgClass}`}
         >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            {icon && <div className="shrink-0">{icon}</div>}
             <div className="min-w-0">
-              <h3 id={titleId} className="font-bold text-slate-900 text-base md:text-lg leading-snug line-clamp-2 break-words">
+              <h3 id={titleId} className="font-bold text-slate-900 text-base leading-snug line-clamp-2 break-words">
                 {title}
               </h3>
               {subtitle && <div className="text-[13px] text-slate-500 mt-0.5">{subtitle}</div>}
@@ -154,18 +152,18 @@ export const Modal: React.FC<ModalProps> = ({
             }}
             disabled={isBusy}
             aria-label="Tutup modal"
-            className="text-slate-500 hover:text-slate-600 p-2 -mr-2 -mt-1 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+            className="text-slate-500 hover:text-slate-600 p-1.5 -mr-1.5 -mt-1 rounded-sm hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className={`overflow-y-auto flex-1 ${bodyClassName}`}>{children}</div>
+        <div className={`overflow-y-auto flex-1 modal-isi ${size === 'lg' ? '' : 'modal-baris'} ${bodyClassName}`}>{children}</div>
 
         {/* Sticky Footer */}
         {footer && (
-          <div className="px-4 py-3.5 md:px-6 md:py-4 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+          <div className="modal-kaki px-4 py-3 md:px-6 bg-white border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
             {footerStart && (
               <div className="mr-auto min-w-0 text-xs text-slate-500 basis-full sm:basis-0 sm:flex-1">{footerStart}</div>
             )}

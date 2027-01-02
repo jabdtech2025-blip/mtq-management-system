@@ -21,6 +21,8 @@ import {
   ZoomOut,
   BookOpen,
   Shuffle,
+  ListOrdered,
+  UserPlus,
   Check,
   Minus,
   Info,
@@ -32,6 +34,8 @@ import { AppModal } from '../common/AppModal';
 import { OnsiteMaqraForm } from '../penilaian/OnsiteMaqraForm';
 import { Badge, ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
+import { RowActions } from '../ui/RowActions';
+import { SaringHp } from '../ui/SaringHp';
 import { StatusPill } from '../ui/StatusPill';
 import { plainErrorMessage } from '../../utils/plainError';
 import { isSameBranch, stageNamesForBranch } from '../../utils/stageOptions';
@@ -90,7 +94,7 @@ const MushafPreviewImage: React.FC<{ page: number; zoom: number }> = ({ page, zo
     return (
       <div
         className="mx-auto flex items-center justify-center rounded-md border border-dashed border-slate-300 bg-white text-[13px] text-slate-500 text-center px-6"
-        style={{ width: `${zoom}%`, maxWidth: zoom <= 100 ? '560px' : undefined, aspectRatio: '1260 / 2038' }}
+        style={{ width: `calc(min(560px, max(320px, (90vh - 170px) * 0.618)) * ${zoom / 100})`, maxWidth: zoom <= 100 ? '100%' : undefined, aspectRatio: '1260 / 2038' }}
       >
         Gambar halaman {page} tidak bisa dimuat. Periksa koneksi internet, lalu buka lagi.
       </div>
@@ -101,8 +105,8 @@ const MushafPreviewImage: React.FC<{ page: number; zoom: number }> = ({ page, zo
       src={src}
       alt={`Mushaf halaman ${page}`}
       onError={() => setIndex((i) => i + 1)}
-      className="block mx-auto h-auto select-none bg-white rounded-md shadow-md border border-slate-200 transition-[width]"
-      style={{ width: `${zoom}%`, maxWidth: zoom <= 100 ? '560px' : undefined, aspectRatio: '1260 / 2038' }}
+      className="block mx-auto h-auto select-none bg-white transition-[width]"
+      style={{ width: `calc(min(560px, max(320px, (90vh - 170px) * 0.618)) * ${zoom / 100})`, maxWidth: zoom <= 100 ? '100%' : undefined, aspectRatio: '1260 / 2038' }}
     />
   );
 };
@@ -1106,7 +1110,7 @@ export const BankSoalView: React.FC = () => {
               className={ui.btnSecondary}
             >
               <Upload className="w-4 h-4" />
-              <span>Import</span>
+              <span>Impor</span>
               <ChevronDown className="w-4 h-4 text-slate-500" />
             </button>
 
@@ -1125,7 +1129,7 @@ export const BankSoalView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Import Soal Excel (.xlsx)</span>
+                  <span>Impor Soal Excel (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -1138,7 +1142,7 @@ export const BankSoalView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Download Template Soal</span>
+                  <span>Unduh Templat Soal</span>
                 </button>
                 <div className="my-1.5 border-t border-slate-100" role="separator" />
                 <button
@@ -1155,7 +1159,7 @@ export const BankSoalView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Import Nomor Undian (.xlsx)</span>
+                  <span>Impor Nomor Undian (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -1175,7 +1179,7 @@ export const BankSoalView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Download Template Undian</span>
+                  <span>Unduh Templat Undian</span>
                 </button>
               </div>
             )}
@@ -1186,7 +1190,7 @@ export const BankSoalView: React.FC = () => {
             data-testid="open-lottery-modal-btn"
             className={ui.btnSecondary}
           >
-            <Shuffle className="w-4 h-4" />
+            <ListOrdered className="w-4 h-4" />
             <span>Undian</span>
           </button>
 
@@ -1248,7 +1252,7 @@ export const BankSoalView: React.FC = () => {
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-[2] min-w-[220px]">
+        <div className="relative flex-[2] min-w-0 md:min-w-[220px]">
           <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -1268,6 +1272,7 @@ export const BankSoalView: React.FC = () => {
           />
         </div>
 
+        <SaringHp aktif={[selectedBranch !== 'Semua Cabang', selectedStage !== 'Semua Babak'].filter(Boolean).length}>
         <select aria-label="Filter cabang"
           value={selectedBranch}
           onChange={(e) => setSelectedBranch(e.target.value)}
@@ -1293,6 +1298,7 @@ export const BankSoalView: React.FC = () => {
             </option>
           ))}
         </select>
+        </SaringHp>
 
         {(searchQuery.trim() || selectedBranch !== 'Semua Cabang' || selectedStage !== 'Semua Babak') && (
           <button
@@ -1302,7 +1308,7 @@ export const BankSoalView: React.FC = () => {
               setSelectedBranch('Semua Cabang');
               setSelectedStage('Semua Babak');
             }}
-            className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -1324,47 +1330,25 @@ export const BankSoalView: React.FC = () => {
                 const customTitle =
                   q.title && q.surahName && !q.title.toLowerCase().includes(q.surahName.toLowerCase()) ? q.title : '';
                 return (
-                  <div key={`m-${q.id}-${idx}`} className="p-4 space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className={ui.codeChip}>{q.code}</span>
-                        <p className="font-semibold text-sm text-slate-900 mt-1.5">{maqraFullLabel(q)}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {[customTitle, maqraPageLabel(q), q.branchName || q.branchAndLevel, q.stageName].filter(Boolean).join(' · ')}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        {q.status === 'Perlu Verifikasi' ? (
-                          <StatusPill tone="amber">Perlu verifikasi</StatusPill>
-                        ) : assignedCount > 0 ? (
-                          <StatusPill tone="green">Ditetapkan</StatusPill>
-                        ) : (
-                          <StatusPill tone="gray">Belum ditetapkan</StatusPill>
-                        )}
-                        {assignedCount > 0 && <p className="text-xs text-slate-500 mt-1">{assignedCount} peserta</p>}
-                        {(sheetsByQuestion.get(q.id) || 0) > 0 && (
-                          <p className="text-xs text-slate-500 mt-1 whitespace-nowrap inline-flex items-center gap-1" data-testid="maqra-locked-badge">
-                            <Lock className="w-3 h-3" /> Terkunci · {sheetsByQuestion.get(q.id)} lembar
-                          </p>
-                        )}
-                      </div>
+                  <div key={`m-${q.id}-${idx}`} className="flex items-start justify-between gap-3 px-4 py-3 text-[13px]">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900">{maqraFullLabel(q)}{(sheetsByQuestion.get(q.id) || 0) > 0 && (
+                              <span data-testid="maqra-locked-badge" title={`Terkunci, sudah dipakai ${sheetsByQuestion.get(q.id)} lembar penilaian`}><Lock className="inline w-3 h-3 ml-2 -mt-0.5 text-slate-400" /></span>
+                            )}</p>
+                      <p className="text-slate-500 mt-0.5">{[customTitle, maqraPageLabel(q), q.code].filter(Boolean).join(' · ')}</p>
+                      <p className="text-slate-500 mt-0.5">{[q.branchName || q.branchAndLevel, q.stageName].filter(Boolean).join(' · ')}</p>
+                      <p className="mt-1">{assignedCount > 0 ? (
+                            <span className="text-slate-900">{assignedCount} peserta</span>
+                          ) : (
+                            <button type="button" onClick={() => handleOpenManualAssign(q)} className="text-emerald-700 hover:text-emerald-900 cursor-pointer">Tetapkan</button>
+                          )}{q.status === 'Perlu Verifikasi' && <StatusPill tone="amber" className="ml-2">Perlu verifikasi</StatusPill>}</p>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <button type="button" onClick={() => handleOpenManualAssign(q)} className={`${ui.btnSmall} !h-10`}>
-                        Tetapkan
-                      </button>
-                      <div className="flex items-center gap-1">
-                        <button type="button" onClick={() => setPreviewQuestion(q)} className={`${ui.iconBtn} !w-10 !h-10`} title="Pratinjau Mushaf" aria-label="Pratinjau Mushaf">
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button type="button" onClick={() => handleOpenEdit(q)} className={`${ui.iconBtn} !w-10 !h-10`} title="Edit Maqra" aria-label="Edit Maqra">
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button type="button" onClick={() => setDeletingQuestion(q)} className={`${ui.iconBtnDanger} !w-10 !h-10`} title="Hapus Maqra" aria-label="Hapus Maqra">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
+                    <RowActions label={`Tindakan maqra ${q.code}`}>
+                            <button type="button" onClick={() => handleOpenManualAssign(q)} title="Tetapkan ke peserta"><UserPlus className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => setPreviewQuestion(q)} title="Lihat mushaf"><Eye className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => handleOpenEdit(q)} title="Ubah maqra"><Edit2 className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => setDeletingQuestion(q)} title="Hapus maqra"><Trash2 className="w-4 h-4" /></button>
+                          </RowActions>
                   </div>
                 );
               })
@@ -1372,13 +1356,13 @@ export const BankSoalView: React.FC = () => {
           </div>
           <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
-              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
+              <thead className="text-slate-500 border-b border-slate-200 text-[13px] font-medium ">
                 <tr>
-                  <th className="px-5 py-2.5 w-28 whitespace-nowrap">Kode</th>
-                  <th className="px-4 py-2.5">Maqra</th>
-                  <th className="px-4 py-2.5">Cabang · Babak</th>
-                  <th className="px-4 py-2.5 whitespace-nowrap">Penetapan</th>
-                  <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                  <th className="px-5 py-2.5">Maqra</th>
+                  <th className="px-4 py-2.5">Cabang</th>
+                  <th className="px-4 py-2.5 w-36">Babak</th>
+                  <th className="px-4 py-2.5 w-56 whitespace-nowrap">Peserta</th>
+                  <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -1400,73 +1384,25 @@ export const BankSoalView: React.FC = () => {
                     return (
                       <tr key={`${q.id}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-5 py-3">
-                          <span className={ui.codeChip}>{q.code}</span>
+                          <p className="font-medium text-slate-900">{maqraFullLabel(q)}{(sheetsByQuestion.get(q.id) || 0) > 0 && (
+                              <span data-testid="maqra-locked-badge" title={`Terkunci, sudah dipakai ${sheetsByQuestion.get(q.id)} lembar penilaian`}><Lock className="inline w-3 h-3 ml-2 -mt-0.5 text-slate-400" /></span>
+                            )}</p>
+                          <p className="text-slate-500 mt-0.5">{[customTitle, maqraPageLabel(q), q.code].filter(Boolean).join(' · ')}</p>
                         </td>
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">{maqraFullLabel(q)}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {[customTitle, maqraPageLabel(q)].filter(Boolean).join(' · ')}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="text-slate-800 whitespace-nowrap">{q.branchName || q.branchAndLevel}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">{q.stageName}</p>
-                        </td>
-                        <td className="px-4 py-3">
-                          {q.status === 'Perlu Verifikasi' ? (
-                            <StatusPill tone="amber">Perlu verifikasi</StatusPill>
-                          ) : assignedParts.length > 0 ? (
-                            <StatusPill tone="green">Ditetapkan</StatusPill>
+                        <td className="px-4 py-3 text-slate-600">{q.branchName || q.branchAndLevel}</td>
+                        <td className="px-4 py-3 text-slate-600">{q.stageName}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">{assignedParts.length > 0 ? (
+                            <span className="text-slate-900">{assignedParts.length} peserta</span>
                           ) : (
-                            <StatusPill tone="gray">Belum ditetapkan</StatusPill>
-                          )}
-                          {assignedParts.length > 0 && (
-                            <p className="text-xs text-slate-500 mt-1">{assignedParts.length} peserta</p>
-                          )}
-                          {(sheetsByQuestion.get(q.id) || 0) > 0 && (
-                            <p className="text-xs text-slate-500 mt-1 whitespace-nowrap flex items-center gap-1" data-testid="maqra-locked-badge">
-                              <Lock className="w-3 h-3" /> Terkunci · {sheetsByQuestion.get(q.id)} lembar
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenManualAssign(q)}
-                              className={ui.btnSmall}
-                              title="Tetapkan ke Peserta"
-                            >
-                              Tetapkan
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewQuestion(q)}
-                              className={ui.iconBtn}
-                              title="Pratinjau Mushaf"
-                              aria-label="Pratinjau Mushaf"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEdit(q)}
-                              className={ui.iconBtn}
-                              title="Edit Maqra"
-                              aria-label="Edit Maqra"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeletingQuestion(q)}
-                              className={ui.iconBtnDanger}
-                              title="Hapus Maqra"
-                              aria-label="Hapus Maqra"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                            <button type="button" onClick={() => handleOpenManualAssign(q)} className="text-emerald-700 hover:text-emerald-900 cursor-pointer">Tetapkan</button>
+                          )}{q.status === 'Perlu Verifikasi' && <StatusPill tone="amber" className="ml-2">Perlu verifikasi</StatusPill>}</td>
+                        <td className="px-5 py-3 text-right">
+                          <RowActions label={`Tindakan maqra ${q.code}`}>
+                            <button type="button" onClick={() => handleOpenManualAssign(q)} title="Tetapkan ke peserta"><UserPlus className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => setPreviewQuestion(q)} title="Lihat mushaf"><Eye className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => handleOpenEdit(q)} title="Ubah maqra"><Edit2 className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => setDeletingQuestion(q)} title="Hapus maqra"><Trash2 className="w-4 h-4" /></button>
+                          </RowActions>
                         </td>
                       </tr>
                     );
@@ -1494,34 +1430,24 @@ export const BankSoalView: React.FC = () => {
               <p className="p-8 text-center text-slate-500 text-[13px]">Belum ada maqra yang ditetapkan.</p>
             ) : (
               assignedMaqraRows.map((row) => (
-                <div key={`m-${row.rowKey}`} className="p-4 space-y-2.5">
+                <div key={`m-${row.rowKey}`} className="px-4 py-3 space-y-1.5">
                   <div className="flex items-start gap-2.5">
                     <span className={`${ui.lotteryNo} text-[15px] leading-6`}>{row.participantNo || '—'}</span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="font-semibold text-sm text-slate-900 leading-6">{row.participantName}</p>
                       <p className="text-xs text-slate-500">{[row.kafilahName, row.branchName, row.stageName].filter(Boolean).join(' · ')}</p>
                     </div>
-                  </div>
-                  <div className="bg-slate-50 rounded-md px-3 py-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={ui.codeChip}>{row.questionCode}</span>
-                      <span className="font-semibold text-[13px] text-slate-900">
-                        {row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1">{(row.questionObj && maqraPageLabel(row.questionObj)) || row.pageDisplay}</p>
-                  </div>
-                  <div className="flex items-center justify-end gap-1">
+<div className="flex justify-end"><RowActions>
                     {row.questionObj && (
-                      <button type="button" onClick={() => setPreviewQuestion(row.questionObj!)} className={`${ui.iconBtn} !w-10 !h-10`} title="Pratinjau Mushaf" aria-label="Pratinjau Mushaf">
+                      <button type="button" onClick={() => setPreviewQuestion(row.questionObj!)} className={`${ui.iconBtn} !w-10 !h-10 md:h-9`} title="Lihat mushaf" aria-label="Pratinjau Mushaf">
                         <Eye className="w-4 h-4" />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => setEditAssign(row)}
-                      className={`${ui.iconBtn} !w-10 !h-10`}
-                      title="Ubah maqra peserta ini"
+                      className={`${ui.iconBtn} !w-10 !h-10 md:h-9`}
+                      title="Ubah maqra"
                       aria-label="Ubah maqra peserta ini"
                     >
                       <Edit2 className="w-4 h-4" />
@@ -1540,12 +1466,21 @@ export const BankSoalView: React.FC = () => {
                           stageName: row.stageName
                         });
                       }}
-                      className={`${ui.iconBtnDanger} !w-10 !h-10`}
-                      title="Lepas penetapan maqra"
+                      className={`${ui.iconBtnDanger} !w-10 !h-10 md:h-9`}
+                      title="Lepas maqra"
                       aria-label="Lepas penetapan maqra"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                  </RowActions></div>
+                  </div>
+                  <div className="text-[13px] pl-[30px]">
+                    <div>
+                      <span className="font-semibold text-[13px] text-slate-900">
+                        {row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">{(row.questionObj && maqraPageLabel(row.questionObj)) || row.pageDisplay} · {row.questionCode}</p>
                   </div>
                 </div>
               ))
@@ -1553,13 +1488,13 @@ export const BankSoalView: React.FC = () => {
           </div>
           <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
-              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
+              <thead className="text-slate-500 border-b border-slate-200 text-[13px] font-medium ">
                 <tr>
                   <th className="px-5 py-2.5 w-20 whitespace-nowrap">No.</th>
                   <th className="px-4 py-2.5 min-w-[200px]">Peserta</th>
                   <th className="px-4 py-2.5">Maqra</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">Babak</th>
-                  <th className="relative px-5 py-2.5 w-24"><span className="sr-only">Aksi</span></th>
+                  <th className="relative px-5 py-2.5 w-16"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -1573,34 +1508,33 @@ export const BankSoalView: React.FC = () => {
                   assignedMaqraRows.map((row) => (
                     <tr key={row.rowKey} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-5 py-3">
-                        <span className={`${ui.lotteryNo} text-[15px]`}>{row.participantNo || '–'}</span>
+                        <span className="tabular-nums text-slate-900">{row.participantNo || '–'}</span>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">{row.participantName}</p>
+                        <p className="font-medium text-slate-900">{row.participantName}</p>
                         <p className="text-xs text-slate-500 mt-0.5">
                           {row.kafilahName} · {row.branchName}
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={ui.codeChip}>{row.questionCode}</span>
-                          <span className="font-semibold text-slate-900">
+                        <div>
+                          <span className="font-medium text-slate-900">
                             {row.questionObj ? maqraFullLabel(row.questionObj) : row.questionTitle}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {(row.questionObj && maqraPageLabel(row.questionObj)) || row.pageDisplay}
+                          {(row.questionObj && maqraPageLabel(row.questionObj)) || row.pageDisplay} · {row.questionCode}
                         </p>
                       </td>
                       <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{row.stageName}</td>
                       <td className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex justify-end"><RowActions>
                           {row.questionObj && (
                             <button
                               type="button"
                               onClick={() => setPreviewQuestion(row.questionObj!)}
                               className={ui.iconBtn}
-                              title="Pratinjau Mushaf" aria-label="Pratinjau Mushaf">
+                              title="Lihat mushaf" aria-label="Pratinjau Mushaf">
                               <Eye className="w-4 h-4" />
                             </button>
                           )}
@@ -1608,7 +1542,7 @@ export const BankSoalView: React.FC = () => {
                             type="button"
                             onClick={() => setEditAssign(row)}
                             className={ui.iconBtn}
-                            title="Ubah maqra peserta ini"
+                            title="Ubah maqra"
                             aria-label="Ubah maqra peserta ini"
                             data-testid="assign-edit"
                           >
@@ -1629,12 +1563,12 @@ export const BankSoalView: React.FC = () => {
                               });
                             }}
                             className={ui.iconBtnDanger}
-                            title="Lepas penetapan maqra"
+                            title="Lepas maqra"
                             aria-label="Lepas penetapan maqra"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        </div>
+                        </RowActions></div>
                       </td>
                     </tr>
                   ))
@@ -1802,8 +1736,8 @@ export const BankSoalView: React.FC = () => {
           <AppModal
             isOpen
             onClose={() => setManualAssignQuestion(null)}
-            title="Tetapkan Maqra ke Peserta"
-            subtitle={[q.stageName, q.branchName || q.branchAndLevel].filter(Boolean).join(' · ')}
+            title={`Peserta untuk ${maqraFullLabel(q)}`}
+            subtitle={[q.branchName || q.branchAndLevel, q.stageName].filter(Boolean).join(' · ')}
             size="md"
             footer={
               <>
@@ -1824,32 +1758,8 @@ export const BankSoalView: React.FC = () => {
             }
           >
             <div className="space-y-5">
-              <div className="flex items-start gap-3.5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="w-11 h-11 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-[15px] text-slate-900">{q.title}</span>
-                    <span className={ui.codeChip}>{q.code}</span>
-                  </div>
-                  <p className="text-[13px] text-slate-500 mt-1">
-                    QS. {q.surahName} ({q.surahNumber}): {q.startAyah}–{q.endAyah} ·{' '}
-                    {pageStart === pageEnd ? `Halaman ${pageStart}` : `Halaman ${pageStart}–${pageEnd}`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPreviewQuestion(q)}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
-                >
-                  <Eye className="w-4 h-4" />
-                  Lihat mushaf
-                </button>
-              </div>
-
               <div>
-                <div className={`${ui.sectionLabel} mb-2`}>Sudah memiliki maqra ini · {owners.length}</div>
+                <div className={`${ui.sectionLabel} mb-2`}>Sudah memegang maqra ini</div>
                 {owners.length === 0 ? (
                   <p className="text-[13px] text-slate-500 rounded-lg border border-dashed border-slate-200 px-4 py-3">
                     Belum ada peserta yang memegang maqra ini di babak {q.stageName}.
@@ -1858,7 +1768,7 @@ export const BankSoalView: React.FC = () => {
                   <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-44 overflow-y-auto">
                     {owners.map((p, idx) => (
                       <div key={`${p.id}-${idx}`} className="flex items-center gap-3 px-3 py-2.5">
-                        <span className="w-9 h-9 rounded-sm bg-emerald-50 flex items-center justify-center text-[13px] shrink-0">
+                        <span className="w-6 text-sm shrink-0">
                           <span className={ui.lotteryNo}>{p.lotteryNumber || '–'}</span>
                         </span>
                         <div className="min-w-0 flex-1">
@@ -1887,7 +1797,7 @@ export const BankSoalView: React.FC = () => {
 
               <div>
                 <div className={`${ui.sectionLabel} mb-2`}>Tambahkan peserta</div>
-                <div className="rounded-lg border border-slate-300 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 overflow-hidden">
+                <div className="rounded-lg border border-slate-200 overflow-hidden">
                   <div className="flex items-center gap-2.5 px-3 h-11 border-b border-slate-100">
                     <Search className="w-4 h-4 text-slate-500 shrink-0" />
                     <input
@@ -1898,8 +1808,7 @@ export const BankSoalView: React.FC = () => {
                       aria-label="Cari peserta"
                       className="flex-1 min-w-0 text-sm bg-transparent outline-none placeholder:text-slate-400"
                     />
-                    <span className="text-xs text-slate-500 whitespace-nowrap">{manualAssignCandidates.length} peserta</span>
-                  </div>
+                                      </div>
                   <div className="max-h-56 overflow-y-auto" role="listbox" aria-label="Calon peserta">
                     {candidates.length === 0 ? (
                       <p className="px-4 py-5 text-center text-[13px] text-slate-500">
@@ -1919,10 +1828,10 @@ export const BankSoalView: React.FC = () => {
                             key={`${p.id}-${idx}`}
                             onClick={() => setTargetParticipantId(p.id)}
                             className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
-                              selected ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                              selected ? 'bg-slate-100' : 'hover:bg-slate-50'
                             }`}
                           >
-                            <span className="w-9 h-9 rounded-sm bg-emerald-50 flex items-center justify-center text-[13px] shrink-0">
+                            <span className="w-6 text-sm shrink-0">
                               <span className={ui.lotteryNo}>{p.lotteryNumber || '–'}</span>
                             </span>
                             <div className="min-w-0 flex-1">
@@ -1936,7 +1845,7 @@ export const BankSoalView: React.FC = () => {
                                 Belum ada maqra
                               </span>
                             ) : (
-                              <span className={ui.grayChip}>{count} maqra</span>
+                              <span className="text-[13px] text-slate-500">{count} maqra</span>
                             )}
                             {selected && <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />}
                           </button>
@@ -1945,9 +1854,6 @@ export const BankSoalView: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <p className="text-xs text-slate-500 mt-2">
-                  Hanya peserta cabang dan babak yang sama. Pilih satu peserta, lalu tekan Tambahkan.
-                </p>
               </div>
 
               {manualAssignFeedback && (
@@ -2006,65 +1912,27 @@ export const BankSoalView: React.FC = () => {
             <AppModal
               isOpen
               onClose={() => setPreviewQuestion(null)}
-              title={
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className={ui.codeChip}>{q.code}</span>
-                  <span className="truncate">{q.title}</span>
-                </span>
-              }
-              subtitle={`QS. ${q.surahName} (${q.surahNumber}): ${q.startAyah}–${q.endAyah} · ${
-                pageStart === pageEnd ? `Halaman ${pageStart}` : `Halaman ${pageStart}–${pageEnd}`
-              }`}
-              size="md"
-              bodyClassName="bg-slate-100 p-3 sm:p-5"
-              headerExtra={
-                <div className="hidden sm:flex items-center gap-2">
-                  {zoomControls(
-                    75,
-                    'px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer',
-                    'flex items-center h-9 rounded-[10px] border border-slate-200 bg-white',
-                    'w-11 text-center text-xs font-bold text-slate-800'
-                  )}
-                </div>
-              }
-              footerStart={
-                total > 1 ? (
-                  <span>{total} halaman · gulir ke bawah untuk halaman berikutnya</span>
-                ) : firstSummary ? (
-                  <span>
-                    Halaman {previewPages[0]} memuat {firstSummary.label}
-                  </span>
-                ) : (
-                  <span>Mushaf Madinah</span>
-                )
-              }
-              footer={
-                <>
-                  <div className="flex sm:hidden flex-wrap items-center gap-1.5 mr-auto">
-                    {zoomControls(50, ui.btnSmall, 'inline-flex items-center gap-1', 'text-xs font-bold px-1')}
-                  </div>
-                  <button type="button" onClick={() => setPreviewQuestion(null)} className={ui.btnSecondary}>
-                    Tutup
-                  </button>
-                </>
-              }
+              title={`QS. ${q.surahName} (${q.surahNumber}): ${q.startAyah}–${q.endAyah}`}
+              subtitle={`${pageStart === pageEnd ? `Halaman ${pageStart}` : `Halaman ${pageStart}–${pageEnd}`} · ${q.code}`}
+              maxWidthClass="max-w-[960px]"
+              bodyClassName="bg-slate-100 p-4 md:p-6"
+              headerExtra={zoomControls(
+                75,
+                'px-2 h-full text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer',
+                'flex items-center h-8 rounded-sm border border-slate-200 bg-white',
+                'w-10 text-center text-xs text-slate-700 tabular-nums'
+              )}
             >
               {total > 0 ? (
-                <div className="overflow-auto space-y-6" data-testid="mushaf-preview-stack">
-                  {previewPages.map((pageNum) => {
-                    const summary = getPageVerseRangeSummary(pageNum);
-                    return (
-                      <div key={pageNum} className="space-y-2" data-testid="mushaf-preview-page">
-                        {total > 1 && (
-                          <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
-                            <span className="font-semibold text-slate-700">Halaman {pageNum}</span>
-                            {summary && <span className="truncate">{summary.label}</span>}
-                          </div>
-                        )}
+                <div className="overflow-auto" data-testid="mushaf-preview-stack">
+                  <div className="flex flex-col items-center gap-6 md:mx-auto md:w-max md:flex-row-reverse md:items-start md:gap-px">
+                    {previewPages.map((pageNum) => (
+                      <figure key={pageNum} className="m-0 max-md:w-full" data-testid="mushaf-preview-page">
                         <MushafPreviewImage page={pageNum} zoom={previewZoom} />
-                      </div>
-                    );
-                  })}
+                        <figcaption className="mt-3 text-center text-xs text-slate-500 tabular-nums">{pageNum}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <p className="text-center text-sm text-slate-500 py-10">Halaman mushaf tidak tersedia.</p>
@@ -2150,8 +2018,7 @@ export const BankSoalView: React.FC = () => {
                     disabled={isDrawingAnimation}
                     className={ui.btnSecondary}
                   >
-                    <Shuffle className={`w-4 h-4 ${isDrawingAnimation ? 'animate-spin' : ''}`} />
-                    Acak Ulang
+                                        Acak Ulang
                   </button>
                   <button type="button" onClick={() => setLotteryDrawResults(null)} className={ui.btnSecondary}>
                     Kembali
@@ -2192,7 +2059,7 @@ export const BankSoalView: React.FC = () => {
                             ? ['No. tampil', 'Peserta', 'Kode maqra', 'Maqra']
                             : ['No. tampil', 'Peserta']
                           ).map((h) => (
-                            <th key={h} className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500 whitespace-nowrap border-b border-slate-200">
+                            <th key={h} className="px-4 py-2.5 text-[13px] font-medium text-slate-500 whitespace-nowrap border-b border-slate-200">
                               {h}
                             </th>
                           ))}
@@ -2255,13 +2122,6 @@ export const BankSoalView: React.FC = () => {
             title="Undian Nomor Tampil & Maqra"
             subtitle="Setiap undian tercatat di Riwayat Undian."
             size="lg"
-            footerStart={
-              <span>
-                {lotteryLocked
-                  ? `Babak ${lotteryStage} sudah mulai dinilai, jadi undiannya terkunci.`
-                  : 'Undian terkunci otomatis setelah penilaian babak dimulai.'}
-              </span>
-            }
             footer={
               <>
                 <button
@@ -2279,8 +2139,7 @@ export const BankSoalView: React.FC = () => {
                   data-testid="execute-lottery-draw-btn"
                   className={ui.btnPrimary}
                 >
-                  <Shuffle className={`w-4 h-4 ${isDrawingAnimation ? 'animate-spin' : ''}`} />
-                  {isDrawingAnimation ? 'Mengundi…' : 'Acak Sekarang'}
+                                    {isDrawingAnimation ? 'Mengundi…' : 'Acak Sekarang'}
                 </button>
               </>
             }
@@ -2288,17 +2147,15 @@ export const BankSoalView: React.FC = () => {
             <div className="space-y-5">
               {lotteryLocked && (
                 <div
-                  className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-800"
+                  className="rounded-md bg-slate-100 px-4 py-3 text-[13px] leading-relaxed text-slate-700"
                   data-testid="lottery-locked"
                 >
-                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                   <span>
-                    <b>Undian terkunci.</b> Penilaian Babak {lotteryStage} sudah dimulai, jadi nomor tampil dan maqra tidak bisa diundi
-                    ulang. Pilih babak lain untuk mengundi.
+                    Babak {lotteryStage} sudah mulai dinilai, jadi tidak bisa diundi ulang. Pilih babak lain.
                   </span>
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.7fr_auto_auto] gap-4 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_1.45fr_0.9fr] gap-4 items-end">
                 <label className="block min-w-0">
                   <span className={ui.label}>Babak</span>
                   <select
@@ -2346,7 +2203,7 @@ export const BankSoalView: React.FC = () => {
                 </label>
                 <div className="min-w-0">
                   <span className={ui.label}>Yang diundi</span>
-                  <div className="flex h-10 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Yang diundi">
+                  <div className="flex h-10 md:h-9 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Yang diundi">
                     {(
                       [
                         ['lottery_number', 'No. tampil'],
@@ -2364,7 +2221,7 @@ export const BankSoalView: React.FC = () => {
                           setLotteryDrawResults(null);
                         }}
                         className={`flex-1 px-2 sm:px-3 rounded-sm text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                          lotteryDrawMode === key ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                          lotteryDrawMode === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
                         {label}
@@ -2374,7 +2231,7 @@ export const BankSoalView: React.FC = () => {
                 </div>
                 <div>
                   <span className={ui.label}>Maqra / peserta</span>
-                  <div className={`flex items-center h-10 rounded-md border border-slate-300 bg-white w-36 ${!needsPool ? 'opacity-50' : ''}`}>
+                  <div className={`flex items-center h-10 md:h-9 rounded-md border border-slate-200 bg-white w-full ${!needsPool ? 'opacity-50' : ''}`}>
                     <button
                       type="button"
                       disabled={!needsPool || lotteryQuestionsPerParticipant <= 1}
@@ -2408,7 +2265,7 @@ export const BankSoalView: React.FC = () => {
 
               <div className={`grid grid-cols-1 gap-4 ${needsPool ? 'md:grid-cols-2' : ''}`}>
                 {/* Peserta */}
-                <div className="rounded-lg border border-slate-200 overflow-hidden flex flex-col min-w-0 self-start w-full">
+                <div className="rounded-lg border border-slate-200 overflow-hidden flex flex-col min-w-0 w-full">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
                     <button
                       type="button"
@@ -2468,9 +2325,9 @@ export const BankSoalView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Pool maqra */}
+                {/* Maqra */}
                 {needsPool && (
-                  <div className="rounded-lg border border-slate-200 overflow-hidden flex flex-col min-w-0 self-start w-full">
+                  <div className="rounded-lg border border-slate-200 overflow-hidden flex flex-col min-w-0 w-full">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
                       <button
                         type="button"
@@ -2479,7 +2336,7 @@ export const BankSoalView: React.FC = () => {
                         aria-label={allPool ? 'Batalkan semua maqra' : 'Pilih semua maqra'}
                       >
                         {checkbox(allPool ? 'on' : somePool ? 'mixed' : 'off')}
-                        <span className="font-bold text-sm text-slate-900 whitespace-nowrap">Pool maqra</span>
+                        <span className="font-bold text-sm text-slate-900 whitespace-nowrap">Maqra</span>
                       </button>
                       <span className="text-xs text-slate-500 whitespace-nowrap">
                         {selectedQuestionPoolIds.length} dari {eligibleLotteryQuestions.length} dipilih
@@ -2590,8 +2447,7 @@ export const BankSoalView: React.FC = () => {
         <AppModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
-          title={editingQuestion ? 'Edit Maqra' : 'Tambah Maqra'}
-          subtitle="Pilih cabang dan babak dari Master Data. Golongan menjadi bagian dari nama cabang."
+          title={editingQuestion ? 'Ubah Maqra' : 'Tambah Maqra'}
           size="md"
           footer={
             <>
@@ -2599,13 +2455,12 @@ export const BankSoalView: React.FC = () => {
                 Batal
               </button>
               <button type="submit" form="question-form" className={ui.btnPrimary} disabled={isSavingQuestion}>
-                {editingQuestion ? <CheckCircle2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 {editingQuestion ? 'Simpan Perubahan' : 'Simpan Maqra'}
               </button>
             </>
           }
         >
-          <form id="question-form" onSubmit={handleSaveQuestion} className="space-y-5">
+          <form id="question-form" onSubmit={handleSaveQuestion} className="space-y-3.5">
             {formError && (
               <div className="px-3 py-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-[13px] rounded-lg flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -2613,13 +2468,9 @@ export const BankSoalView: React.FC = () => {
               </div>
             )}
 
-            <section className="space-y-3">
-              <h4 className={ui.sectionTitle}>
-                <span className={ui.sectionNumber}>1</span>
-                Rentang ayat
-              </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1fr] gap-3">
-                <label className="block col-span-2 sm:col-span-1 min-w-0">
+            <section className="space-y-3.5">
+              <div className="grid gap-3.5">
+                <label className="block min-w-0">
                   <span className={ui.label}>
                     Surah <span className={ui.required}>*</span>
                   </span>
@@ -2645,19 +2496,17 @@ export const BankSoalView: React.FC = () => {
                   >
                     {allSurahs.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number} · {s.nameLatin}
+                        {s.number}. {s.nameLatin} ({s.verseCount} ayat)
                       </option>
                     ))}
                   </select>
-                  <span className={ui.help}>
-                    {selectedSurahInfo.verseCount} ayat · hal. {selectedSurahInfo.pageStart}–{selectedSurahInfo.pageEnd}
-                  </span>
                 </label>
-                <label className="block min-w-0">
+                <div>
                   <span className={ui.label}>
-                    Ayat awal <span className={ui.required}>*</span>
+                    Ayat <span className={ui.required}>*</span>
                   </span>
-                  <input
+                  <div className="flex items-center gap-3">
+                    <input
                     type="number"
                     min={1}
                     max={selectedSurahInfo.verseCount}
@@ -2674,12 +2523,8 @@ export const BankSoalView: React.FC = () => {
                     aria-label="Ayat awal"
                     className={`${ui.input} tabular-nums`}
                   />
-                </label>
-                <label className="block min-w-0">
-                  <span className={ui.label}>
-                    Ayat akhir <span className={ui.required}>*</span>
-                  </span>
-                  <input
+                    <span className="text-sm text-slate-500">sampai</span>
+                    <input
                     type="number"
                     min={1}
                     max={selectedSurahInfo.verseCount}
@@ -2694,32 +2539,27 @@ export const BankSoalView: React.FC = () => {
                     aria-label="Ayat akhir"
                     className={`${ui.input} tabular-nums`}
                   />
-                </label>
+                  </div>
+                </div>
               </div>
 
               {!allowManualPageOverride ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[13px] text-emerald-900">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    <b>
-                      {formPageStart === formPageEnd ? `Halaman ${formPageStart}` : `Halaman ${formPageStart}–${formPageEnd}`}
-                    </b>{' '}
-                    · dihitung otomatis dari Mushaf Madinah
-                  </span>
-                  {!rangeLocked && <button
-                    type="button"
-                    onClick={() => setAllowManualPageOverride(true)}
-                    className="ml-auto text-[12.5px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer"
-                  >
-                    Atur halaman manual
-                  </button>}
+                <div>
+                  <span className={ui.label}>Halaman</span>
+                  <p className="flex min-h-9 items-center justify-between gap-3 text-sm text-slate-900">
+                    <span className="tabular-nums">{formPageStart === formPageEnd ? formPageStart : `${formPageStart}–${formPageEnd}`}</span>
+                    {!rangeLocked && (
+                      <button type="button" onClick={() => setAllowManualPageOverride(true)} className="text-[13px] text-slate-500 underline underline-offset-2 hover:text-slate-900 cursor-pointer">
+                        Ubah sendiri
+                      </button>
+                    )}
+                  </p>
                 </div>
               ) : (
-                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-amber-900">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500 sm:pl-[170px]">
                     <span>
-                      Halaman manual · standar Mushaf Madinah: hal. {liveMaqraValidation.computedPageStart}–
+                      Menurut Mushaf Madinah: halaman {liveMaqraValidation.computedPageStart}–
                       {liveMaqraValidation.computedPageEnd}
                     </span>
                     {!rangeLocked && <button
@@ -2820,13 +2660,7 @@ export const BankSoalView: React.FC = () => {
               )}
             </section>
 
-            <div className="h-px bg-slate-100" />
-
-            <section className="space-y-3">
-              <h4 className={ui.sectionTitle}>
-                <span className={ui.sectionNumber}>2</span>
-                Penempatan &amp; identitas
-              </h4>
+            <section className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block min-w-0">
                   <span className={ui.label}>
@@ -2896,14 +2730,14 @@ export const BankSoalView: React.FC = () => {
                 </label>
               </div>
               <label className="block">
-                <span className={ui.label}>Catatan untuk hakim</span>
+                <span className={ui.label}>Catatan hakim</span>
                 <textarea
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
                   rows={2}
                   aria-label="Catatan untuk hakim"
                   className={ui.textarea}
-                  placeholder="Mis. instruksi pembacaan atau nada awal (opsional)"
+                  placeholder="Opsional"
                 />
               </label>
             </section>
@@ -2917,7 +2751,7 @@ export const BankSoalView: React.FC = () => {
           isOpen={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
           isBusy={isImporting}
-          title="Import Bank Soal dari Excel"
+          title="Impor Bank Soal dari Excel"
           subtitle="Cabang, babak, dan halaman mushaf diperiksa sebelum disimpan."
           size="md"
           footerStart={
@@ -2961,12 +2795,9 @@ export const BankSoalView: React.FC = () => {
         >
           <div className="space-y-4">
             <div className="px-5 py-5 border-2 border-dashed border-slate-200 rounded-lg flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <div className="w-12 h-12 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-6 h-6" />
-              </div>
               <div className="flex-1 min-w-0 text-[13px] text-slate-600">
                 <p className="text-sm font-semibold text-slate-900 break-words">{importFileName || 'Pilih file .xlsx atau .csv'}</p>
-                <p>Gunakan Template Bank Soal. Nama cabang dan babak harus sama dengan Master Data, dan babak harus milik cabangnya.</p>
+                <p>Gunakan Templat Bank Soal. Nama cabang dan babak harus sama dengan Master Data, dan babak harus milik cabangnya.</p>
               </div>
               <label className={`${ui.btnSecondary} shrink-0`}>
                 <Upload className="w-4 h-4" />
@@ -3072,7 +2903,7 @@ export const BankSoalView: React.FC = () => {
           isOpen={isLotteryImportOpen}
           onClose={() => setIsLotteryImportOpen(false)}
           isBusy={isLotteryImporting}
-          title="Import Nomor Undian dari Excel"
+          title="Impor Nomor Undian dari Excel"
           subtitle="Cabang, babak, peserta, dan nomor kembar diperiksa sebelum disimpan."
           size="md"
           footerStart={
@@ -3116,12 +2947,9 @@ export const BankSoalView: React.FC = () => {
         >
           <div className="space-y-4">
             <div className="px-5 py-5 border-2 border-dashed border-slate-200 rounded-lg flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <div className="w-12 h-12 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-6 h-6" />
-              </div>
               <div className="flex-1 min-w-0 text-[13px] text-slate-600">
                 <p className="text-sm font-semibold text-slate-900 break-words">{lotteryImportFileName || 'Pilih file .xlsx atau .csv'}</p>
-                <p>Gunakan Template Undian. Isi kolom Nomor_Undian; baris yang kosong tidak diubah.</p>
+                <p>Gunakan Templat Undian. Isi kolom Nomor_Undian; baris yang kosong tidak diubah.</p>
               </div>
               <label className={`${ui.btnSecondary} shrink-0`}>
                 <Upload className="w-4 h-4" />

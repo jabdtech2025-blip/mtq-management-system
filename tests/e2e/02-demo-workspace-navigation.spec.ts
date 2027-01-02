@@ -68,7 +68,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
     await expect(page.getByRole('heading', { name: /^Penyelenggara$/ })).toBeVisible();
 
     // Kembali masuk ke workspace tenant Jawa Barat
-    const enterTenantBtn = page.getByRole('button', { name: /Workspace/i }).first();
+    const enterTenantBtn = page.locator('main').getByRole('button', { name: 'Buka', exact: true }).first();
     await enterTenantBtn.click();
 
     // Verifikasi kembali ke workspace operasional tenant
@@ -211,7 +211,7 @@ test.describe('E2E: Navigasi Workspace Demo Lokal & Antarmuka Responsif', () => 
 
     // Buka daftar Penyelenggara MTQ lalu masuk workspace salah satu penyelenggara dalam mode supervisi
     await sidebarNav.getByRole('button', { name: /Penyelenggara MTQ/i }).click();
-    await page.getByRole('button', { name: /Workspace/i }).first().click();
+    await page.locator('main').getByRole('button', { name: 'Buka', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: /Masuk mode supervisi/i })).toBeVisible();
 
     // Alasan supervisi wajib diisi sebelum tombol masuk aktif

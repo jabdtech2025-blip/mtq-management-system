@@ -450,7 +450,7 @@ export async function parseWorkbookToRows(
     // Bukan .xlsx: coba sebagai CSV (teks)
     const text = new TextDecoder('utf-8').decode(uint8);
     if (text.includes('\u0000')) {
-      throw new Error('Berkas tidak dikenali. Gunakan templat .xlsx dari tombol Download Template, atau berkas .csv.');
+      throw new Error('Berkas tidak dikenali. Gunakan templat .xlsx dari tombol Unduh Templat, atau berkas .csv.');
     }
     const csvRows = parseCsvText(text);
     const matrix: unknown[][] = [];
@@ -479,7 +479,7 @@ export async function parseWorkbookToRows(
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       throw new Error(
-        `Berkas Excel tidak dapat dibaca (${detail}). Pastikan berkas berformat .xlsx dan tidak terkunci kata sandi; bila perlu salin datanya ke templat dari tombol Download Template.`
+        `Berkas Excel tidak dapat dibaca (${detail}). Pastikan berkas berformat .xlsx dan tidak terkunci kata sandi; bila perlu salin datanya ke templat dari tombol Unduh Templat.`
       );
     }
     workbook.worksheets.forEach((ws) => {

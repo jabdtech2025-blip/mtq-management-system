@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { enterDemoSimulation } from './helpers/auth';
+import { pickRowAction } from './helpers/rowMenu';
 
 test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Global', () => {
   test.beforeEach(async ({ page }) => {
@@ -15,23 +16,23 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await page.getByRole('button', { name: /Tambah Pengguna/i }).click();
 
     // Verifikasi modal terbuka
-    await expect(page.getByText(/Tambah Pengguna Baru/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tambah Pengguna' })).toBeVisible();
 
     // Verifikasi kolom Kata Sandi Awal (Minimal 8 Karakter) tersedia
-    const passwordLabel = page.getByText(/Kata Sandi Awal \(Minimal 8 Karakter\)/i);
+    const passwordLabel = page.getByText('Kata sandi awal');
     await expect(passwordLabel).toBeVisible();
 
-    const passwordInput = page.getByPlaceholder(/Isi kata sandi untuk langsung membuat akun login/i);
+    const passwordInput = page.getByPlaceholder(/Minimal 8 karakter/i);
     await expect(passwordInput).toBeVisible();
 
     // Verifikasi petunjuk pendaftaran langsung tanpa logout sesi aktif
     await expect(
-      page.getByText(/Jika diisi, sistem akan langsung membuat akun login dengan kata sandi ini/i)
+      page.getByText(/akun langsung bisa dipakai masuk/i)
     ).toBeVisible();
 
     // Tutup modal
     await page.getByRole('button', { name: /Batal/i }).click();
-    await expect(page.getByText(/Tambah Pengguna Baru/i)).not.toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tambah Pengguna' })).not.toBeVisible();
   });
 
   test('02. Manajemen Akun Global Superadmin: Filter Akun Belum Ditugaskan & Input Kata Sandi', async ({ page }) => {
@@ -55,15 +56,15 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
 
     // Buka modal Tambah Akun Baru
     await page.getByRole('button', { name: /Tambah Akun Baru/i }).click();
-    await expect(page.getByText(/Tambah Akun Global/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tambah Akun' })).toBeVisible();
 
     // Verifikasi kolom kata sandi awal tersedia
-    await expect(page.getByText(/Kata Sandi Awal \(Minimal 8 Karakter\)/i)).toBeVisible();
-    await expect(page.getByPlaceholder(/Isi kata sandi untuk langsung membuat akun login/i)).toBeVisible();
+    await expect(page.getByText('Kata sandi awal')).toBeVisible();
+    await expect(page.getByPlaceholder(/Minimal 8 karakter/i)).toBeVisible();
 
     // Tutup modal
     await page.getByRole('button', { name: /Batal/i }).click();
-    await expect(page.getByText(/Tambah Akun Global/i)).not.toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tambah Akun' })).not.toBeVisible();
   });
 
   test('03. Validasi Kata Sandi Pendek (< 8 Karakter) Menampilkan Peringatan', async ({ page }) => {
@@ -75,7 +76,7 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await page.getByPlaceholder('KH. Ahmad Dahlan, M.Ag').fill('Ustadz Penguji');
     await page.getByPlaceholder('hakim_dahlan').fill('ustadz_penguji');
     await page.getByPlaceholder('hakim@mtq.id').fill('penguji@mtq.id');
-    const passInput = page.getByPlaceholder(/Isi kata sandi untuk langsung membuat akun login/i);
+    const passInput = page.getByPlaceholder(/Minimal 8 karakter/i);
     await passInput.fill('12345');
 
     // Submit form (spesifik tombol submit di modal)
@@ -97,9 +98,7 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await expect(page.getByRole('heading',{name:/^Penyelenggara$/})).toBeVisible();
 
     // Verifikasi tombol Nonaktifkan Penyelenggara MTQ tersedia dan berfungsi
-    const toggleTenantBtn = page.getByTitle(/Nonaktifkan Penyelenggara MTQ/i).first();
-    await expect(toggleTenantBtn).toBeVisible();
-    await toggleTenantBtn.click();
+    await pickRowAction(page, 'Nonaktifkan');
     await expect(page.getByText(/berhasil diubah menjadi Nonaktif/i)).toBeVisible();
 
     // Aktifkan kembali. Filter bawaan hanya menampilkan penyelenggara Aktif,
@@ -107,16 +106,12 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     // agar tidak tertukar dengan tombol "Nonaktifkan Penyelenggara MTQ".
     const tenantStatusFilter = page.getByLabel('Filter Status Penyelenggara');
     await tenantStatusFilter.selectOption('Nonaktif');
-    const activateTenantBtn = page.getByTitle('Aktifkan Penyelenggara MTQ', { exact: true }).first();
-    await expect(activateTenantBtn).toBeVisible();
-    await activateTenantBtn.click();
+    await pickRowAction(page, 'Aktifkan');
     await expect(page.getByText(/berhasil diubah menjadi Aktif/i)).toBeVisible();
     await tenantStatusFilter.selectOption('Aktif');
 
     // Verifikasi tombol Hapus Penyelenggara MTQ membuka modal konfirmasi
-    const deleteTenantBtn = page.getByTitle(/Hapus Penyelenggara MTQ/i).first();
-    await expect(deleteTenantBtn).toBeVisible();
-    await deleteTenantBtn.click();
+    await pickRowAction(page, 'Hapus penyelenggara');
     await expect(page.getByText(/Hapus Penyelenggara MTQ\?/i)).toBeVisible();
     await page.getByRole('button', { name: /Batal/i }).click();
     await expect(page.getByText(/Hapus Penyelenggara MTQ\?/i)).not.toBeVisible();
@@ -125,23 +120,13 @@ test.describe('E2E: Manajemen Pengguna, Input Kata Sandi Baru & Pemetaan Akun Gl
     await page.getByRole('navigation', { name: 'Menu Utama' }).getByRole('button', { name: /Manajemen Akun/i }).click();
     await expect(page.getByRole('heading',{name:/^Akun$/})).toBeVisible();
 
-    // Verifikasi tombol Nonaktifkan Akun tersedia dan berfungsi
-    const toggleUserBtn = page.getByTitle('Nonaktifkan Akun', { exact: true }).first();
-    await expect(toggleUserBtn).toBeVisible();
-    await toggleUserBtn.click();
+    // Nonaktifkan, aktifkan kembali, lalu buka konfirmasi hapus lewat menu ⋯ di baris akun admin
+    const adminRow = page.getByRole('row', { name: /Rachmat Hidayat/ });
+    await pickRowAction(page, 'Nonaktifkan akun', { scope: adminRow });
     await expect(page.getByText(/berhasil dinonaktifkan/i)).toBeVisible();
-
-    // Aktifkan kembali akun
-    // Judul dicocokkan persis agar tidak tertukar dengan "Nonaktifkan Akun".
-    const activateUserBtn = page.getByTitle('Aktifkan Akun', { exact: true }).first();
-    await expect(activateUserBtn).toBeVisible();
-    await activateUserBtn.click();
+    await pickRowAction(page, 'Aktifkan akun', { scope: adminRow });
     await expect(page.getByText(/berhasil diaktifkan/i)).toBeVisible();
-
-    // Verifikasi tombol Hapus Akun membuka modal konfirmasi
-    const deleteUserBtn = page.getByTitle(/Hapus Akun/i).first();
-    await expect(deleteUserBtn).toBeVisible();
-    await deleteUserBtn.click();
+    await pickRowAction(page, 'Hapus akun', { scope: adminRow });
     await expect(page.getByText(/Hapus Akun Pengguna\?/i)).toBeVisible();
     await page.getByRole('button', { name: /Batal/i }).click();
     await expect(page.getByText(/Hapus Akun Pengguna\?/i)).not.toBeVisible();

@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.7.0 — 2 Januari 2027 (Tampilan baru bergaya shadcn: tabel dan modal lebih tenang, gaya Live, dokumen cetak)
+
+> Tidak ada migrasi database. Cara menghitung nilai, hak akses, dan data tidak berubah. Landing page tidak berubah.
+
+### Tampilan umum
+- Gaya shadcn untuk seluruh aplikasi: abu netral, huruf **Geist**, garis tipis, sudut lebih rapat. Hijau tetap menjadi warna tombol utama.
+- Kartu **sesi penilaian aktif** di Dashboard dan kartu peserta di lembar hakim memakai hijau yang lebih kalem.
+- Tombol bantuan **?** di samping judul dibuat tidak menonjol. Halaman diberi ruang bawah agar tombol chat tidak menutupi baris terakhir.
+- Kata **Import** dan **Template** menjadi **Impor** dan **Templat**.
+
+### Tabel
+- Kolom lebih sedikit dan teks lebih ringkas. Tindakan ubah, hapus, dan sejenisnya ada di satu menu **⋯** per baris.
+- Kafilah & Peserta: **Tolak berkas** pindah ke menu **⋯**; **Verifikasi** tetap di baris.
+- Maqra yang terkunci ditandai ikon gembok; keterangannya muncul saat kursor diarahkan ke ikon.
+- Di HP, pilihan filter dilipat di balik tombol **Filter**.
+
+### Modal
+- Semua modal memakai satu pola: nama isian di kiri, isian di kanan, tombol di kaki modal, tanpa kotak berwarna yang ramai.
+- Detail peserta, rincian nilai, detail log, dan detail penyelenggara tampil sebagai daftar nama dan isi. Data kosong cukup disebut sekali.
+- Pratinjau mushaf: halaman tampil berdampingan di laptop.
+
+### Hasil & Kelulusan, Rekap
+- Bila semua hakim sudah mengunci tetapi ada bidang yang belum dinilai, baris peserta menampilkan jumlah bidang yang sudah lengkap.
+- Nilai sementara di Rekap tampil abu-abu, angka rata kanan, dan nama maqra tidak terpotong.
+
+### Layar Live
+- Tiga gaya sajian baru: **Gading** (terang), **Panggung** (gelap), dan **Zamrud** (hijau polos), selain **Klasik**. Pilih di Superadmin → Konten Situs → Halaman Live. Bawaan tetap Klasik.
+
+### Dokumen cetak
+- Rekap nilai, hasil, dan berita acara ditata ulang: kepala dokumen, tabel, dan kolom tanda tangan lebih rapi.
+- Pencetakan menunggu huruf selesai dimuat (paling lama 3 detik).
+
+### Kesehatan Sistem
+- Angka ringkasan pindah ke atas; pemeriksaan tampil sebagai daftar yang bisa dibuka satu per satu.
+
+### Panduan
+- Nama tombol di bantuan halaman, Panduan Admin bawaan, dan pengetahuan asisten AI disesuaikan. Bila Panduan Admin di database sudah pernah disunting, jalankan `perbarui-panduan-v1.7.0.sql` (opsional).
+
 ## 1.6.1 — 30 Desember 2026 (Maqra saat lomba, catatan untuk ditinjau, pengumuman juara lebih aman, Live Publik, tampilan HP)
 
 > **Wajib:** jalankan `supabase/migrations/20261230_v161.sql` di Supabase → SQL Editor (setelah `20261225_v160.sql`).

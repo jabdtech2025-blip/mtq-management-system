@@ -73,51 +73,20 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
 
   return (
     <div>
-      <label className={ui.label}>Logo Penyelenggara</label>
-      <div className="flex gap-3 items-start">
+      <label className={ui.label}>Logo</label>
+      <div className="flex gap-4 items-start">
         <div
-          className="w-20 h-20 shrink-0 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden"
+          className="w-16 h-16 shrink-0 rounded-md border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden"
           data-testid="tenant-logo-preview"
         >
           {preview && !previewBroken ? (
-            <img
-              src={preview}
-              alt="Pratinjau logo penyelenggara"
-              className="w-full h-full object-contain"
-              onError={() => setPreviewBroken(true)}
-            />
+            <img src={preview} alt="Pratinjau logo penyelenggara" className="w-full h-full object-contain bg-white" onError={() => setPreviewBroken(true)} />
           ) : (
-            <span className="text-xs text-slate-500 text-center px-1">
-              {previewBroken ? 'Gambar tidak dapat dimuat' : 'Belum ada logo'}
-            </span>
+            <span className="text-[11px] text-slate-400 text-center px-1">{previewBroken ? 'Gagal dimuat' : 'Kosong'}</span>
           )}
         </div>
 
         <div className="flex-1 min-w-0 space-y-2">
-          <div className="inline-flex rounded-md p-1 bg-slate-100" role="tablist">
-            {(
-              [
-                ['upload', 'Unggah', ImageUp],
-                ['link', 'Tautan', Link2]
-              ] as const
-            ).map(([key, label, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={mode === key}
-                disabled={disabled}
-                onClick={() => switchMode(key)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-sm text-[13px] font-semibold cursor-pointer ${
-                  mode === key ? 'bg-white shadow-sm text-emerald-800' : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {label}
-              </button>
-            ))}
-          </div>
-
           {mode === 'upload' ? (
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -135,9 +104,11 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
                 onClick={() => fileRef.current?.click()}
                 className={ui.btnSmall}
               >
-                {busy ? 'Memproses…' : 'Pilih Gambar'}
+                {busy ? 'Memproses…' : 'Unggah gambar'}
               </button>
-              <span className="text-xs text-slate-500">PNG/JPG/WebP/SVG, maks. 5 MB. Diperkecil otomatis.</span>
+              <button type="button" role="tab" disabled={disabled} onClick={() => switchMode('link')} className={ui.btnSmall}>
+                Pakai tautan
+              </button>
             </div>
           ) : (
             <input
@@ -149,6 +120,11 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
               aria-label="Tautan logo"
               className={ui.input}
             />
+          )}
+          {mode === 'link' && (
+            <button type="button" role="tab" disabled={disabled} onClick={() => switchMode('upload')} className="text-[13px] text-slate-500 underline underline-offset-2 hover:text-slate-900 cursor-pointer">
+              Unggah gambar saja
+            </button>
           )}
 
           {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
@@ -164,7 +140,7 @@ export const TenantLogoField: React.FC<Props> = ({ value, onChange, onLinkError,
               Hapus logo
             </button>
           )}
-          <p className="text-xs text-slate-500">Tampil di header layar Live publik. Disarankan logo persegi.</p>
+          <p className="text-xs text-slate-500">Tampil di layar Live dan dokumen cetak. Maks. 5 MB.</p>
         </div>
       </div>
     </div>

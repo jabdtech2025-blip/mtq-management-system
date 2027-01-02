@@ -40,6 +40,7 @@ import { setRekapFocus } from '../../utils/rekapFocus';
 import { buildCombinedScoringContext } from '../../utils/combinedScoring';
 import { ConfirmDialog, Modal, Badge, Button, Select, Textarea, Input, Card, PageHeader, StatCard } from '../ui';
 import { ui } from '../ui/formStyles';
+import { RowActions } from '../ui/RowActions';
 import { formatDateTimeWIB } from '../../utils/dateTime';
 import { StatusPill } from '../ui/StatusPill';
 import { PrintResultsModal } from './PrintResultsModal';
@@ -1026,11 +1027,11 @@ export const HasilKelulusanView: React.FC = () => {
   type HasilItem = (typeof filteredEvaluatedParticipants)[number];
   const renderHasilScore = (item: HasilItem) => (<>
                         {item.isFullyFinalized && item.averageFinalScore !== null ? (
-                          <span className="font-extrabold text-[15px] text-slate-900">{item.averageFinalScore.toFixed(2)}</span>
+                          <span className="font-semibold text-slate-900">{item.averageFinalScore.toFixed(2)}</span>
                         ) : item.provisionalScore !== null ? (
                           <div>
                             <span className="font-semibold text-slate-500">{item.provisionalScore.toFixed(2)}</span>
-                            <span className="block text-xs font-semibold text-amber-700">Sementara</span>
+                            <span className="block text-xs text-slate-400">Sementara</span>
                           </div>
                         ) : (
                           <span className="text-slate-300">—</span>
@@ -1041,30 +1042,22 @@ export const HasilKelulusanView: React.FC = () => {
                           const useFields = (item.requiredFieldUnits ?? 0) > 0;
                           const done = useFields ? item.coveredFieldUnits ?? 0 : item.finalizedJudgeCount;
                           const total = useFields ? item.requiredFieldUnits ?? 0 : item.totalAssignedJudges;
-                          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
                           const lock = judgeLock.perParticipant[item.participant.id];
                           return (
                             <div>
-                              <div className="flex items-center gap-2">
-                                <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full ${done >= total && total > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                                <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                                  {done}/{total} {useFields ? 'bidang' : 'hakim'}
-                                </span>
-                              </div>
+                              {(!useFields || !lock || lock.total === 0) && (
+                                <p className="text-slate-600 tabular-nums whitespace-nowrap">{done} dari {total} {useFields ? 'bidang' : 'hakim'}</p>
+                              )}
                               {useFields && lock && lock.total > 0 && (
                                 <p
-                                  className={`text-xs tabular-nums whitespace-nowrap mt-1 ${
-                                    lock.locked >= lock.total ? 'text-slate-500' : 'text-amber-700 font-semibold'
-                                  }`}
+                                  className={`tabular-nums whitespace-nowrap ${lock.locked >= lock.total ? 'text-slate-600' : 'text-amber-700'}`}
                                   data-testid="judge-lock-count"
                                 >
-                                  {lock.locked}/{lock.total} hakim mengunci
+                                  {lock.locked} dari {lock.total} hakim<span className="xl:hidden"> mengunci</span>
                                 </p>
+                              )}
+                              {useFields && lock && lock.total > 0 && done < total && lock.locked >= lock.total && (
+                                <p className="text-xs text-amber-700 tabular-nums mt-0.5">{done} dari {total} bidang</p>
                               )}
                             </div>
                           );
@@ -1085,7 +1078,7 @@ export const HasilKelulusanView: React.FC = () => {
                           item.isQualified ? (
                             <StatusPill tone="amber">Calon lolos</StatusPill>
                           ) : (
-                            <StatusPill tone="gray">Menunggu penilaian</StatusPill>
+                            <span className="text-slate-500">Menunggu penilaian</span>
                           )
                         ) : item.isQualified ? (
                           <StatusPill tone="green">Lolos</StatusPill>
@@ -1094,7 +1087,7 @@ export const HasilKelulusanView: React.FC = () => {
                         )}
                       </>);
   const renderHasilActions = (item: HasilItem, p: HasilItem['participant']) => (<>
-                        <div className="flex items-center justify-end gap-1">
+                        <RowActions label={`Tindakan ${p.name}`}>
                         <button
                           type="button"
                           onClick={() => {
@@ -1106,32 +1099,28 @@ export const HasilKelulusanView: React.FC = () => {
                             setCurrentView('rekap_nilai');
                           }}
                           className={ui.iconBtn}
-                          title="Lihat di Rekap Nilai"
+                          title="Lihat rincian nilai"
                           aria-label={`Lihat nilai ${p.name} di Rekap Nilai`}
                         >
                           <Eye className="w-4 h-4" />
                         </button>
                         {!currentStage?.isFinalized && (<>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => handleOpenOverride(p, item.isQualified)}
-                        >
-                          {item.isQualified ? 'Gugurkan' : 'Loloskan'}
-                        </Button>
+                        <button type="button" onClick={() => handleOpenOverride(p, item.isQualified)} title={item.isQualified ? 'Gugurkan' : 'Loloskan'}>
+                          <FileCheck2 className="w-4 h-4" />
+                        </button>
                         {item.isOverridden && (
                           <button
                             type="button"
                             onClick={() => handleResetOverride(p.id)}
                             aria-label="Reset override ke peringkat asli"
                             className={ui.iconBtnDanger}
-                            title="Reset Override ke Peringkat Asli"
+                            title="Kembalikan ke peringkat asli"
                           >
                             <RefreshCw className="w-4 h-4" />
                           </button>
                         )}
                         </>)}
-                        </div>
+                        </RowActions>
                       </>);
 
   return (
@@ -1436,7 +1425,7 @@ export const HasilKelulusanView: React.FC = () => {
                     <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
                       {medalIcon}
                     </div>
-                    <span className="font-bold text-xs uppercase tracking-wider text-amber-300">{displayTitle}</span>
+                    <span className="font-bold text-xs text-amber-300">{displayTitle}</span>
                     <div className="font-extrabold text-base text-white">{item.name}</div>
                     <div className="text-xs text-emerald-200">{item.kafilahName}</div>
                     <div className="text-xs font-mono tabular-nums text-emerald-300">
@@ -1566,7 +1555,7 @@ export const HasilKelulusanView: React.FC = () => {
                     <button
                       type="button"
                       onClick={it.action.onClick}
-                      className="ml-[34px] sm:ml-0 inline-flex items-center min-h-10 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
+                      className="ml-[34px] sm:ml-0 inline-flex items-center min-h-10 md:min-h-9 text-[13px] font-semibold text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
                     >
                       {it.action.label} →
                     </button>
@@ -1802,7 +1791,7 @@ export const HasilKelulusanView: React.FC = () => {
                   <div>{renderHasilCompleteness(item)}</div>
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>{renderHasilStatus(item)}</div>
-                    <div className="[&_button]:min-h-10 [&_button]:min-w-10">{renderHasilActions(item, p)}</div>
+                    <div className="[&_button]:min-h-10 md:min-h-9 [&_button]:min-w-10">{renderHasilActions(item, p)}</div>
                   </div>
                 </div>
               );
@@ -1811,7 +1800,7 @@ export const HasilKelulusanView: React.FC = () => {
         </div>
         <TableScroll className="hidden md:block">
           <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="px-5 py-2.5 w-20">Peringkat</th>
                 <th className="hidden xl:table-cell px-4 py-2.5 w-16">No.</th>
@@ -1827,7 +1816,7 @@ export const HasilKelulusanView: React.FC = () => {
                     : 'Nilai akhir'}
                 </th>
                 {combinedScoring && <th className="px-4 py-2.5 text-right">Nilai gabungan</th>}
-                <th className="hidden xl:table-cell px-4 py-2.5 w-[180px]">Kelengkapan</th>
+                <th className="hidden xl:table-cell px-4 py-2.5 w-[150px]">Sudah mengunci</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="relative px-5 py-2.5"><span className="sr-only">Aksi</span></th>
               </tr>
@@ -1950,7 +1939,7 @@ export const HasilKelulusanView: React.FC = () => {
                             {item.displayScore !== null ? item.displayScore.toFixed(2) : '—'}
                           </span>
                           {!item.isFullyFinalized && (
-                            <span className="block text-xs font-semibold text-amber-700">Sementara</span>
+                            <span className="block text-xs text-slate-400">Sementara</span>
                           )}
                         </td>
                       )}
@@ -1981,7 +1970,7 @@ export const HasilKelulusanView: React.FC = () => {
         onClose={() => setOverrideModalParticipant(null)}
         title="Atur kelulusan manual"
         subtitle={overrideModalParticipant ? `${overrideModalParticipant.name} · ${selectedStageName}` : undefined}
-        size="sm"
+        size="md"
         footer={
           <>
             <Button variant="secondary" onClick={() => setOverrideModalParticipant(null)}>
@@ -2175,7 +2164,7 @@ export const HasilKelulusanView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block min-w-0">
                   <span className={ui.label}>
-                    Peserta keluar (gugur) <span className={ui.required}>*</span>
+                    Peserta keluar <span className={ui.required}>*</span>
                   </span>
                   <select value={revisionOutId} onChange={(e) => setRevisionOutId(e.target.value)} className={ui.input} data-testid="revision-out">
                     {revisionQualified.map((x) => (
@@ -2187,7 +2176,7 @@ export const HasilKelulusanView: React.FC = () => {
                 </label>
                 <label className="block min-w-0">
                   <span className={ui.label}>
-                    Peserta masuk (lolos) <span className={ui.required}>*</span>
+                    Peserta masuk <span className={ui.required}>*</span>
                   </span>
                   <select value={revisionInId} onChange={(e) => setRevisionInId(e.target.value)} className={ui.input} data-testid="revision-in">
                     {revisionNotQualified.map((x) => (

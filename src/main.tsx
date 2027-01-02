@@ -33,6 +33,8 @@ function isLandingRoute(): boolean {
 }
 
 function prepareAppDocument(): void {
+  // Gaya aplikasi (shadcn) hanya untuk aplikasi; landing & layar Live memakai identitasnya sendiri.
+  document.documentElement.classList.add('aplikasi');
   // Halaman aplikasi tidak perlu diindeks mesin pencari.
   const robots = document.createElement('meta');
   robots.name = 'robots';

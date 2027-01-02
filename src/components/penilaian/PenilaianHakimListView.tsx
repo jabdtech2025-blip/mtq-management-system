@@ -11,6 +11,7 @@ import { useMtq } from '../../context/MtqContext';
 import { PageHeader, Card, Input, Select, EmptyState } from '../ui';
 import { StatusPill } from '../ui/StatusPill';
 import { ui } from '../ui/formStyles';
+import { SaringHp } from '../ui/SaringHp';
 import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
 
 const ALLOWED_PENILAIAN_STATUS_FILTERS = [
@@ -476,8 +477,8 @@ export const PenilaianHakimListView: React.FC = () => {
             ['Belum dimulai', totalPending, 'menunggu tampil', 'text-slate-900']
           ] as const
         ).map(([label, value, sub, tone]) => (
-          <div key={label} className="bg-white rounded-lg border border-slate-200 px-4 py-3.5">
-            <div className="text-xs font-semibold text-slate-500">{label}</div>
+          <div key={label} className="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+            <div className="text-sm text-slate-500">{label}</div>
             <div className={`text-2xl font-extrabold tabular-nums mt-0.5 ${tone}`}>{value}</div>
             <div className="text-xs text-slate-500">{sub}</div>
           </div>
@@ -485,15 +486,16 @@ export const PenilaianHakimListView: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-lg border border-slate-200 flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <Input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari nomor undian, nama peserta, atau kafilah..."
+          placeholder="Cari nama atau nomor undian"
           leftIcon={<Search className="w-4 h-4" />}
-          containerClassName="flex-[2] min-w-[220px]"
+          containerClassName="flex-[2] min-w-0 md:min-w-[220px]"
         />
+        <SaringHp aktif={[statusFilter !== 'Semua Status', branchFilter !== 'Semua Cabang', stageFilter !== 'Semua Babak'].filter(Boolean).length}>
 
         {currentUser.role !== 'judge' && assignedJudges.length === 0 && (
           <div className="flex-1 min-w-[180px] text-xs text-slate-500 self-center" data-testid="monitoring-no-assigned-judge">
@@ -560,6 +562,7 @@ export const PenilaianHakimListView: React.FC = () => {
             </option>
           ))}
         </Select>
+        </SaringHp>
 
         {(searchQuery.trim() ||
           statusFilter !== 'Semua Status' ||
@@ -573,7 +576,7 @@ export const PenilaianHakimListView: React.FC = () => {
               setBranchFilter('Semua Cabang');
               setStageFilter('Semua Babak');
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -596,7 +599,7 @@ export const PenilaianHakimListView: React.FC = () => {
               <div key={`m-${p.id}-${pIdx}`} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex items-start gap-2.5">
-                    <span className="font-bold text-[15px] text-emerald-800 tabular-nums font-mono leading-6">{p.lotteryNumber || '—'}</span>
+                    <span className="font-bold text-sm text-slate-900 tabular-nums font-mono leading-6">{p.lotteryNumber || '—'}</span>
                     <div className="min-w-0">
                       <p className="font-semibold text-sm text-slate-900 leading-6">{p.name}</p>
                       <p className="text-xs text-slate-500">{[p.participantId, p.kafilahName].filter(Boolean).join(' · ')}</p>
@@ -634,34 +637,29 @@ export const PenilaianHakimListView: React.FC = () => {
           </div>
           <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse text-[13px] min-w-[860px]">
-              <thead className="bg-slate-50 text-[11px] text-slate-500 font-bold uppercase tracking-[0.05em]">
+              <thead className="text-[13px] text-slate-500 font-medium ">
                 <tr>
                   <th className="py-2.5 px-4 w-[84px] border-b border-slate-200">No.</th>
                   <th className="py-2.5 px-4 border-b border-slate-200">Peserta</th>
                   <th className="py-2.5 px-4 border-b border-slate-200">Maqra</th>
                   <th className="py-2.5 px-4 border-b border-slate-200 w-[200px]">{currentUser.role === 'judge' ? 'Status saya' : 'Status hakim'}</th>
-                  <th className="py-2.5 px-4 border-b border-slate-200 text-right w-[90px]">{currentUser.role === 'judge' ? 'Nilai saya' : 'Nilai'}</th>
+                  <th className="py-2.5 px-4 border-b border-slate-200 text-right w-[90px]">{currentUser.role === 'judge' ? 'Nilai' : 'Nilai'}</th>
                   <th className="relative py-2.5 px-4 border-b border-slate-200 w-[160px]"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800">
                 {filteredParticipants.map((p, pIdx) => {
-                  const maqraCountLabel = p.totalQuestions > 0 ? `${p.finalizedCount}/${p.totalQuestions} maqra` : '';
+                  const maqraCountLabel = p.totalQuestions > 0 ? `${p.finalizedCount} dari ${p.totalQuestions} maqra` : '';
                   return (
                     <tr key={`${p.id}-${pIdx}`} className="hover:bg-slate-50/70 transition-colors align-top">
                       <td className="py-3 px-4">
-                        <span className="font-bold text-[15px] text-emerald-800 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
+                        <span className="text-slate-900 tabular-nums whitespace-nowrap">{p.lotteryNumber || '–'}</span>
                       </td>
                       <td className="py-3 px-4">
-                        <p className="font-semibold text-slate-900">{p.name}</p>
+                        <p className="font-medium text-slate-900">{p.name}</p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {[p.participantId, p.kafilahName].filter(Boolean).join(' · ')}
+                          {[p.kafilahName, branchFilter === 'Semua Cabang' ? p.branchName : '', stageFilter === 'Semua Babak' ? p.stageName : ''].filter(Boolean).join(' · ')}
                         </p>
-                        {(branchFilter === 'Semua Cabang' || stageFilter === 'Semua Babak') && (
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {p.branchName} · {p.stageName}
-                          </p>
-                        )}
                       </td>
                       <td className="py-3 px-4">
                         {p.totalQuestions === 0 ? (
@@ -672,9 +670,9 @@ export const PenilaianHakimListView: React.FC = () => {
                               const q = enrichMaqra(raw, bankQuestions);
                               return (
                                 <div key={`${q.id || q.questionId}-${qIdx}`}>
-                                  <p className="font-semibold text-slate-900">{maqraFullLabel(q)}</p>
+                                  <p className="font-medium text-slate-900 whitespace-nowrap">{maqraFullLabel(q)}</p>
                                   <p className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
-                                    {[maqraPageLabel(q), q.code].filter(Boolean).join(' · ')}
+                                    {maqraPageLabel(q)}
                                   </p>
                                 </div>
                               );
@@ -684,14 +682,14 @@ export const PenilaianHakimListView: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         {renderStatus(p)}
-                        {maqraCountLabel && <p className="text-xs text-slate-500 mt-1">{maqraCountLabel}</p>}
+                        {p.totalQuestions > 1 && <p className="text-xs text-slate-500 mt-1">{maqraCountLabel}</p>}
                         {p.otherJudgeNames.length > 0 && p.judgeStatus !== 'no_maqra' && (
                           <p className="mt-1 text-xs text-slate-500" data-testid="other-judges-note">
                             Dinilai juga: {p.otherJudgeNames.join(', ')}
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right font-extrabold text-sm tabular-nums text-slate-900 whitespace-nowrap">
+                      <td className="py-3 px-4 text-right font-medium tabular-nums text-slate-900 whitespace-nowrap">
                         {p.judgeScore === '--' ? <span className="text-slate-300 font-normal">—</span> : p.judgeScore}
                       </td>
                       <td className="py-3 px-4 text-right">{renderAction(p, 'table')}</td>

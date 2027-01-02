@@ -183,8 +183,7 @@ export const SuperadminDemoInvitesView: React.FC = () => {
         isOpen={creating}
         onClose={() => !saving && setCreating(false)}
         title="Buat Tautan Demo"
-        size="sm"
-        icon={<Link2 className="h-5 w-5" />}
+        size="md"
         isBusy={saving}
         footer={
           <>

@@ -180,7 +180,7 @@ export const StageLotteryManualPanel: React.FC<{ branchName: string; stageName: 
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px] min-w-[560px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 text-[13px] font-medium ">
               <tr>
                 <th className="py-2.5 px-4 w-32 whitespace-nowrap">Nomor Undian</th>
                 <th className="py-2.5 px-4">Peserta</th>

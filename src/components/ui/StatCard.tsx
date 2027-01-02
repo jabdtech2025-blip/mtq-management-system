@@ -29,11 +29,11 @@ export const StatCard: React.FC<StatCardProps> = ({ label, value, subtitle, tone
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`block w-full text-left bg-white rounded-lg border border-slate-200 px-4 py-3.5 transition-colors duration-150 ${
-        onClick ? 'cursor-pointer hover:border-emerald-300' : ''
+      className={`block w-full text-left bg-white rounded-lg border border-slate-200 p-4 shadow-sm transition-colors duration-150 ${
+        onClick ? 'cursor-pointer hover:bg-slate-50' : ''
       } ${className}`}
     >
-      <p className="text-xs font-semibold text-slate-500 leading-snug">{label}</p>
+      <p className="text-sm text-slate-500 leading-snug">{label}</p>
       <p className={`text-2xl font-extrabold tabular-nums tracking-tight mt-0.5 ${(tone && valueToneClasses[tone]) || 'text-slate-900'}`}>
         {value}
       </p>

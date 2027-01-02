@@ -319,7 +319,7 @@ export const ActivityLogView: React.FC = () => {
               setFilterModule('ALL');
               setCurrentPage(1);
             }}
-            className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -347,7 +347,7 @@ export const ActivityLogView: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <p className="font-semibold text-sm text-slate-900 leading-snug">{auditActionLabel(log.action)}</p>
-                    <Badge variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}>{formatOutcomeLabel(log.outcome)}</Badge>
+                    {log.outcome !== 'Success' && <Badge variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}>{formatOutcomeLabel(log.outcome)}</Badge>}
                   </div>
                   <p className="text-xs text-slate-500">
                     {[t && t !== '-' ? t : '', log.actorName].filter(Boolean).join(' · ')}
@@ -360,20 +360,19 @@ export const ActivityLogView: React.FC = () => {
         </div>
         <TableScroll className="hidden md:block">
           <table className="w-full min-w-[840px] text-left border-collapse text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="py-2.5 px-4 whitespace-nowrap w-32">Waktu</th>
                 <th className="py-2.5 px-4 w-44">Pengguna</th>
                 <th className="py-2.5 px-4 w-56">Aksi</th>
                 <th className="py-2.5 px-4">Rincian</th>
-                <th className="py-2.5 px-4 whitespace-nowrap w-28">Status</th>
                 <th className="relative py-2.5 px-4 w-14"><span className="sr-only">Detail</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {paginatedLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500">
+                  <td colSpan={5} className="py-10 text-center text-slate-500">
                     Belum ada catatan yang cocok.
                   </td>
                 </tr>
@@ -396,15 +395,18 @@ export const ActivityLogView: React.FC = () => {
                       </td>
 
                       {/* Actor */}
-                      <td className="py-3 px-4 font-semibold text-slate-900 break-words">
+                      <td className="py-3 px-4 text-slate-600 break-words">
                         {log.actorName}
                       </td>
 
                       {/* Action */}
                       <td className="py-3 px-4 max-w-[260px] break-words">
-                        <p className="font-semibold text-slate-900 leading-snug">{auditActionLabel(log.action)}</p>
-                        <p className="text-xs text-slate-500 mt-0.5 break-words">
-                          {[log.module, log.target].filter(Boolean).join(' · ')}
+                        <p className="font-medium text-slate-900 leading-snug">
+                          {auditActionLabel(log.action)}
+                          {(isErr || isWarn) && <Badge variant={isErr ? 'danger' : 'warning'} className="ml-2">{formatOutcomeLabel(log.outcome)}</Badge>}
+                        </p>
+                        <p className="text-slate-500 mt-0.5 break-words">
+                          {log.target || log.module}
                         </p>
                       </td>
 
@@ -413,13 +415,6 @@ export const ActivityLogView: React.FC = () => {
                         <p className="line-clamp-2 break-words" title={log.summary}>
                           {log.summary}
                         </p>
-                      </td>
-
-                      {/* Outcome Status */}
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <Badge variant={isErr ? 'danger' : isWarn ? 'warning' : 'success'}>
-                          {formatOutcomeLabel(log.outcome)}
-                        </Badge>
                       </td>
 
                       {/* Action Column */}

@@ -76,10 +76,10 @@ test.describe('E2E v1.5.2: Layar pembuka Live & Aturan Cabang opsional', () => {
     await page.getByRole('button', { name: /Master Data/ }).first().click();
     await page.getByRole('tab', { name: /^Rubrik \(/ }).first().click();
     await expect(page.getByTestId('rubric-default-badge')).toHaveCount(1);
-    await expect(page.getByTestId('rubric-default-badge')).toContainText('Rubrik bawaan');
+    await expect(page.getByTestId('rubric-default-badge')).toContainText('Bawaan');
 
     await page.getByRole('tab', { name: /Aturan Cabang/ }).first().click();
-    await expect(page.getByText('Aturan cabang (opsional)')).toBeVisible();
+    await expect(page.getByText(/^Opsional\./)).toBeVisible();
     // Rubrik bawaan tidak tercantum sebagai aturan cabang; hanya dua cabang Hifzhil yang punya aturan
     await expect(page.getByRole('tab', { name: /Aturan Cabang \(2\)/ })).toBeVisible();
     await expect(page.getByTestId('rule-rubric')).toHaveCount(2);

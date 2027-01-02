@@ -288,7 +288,7 @@ const FieldNode: React.FC<{
     const template = (getAt(DEFAULT_LANDING, path) as unknown[] | undefined)?.[0] ?? node[0] ?? LANDING_ARRAY_TEMPLATES[fieldKey];
     return (
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
-        <legend className="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">{label(fieldKey)}</legend>
+        <legend className="px-1 text-xs font-bold text-slate-500">{label(fieldKey)}</legend>
         {node.map((item, idx) => (
           <div key={idx} className="space-y-3 rounded-md border border-slate-100 bg-slate-50/60 p-3">
             <div className="flex items-center justify-between gap-2">
@@ -742,7 +742,7 @@ const PagesEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
 
             {versions && (
               <div className="rounded-md border border-slate-200 p-3">
-                <p className="m-0 mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Riwayat versi</p>
+                <p className="m-0 mb-2 text-xs font-bold text-slate-500">Riwayat versi</p>
                 {versions.length === 0 ? (
                   <p className="m-0 text-sm text-slate-500">Belum ada riwayat.</p>
                 ) : (

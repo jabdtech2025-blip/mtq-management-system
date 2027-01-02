@@ -151,20 +151,14 @@ export const OnsiteMaqraForm: React.FC<{
           {check.error}
         </p>
       ) : pageLabel ? (
-        <p className="text-xs text-slate-600" data-testid="onsite-maqra-summary">
-          <b className="text-slate-900">
-            QS. {surah!.nameLatin} ({surah!.number}): {start}
-            {end !== start ? `–${end}` : ''}
-          </b>{' '}
-          · {pageLabel} Mushaf Madinah
+        <p className="text-[13px] text-slate-500 sm:pl-[170px]" data-testid="onsite-maqra-summary">
+          {pageLabel}
         </p>
-      ) : (
-        <p className="text-xs text-slate-500">Halaman mushaf terisi otomatis dari surah dan ayat.</p>
-      )}
+      ) : null}
 
       {sharedWith > 0 && (
-        <fieldset className="space-y-2 rounded-lg border border-slate-200 px-3 py-2.5" data-testid="onsite-maqra-scope">
-          <legend className="px-1 text-xs font-semibold text-slate-700">Soal ini juga dipakai {sharedWith} peserta lain</legend>
+        <fieldset className="space-y-2.5 [&>label]:sm:pl-[170px]" data-testid="onsite-maqra-scope">
+          <legend className="w-full text-[13px] text-slate-500 mb-2 sm:pl-[170px]">Soal ini juga dipakai {sharedWith} peserta lain</legend>
           {(
             [
               ['one', 'Ganti untuk peserta ini saja', 'Peserta lain tetap memakai soal lama.'],
@@ -216,7 +210,7 @@ export const OnsiteMaqraForm: React.FC<{
           {error}
         </p>
       )}
-      <div className="flex gap-2 justify-end pt-1">
+      <div className="modal-kaki-dalam flex gap-2.5 justify-end">
         {onCancel && (
           <button type="button" onClick={onCancel} className={ui.btnSecondary}>
             Batal

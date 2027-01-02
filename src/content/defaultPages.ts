@@ -199,13 +199,13 @@ Selesaikan bagian ini **sebelum** penilaian dimulai. Mengubah rubrik di tengah l
 
 Buka **Kafilah & Peserta**.
 
-- Tambahkan kafilah satu per satu dengan tombol **Tambah Kafilah**, atau impor sekaligus melalui **Import > Template Kafilah**, lalu **Import Kafilah (.xlsx)**.
-- Kolom template: Kode, Nama, Wilayah, Penanggung Jawab, Telepon, dan Status.
+- Tambahkan kafilah satu per satu dengan tombol **Tambah Kafilah**, atau impor sekaligus melalui **Impor > Unduh Templat Kafilah**, lalu **Impor Kafilah (.xlsx)**.
+- Kolom templat: Kode, Nama, Wilayah, Penanggung Jawab, Telepon, dan Status.
 - Kafilah dengan **kode yang sudah ada akan diperbarui**, bukan digandakan. Kode baru akan ditambahkan.
 
 ## 6. Daftarkan peserta
 
-Di **Kafilah & Peserta**, gunakan **Import > Template Peserta**, isi template, lalu **Import Peserta (.xlsx)**. Peserta juga dapat ditambahkan satu per satu dengan **Tambah Peserta**.
+Di **Kafilah & Peserta**, gunakan **Impor > Unduh Templat Peserta**, isi templat, lalu **Impor Peserta (.xlsx)**. Peserta juga dapat ditambahkan satu per satu dengan **Tambah Peserta**.
 
 - Kolom **Cabang** harus sama persis dengan nama cabang di Master Data.
 - Kolom **Babak** harus berupa babak yang sudah dibuat **untuk cabang itu**.
@@ -220,7 +220,7 @@ Data peserta di bawah 18 tahun hanya boleh dimasukkan setelah penyelenggara memp
 
 Di **Kafilah & Peserta**, setiap peserta memiliki status berkas: **Diajukan**, **Diverifikasi**, atau **Ditolak**.
 
-- Periksa kelengkapan berkas di luar aplikasi sesuai ketentuan lomba, lalu ubah statusnya melalui tombol **Verifikasi**.
+- Periksa kelengkapan berkas di luar aplikasi sesuai ketentuan lomba, lalu tekan **Verifikasi**. Untuk menolak, buka menu **⋯** pada baris peserta dan pilih **Tolak berkas**.
 - Hanya peserta **Diverifikasi** yang dapat diundi. Peserta yang masih Diajukan menghalangi undian.
 - Peserta **Ditolak** tidak diundi, tidak dinilai, dan tidak ikut peringkat.
 - Setelah penilaian babak berjalan, status verifikasi peserta di babak itu terkunci.
@@ -229,7 +229,7 @@ Di **Kafilah & Peserta**, setiap peserta memiliki status berkas: **Diajukan**, *
 
 Buka **Bank Soal & Maqra**, tab **Daftar Maqra**.
 
-- Tambahkan soal dengan tombol **Tambah**, atau impor melalui **Import Soal Excel (.xlsx)**. Isi kode maqra, surah, ayat mulai dan selesai, halaman Mushaf Madinah, cabang, dan babak.
+- Tambahkan soal dengan tombol **Tambah**, atau impor melalui **Impor Soal Excel (.xlsx)**. Isi kode maqra, surah, ayat mulai dan selesai, halaman Mushaf Madinah, cabang, dan babak.
 - Saat memilih cabang pada formulir, daftar babak hanya menampilkan babak milik cabang itu.
 - Aplikasi memeriksa rentang ayat dan halaman terhadap Mushaf Madinah (halaman 1 sampai 604).
 - Hanya soal berstatus **Aktif** yang dapat diundi.
@@ -240,7 +240,7 @@ Buka **Bank Soal & Maqra**, tab **Daftar Maqra**.
 Maqra tidak harus disiapkan sebelum lomba. Bila maqra ditetapkan di tempat, atau ada maqra yang perlu diganti, buka tab **Penetapan**:
 
 - **Tambah Maqra Peserta**: pilih peserta, lalu isi surah, ayat mulai, dan ayat selesai. Halaman mushaf terisi otomatis.
-- Ikon **pensil** pada baris peserta untuk mengubah maqranya. Alasan wajib diisi. Bila soal itu juga dipakai peserta lain, pilih **Ganti untuk peserta ini saja** atau **Perbaiki untuk semua**.
+- Menu **⋯** pada baris peserta, lalu **Ubah maqra**, untuk mengubah maqranya. Alasan wajib diisi. Bila soal itu juga dipakai peserta lain, pilih **Ganti untuk peserta ini saja** atau **Perbaiki untuk semua**.
 - Dewan hakim yang bertugas dapat **menambah** maqra langsung dari lembar penilaian (misalnya maqra yang ditentukan di tempat). Mengubah dan menghapus hanya dapat dilakukan admin di sini.
 - Maqra yang sudah dinilai tidak dapat dihapus, hanya diubah. Nilai dan catatan kesalahan yang sudah ada tetap tersimpan.
 - Maqra yang baru ditetapkan langsung tampil di layar Live Publik bila peserta itu sedang tampil.
@@ -283,13 +283,13 @@ Nomor tampil dan maqra ditentukan **per babak** di **Bank Soal & Maqra**.
 
 Setiap undian tercatat di tab **Riwayat Undian** sehingga dapat ditelusuri. Setelah penilaian dewan hakim pada babak itu dimulai, undian babak tersebut terkunci.
 
-- Nomor tampil yang sudah ditentukan di luar aplikasi dapat dimasukkan lewat tab **Nomor Undian**, tombol **Import Nomor Undian (.xlsx)**.
-- Untuk menetapkan maqra secara manual, gunakan tombol **Tetapkan ke Peserta** pada baris maqra, atau tab **Penetapan**.
+- Nomor tampil yang sudah ditentukan di luar aplikasi dapat dimasukkan lewat tab **Nomor Undian**, tombol **Impor Nomor Undian (.xlsx)**.
+- Untuk menetapkan maqra secara manual, buka menu **⋯** pada baris maqra lalu pilih **Tetapkan ke peserta**, atau tab **Penetapan**.
 
 ## 11. Pantau penilaian
 
 - **Monitoring Penilaian** menampilkan peserta dan status lembar nilai setiap hakim, diurutkan menurut cabang, babak, dan nomor tampil.
-- **Rekap Nilai Real-Time** menampilkan nilai per hakim dan nilai peserta. Angka berwarna krem adalah nilai sementara (lembar belum dikunci hakim). Tekan **Unduh Excel** untuk mengunduh rekap lengkap dengan potongan dan nilai tiap hakim.
+- **Rekap Nilai Real-Time** menampilkan nilai per hakim dan nilai peserta. Angka abu-abu adalah nilai sementara (lembar belum dikunci hakim). Tekan **Unduh Excel** untuk mengunduh rekap lengkap dengan potongan dan nilai tiap hakim.
 - **Dashboard** merangkum peserta yang belum dimulai, berlangsung, menunggu hakim lain, dan lengkap.
 
 Nilai peserta dihitung dengan cara yang sama di semua halaman. Nilai setiap bidang adalah rata-rata dari hakim yang memegang bidang itu, lalu nilai bidang dijumlahkan menjadi nilai akhir.

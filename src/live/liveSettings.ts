@@ -7,6 +7,15 @@
 export type LiveScale = 'kecil' | 'sedang' | 'besar';
 export type LiveBackgroundPreset = 'hijau' | 'biru' | 'hitam' | 'gambar';
 
+/** Gaya sajian layar Live; warna & susunannya sudah ditentukan per gaya (index.css + LivePresetCard). */
+export type LiveStyle = 'klasik' | 'gading' | 'panggung' | 'zamrud';
+export const LIVE_STYLES: Array<{ id: LiveStyle; label: string; desc: string }> = [
+  { id: 'klasik', label: 'Klasik', desc: 'Kaca bermotif, latar bisa dipilih' },
+  { id: 'gading', label: 'Gading', desc: 'Terang, untuk ruangan berlampu' },
+  { id: 'panggung', label: 'Panggung', desc: 'Gelap, teks di tengah' },
+  { id: 'zamrud', label: 'Zamrud', desc: 'Hijau polos, nama besar' }
+];
+
 export interface LiveCoverSettings {
   /** Teks kecil di atas nama acara, mis. "Selamat datang di" (boleh kosong) */
   greeting: string;
@@ -14,6 +23,7 @@ export interface LiveCoverSettings {
 }
 
 export interface LiveSettings {
+  style: LiveStyle;
   attribution: { show: boolean; prefix: string; name: string };
   show: {
     lottery: boolean;
@@ -41,6 +51,7 @@ export interface LiveSettings {
 }
 
 export const DEFAULT_LIVE_SETTINGS: LiveSettings = {
+  style: 'klasik',
   attribution: { show: true, prefix: 'Didukung oleh', name: 'Manajemen MTQ' },
   show: {
     lottery: true,
@@ -136,6 +147,7 @@ export function normalizeLiveSettings(raw: unknown): LiveSettings {
   const d = DEFAULT_LIVE_SETTINGS;
   const preset = bg.preset === 'biru' || bg.preset === 'hitam' || bg.preset === 'gambar' || bg.preset === 'hijau' ? bg.preset : d.background.preset;
   return {
+    style: LIVE_STYLES.some((x) => x.id === r.style) ? (r.style as LiveStyle) : d.style,
     attribution: {
       show: bool(a.show, d.attribution.show),
       prefix: typeof a.prefix === 'string' ? a.prefix.replace(/\s+/g, ' ').trim().slice(0, 40) : d.attribution.prefix,

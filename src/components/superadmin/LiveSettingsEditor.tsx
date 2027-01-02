@@ -9,6 +9,7 @@ import {
   DEFAULT_LIVE_SETTINGS,
   LIVE_BACKGROUND_MAX_LENGTH,
   LIVE_BACKGROUND_PRESETS,
+  LIVE_STYLES,
   LiveScale,
   LiveSettings,
   normalizeLiveSettings,
@@ -227,6 +228,39 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" data-testid="live-settings-editor">
       <div className="space-y-5">
+        <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3" data-testid="live-style-card">
+          <h3 className="text-sm font-semibold text-slate-900">Gaya sajian</h3>
+          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Gaya sajian">
+            {LIVE_STYLES.map((st) => {
+              const on = draft.style === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => set('style', st.id)}
+                  data-testid={`live-style-${st.id}`}
+                  className={`min-w-0 rounded-md border p-2 text-left cursor-pointer ${on ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-300'}`}
+                >
+                  <span className={`relative flex aspect-video w-full overflow-hidden rounded-sm ${st.id === 'klasik' ? 'bg-gradient-to-br from-emerald-800 to-emerald-950 text-white' : 'lp'}`} data-live-style={st.id} style={st.id === 'klasik' ? undefined : { background: 'var(--lp-bg)' }} aria-hidden="true">
+                    {st.id === 'gading' ? (
+                      <span className="m-auto flex w-[80%] items-center gap-2"><b className="lp-aksen lp-serif text-2xl">07</b><span className="lp-garis border-l pl-2 lp-serif text-xs">Nama Peserta</span></span>
+                    ) : st.id === 'zamrud' ? (
+                      <span className="mt-auto p-2.5"><span className="lp-aksen block text-[8px]">Nomor undian 07</span><b className="text-sm font-semibold">Nama Peserta</b></span>
+                    ) : (
+                      <span className="m-auto text-center"><span className={`block text-xs ${st.id === 'panggung' ? 'lp-aksen' : 'text-emerald-300'}`}>07</span><b className="text-xs font-semibold">Nama Peserta</b></span>
+                    )}
+                  </span>
+                  <span className="mt-2 block text-[13px] font-medium text-slate-900">{st.label}</span>
+                  <span className="block text-xs text-slate-500">{st.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {draft.style === 'klasik' && (
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3" data-testid="live-background-card">
           <h3 className="text-sm font-bold text-slate-900">Latar layar</h3>
           <div className="flex flex-wrap gap-4" role="radiogroup" aria-label="Latar layar">
@@ -303,6 +337,7 @@ export const LiveSettingsEditor: React.FC<{ canSave: boolean }> = ({ canSave }) 
             </div>
           )}
         </section>
+        )}
 
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm p-4 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Ukuran tampilan</h3>

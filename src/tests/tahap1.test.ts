@@ -233,17 +233,17 @@ export async function runTahap1Tests(): Promise<{ passed: number; failed: number
       hasil.includes("{!currentStage?.isFinalized && (<>") &&
         hasil.includes('data-testid="rank-gold"') &&
         hasil.includes("setCurrentView('rekap_nilai');") &&
-        hasil.includes('title="Lihat di Rekap Nilai"') &&
+        hasil.includes('title="Lihat rincian nilai"') &&
         hasil.includes('confirmDisabled={!reviewAcknowledged}') &&
         hasil.includes('Saya sudah memeriksa peringkat di atas bersama dewan hakim.') &&
         hasil.includes('Perlu diperhatikan sebelum mengesahkan · ') &&
-        hasil.includes('hakim mengunci') &&
+        hasil.includes('data-testid="judge-lock-count"') &&
         !hasil.includes('Semua angka dari server')
     );
     assert(
-      'TL-07. Rekap: angka rata tengah, nilai lembar draf berwarna krem tanpa tulisan; notifikasi kecil Memuat data… / gagal + Muat ulang; semua tabel workspace dimuat bertahap',
-      !/text-right/.test(rekapTable) &&
-        rekapTable.includes("'text-[#b8965a]'") &&
+      'TL-07. Rekap: angka rata kanan, nilai lembar draf lebih samar tanpa tulisan; notifikasi kecil Memuat data… / gagal + Muat ulang; semua tabel workspace dimuat bertahap',
+      /text-right tabular-nums/.test(rekapTable) &&
+        rekapTable.includes("asm.status === 'finalized' ? 'text-slate-900' : 'text-slate-400'") &&
         !/>\s*draf\s*</i.test(rekapTable) &&
         app.includes('<WorkspaceLoadToast />') &&
         toast.includes('Memuat data…') &&

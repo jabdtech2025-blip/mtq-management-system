@@ -244,7 +244,7 @@ export const StageManagementView: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingStage ? 'Edit Konfigurasi Babak' : 'Tambah Babak Baru'}
+        title={editingStage ? 'Edit Konfigurasi Babak' : 'Tambah Babak'}
         maxWidthClass="max-w-md"
         footer={
           <>

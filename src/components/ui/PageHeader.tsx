@@ -28,7 +28,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <div className="flex items-start gap-3.5 min-w-0">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
               {title}
             </h1>
             {/* Tombol bantuan halaman (satu-satunya elemen yang boleh di samping judul) */}

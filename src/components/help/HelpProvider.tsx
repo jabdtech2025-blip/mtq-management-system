@@ -142,7 +142,7 @@ const HelpDrawer: React.FC<{
             <button
               type="button"
               onClick={onAsk}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-emerald-800 text-sm font-semibold text-white hover:bg-emerald-900 cursor-pointer"
+              className="inline-flex h-10 md:h-9 flex-1 items-center justify-center gap-2 rounded-md bg-emerald-800 text-sm font-semibold text-white hover:bg-emerald-900 cursor-pointer"
             >
               <MessageCircle className="h-4 w-4" /> Tanya Asisten
             </button>
@@ -151,7 +151,7 @@ const HelpDrawer: React.FC<{
             href={wa}
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-slate-200 px-3.5 text-sm font-semibold text-slate-700 no-underline hover:bg-slate-50 ${onAsk ? '' : 'flex-1'}`}
+            className={`inline-flex h-10 md:h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 px-3.5 text-sm font-semibold text-slate-700 no-underline hover:bg-slate-50 ${onAsk ? '' : 'flex-1'}`}
           >
             WhatsApp
           </a>

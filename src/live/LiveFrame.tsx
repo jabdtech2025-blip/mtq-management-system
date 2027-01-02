@@ -102,14 +102,15 @@ export const LiveFrame: React.FC<{
   children
 }) => {
   const sponsors = (showSponsors ?? settings.show.sponsors) ? sponsorLogos.slice(0, 6) : [];
-  const bg = liveBackgroundStyle(settings.background);
+  const preset = settings.style !== 'klasik';
+  const bg = preset ? { background: 'var(--lp-bg)', pattern: false } : liveBackgroundStyle(settings.background);
   const attribution = settings.attribution;
   const scale = LIVE_SCALE_FACTOR[settings.scale] ?? 1;
   const HeadingTag = compact ? 'p' : 'h1';
   return (
     <div
-      className={`relative flex flex-col text-white font-sans overflow-hidden ${
-        compact ? 'rounded-xl shadow-lg' : 'min-h-screen lg:h-screen'
+      className={`relative flex flex-col text-white font-sans overflow-hidden ${preset ? 'lp' : ''} ${
+        compact ? (preset ? 'rounded-xl aspect-video [container-type:inline-size]' : 'rounded-xl shadow-lg') : 'min-h-screen lg:h-screen'
       }`}
       style={{
         background: bg.background,
@@ -118,6 +119,7 @@ export const LiveFrame: React.FC<{
       data-testid="live-frame"
       data-live-scale={settings.scale}
       data-live-background={settings.background.preset}
+      data-live-style={settings.style}
     >
       {bg.pattern && (
         <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: LIVE_STAR_PATTERN }} aria-hidden />
@@ -131,14 +133,14 @@ export const LiveFrame: React.FC<{
 
       {showHeader && (
       <header
-        className={`relative flex items-center bg-white/[0.08] border-b border-emerald-200/35 backdrop-blur ${
+        className={`relative flex items-center ${preset ? (compact ? 'lp-kepala !px-[5cqw]' : 'lp-kepala lg:!px-[5vw] lg:!py-[2vh]') : 'bg-white/[0.08] border-b border-emerald-200/35 backdrop-blur'} ${
           compact ? 'gap-2.5 px-4 py-2.5' : 'flex-wrap sm:flex-nowrap gap-x-3 gap-y-2 sm:gap-4 px-4 py-2.5 sm:px-6 lg:px-[2.5vw] lg:py-[1.3vh] lg:gap-[1.2vw]'
         }`}
       >
         <OrganizerLogo key={organizerLogoUrl || 'none'} url={organizerLogoUrl} compact={compact} />
         <HeadingTag
-          className={`min-w-0 font-extrabold tracking-tight leading-tight ${
-            compact ? 'text-sm' : 'text-lg sm:text-2xl lg:text-[calc(var(--live-scale,1)*clamp(22px,min(3.6vh,2.02vw),52px))]'
+          className={`min-w-0 ${preset ? 'font-medium' : 'font-extrabold'} tracking-tight leading-tight ${
+            preset ? (compact ? 'text-[1.5cqw]' : 'text-base lg:text-[calc(var(--live-scale,1)*clamp(16px,min(2.6vh,1.46vw),40px))]') : compact ? 'text-sm' : 'text-lg sm:text-2xl lg:text-[calc(var(--live-scale,1)*clamp(22px,min(3.6vh,2.02vw),52px))]'
           }`}
           data-testid="live-organizer"
         >
@@ -152,7 +154,27 @@ export const LiveFrame: React.FC<{
 
       <div className="relative flex-1 min-h-0 flex flex-col">{children}</div>
 
-      {(sponsors.length > 0 || attribution.show) && (
+      {preset && (sponsors.length > 0 || attribution.show) && (
+        <footer
+          className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lp-garis border-t"
+          style={compact ? { margin: '0 5cqw', padding: '1.2cqw 0 1.8cqw', fontSize: '1.05cqw' } : { margin: '0 5vw', padding: '2vh 0 2.6vh', fontSize: 'calc(var(--live-scale,1)*clamp(12px,min(1.9vh,1.05vw),28px))' }}
+          data-testid="live-footer"
+        >
+          <div className="flex items-center gap-[0.8em]" data-testid="live-sponsors">
+            {sponsors.length > 0 && <span className="lp-redup">{settings.labels.sponsors}</span>}
+            {sponsors.map((logo, i) => (
+              <img key={`${i}-${logo.url.slice(0, 40)}`} src={logo.url} alt={logo.name || 'Logo pendukung'} className="h-[2.6em] w-[2.6em] rounded-[0.4em] bg-white object-contain p-[0.2em]" data-testid="live-sponsor-logo" />
+            ))}
+          </div>
+          {attribution.show && (
+            <span className="lp-redup" data-testid="live-attribution">
+              {[attribution.prefix, attribution.name].filter(Boolean).join(' ')}
+            </span>
+          )}
+        </footer>
+      )}
+
+      {!preset && (sponsors.length > 0 || attribution.show) && (
         <footer
           className={`relative ${
             compact

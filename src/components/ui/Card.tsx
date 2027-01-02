@@ -12,7 +12,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`bg-white rounded-lg border border-slate-200 overflow-hidden ${
+      className={`bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden ${
         noPadding ? '' : 'p-4 md:p-5'
       } ${className}`}
       {...rest}

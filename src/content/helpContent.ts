@@ -65,8 +65,8 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     title: 'Kafilah & Peserta',
     intro: 'Daftar kafilah (utusan/lembaga) dan pesertanya per cabang.',
     steps: [
-      'Tambah kafilah satu per satu, atau unduh Template Kafilah lalu Import Kafilah (.xlsx).',
-      'Tambah peserta, atau unduh Template Peserta lalu Import Peserta (.xlsx).',
+      'Tambah kafilah satu per satu, atau unduh Templat Kafilah lalu Impor Kafilah (.xlsx).',
+      'Tambah peserta, atau unduh Templat Peserta lalu Impor Peserta (.xlsx).',
       'Ubah status berkas peserta menjadi Diverifikasi atau Ditolak. Hanya peserta Diverifikasi yang dapat diundi.',
       'Ekspor peserta ke Excel bila perlu dilengkapi, lalu impor kembali untuk memperbarui.'
     ],
@@ -77,9 +77,9 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     title: 'Bank Soal & Maqra',
     intro: 'Menyiapkan maqra dari Mushaf Madinah dan menetapkan maqra serta nomor tampil peserta di setiap babak.',
     steps: [
-      'Tambah maqra (surat, ayat, halaman) atau Import Soal Excel (.xlsx) dari template.',
-      'Tekan Undian, pilih babak dan cabang, lalu Mulai Pengundian Acak dan Terapkan & Simpan Hasil Undian.',
-      'Nomor tampil juga bisa diisi manual atau lewat Import Nomor Undian (.xlsx).',
+      'Tambah maqra (surat, ayat, halaman) atau Impor Soal Excel (.xlsx) dari templat.',
+      'Tekan Undian, pilih babak dan cabang, lalu Acak Sekarang dan Simpan Hasil Undian.',
+      'Nomor tampil juga bisa diisi manual atau lewat Impor Nomor Undian (.xlsx).',
       'Hanya soal berstatus Aktif dan peserta Diverifikasi yang ikut diundi.',
       'Maqra yang sudah dipakai di lembar hakim terkunci dan tidak bisa diubah.'
     ],
@@ -102,7 +102,7 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     intro: 'Nilai setiap peserta dari semua hakim, diperbarui otomatis saat hakim menyimpan penilaian.',
     steps: [
       'Pilih cabang dan babak.',
-      'Angka berwarna krem adalah nilai sementara (lembar belum dikunci hakim).',
+      'Angka abu-abu adalah nilai sementara (lembar belum dikunci hakim).',
       'Tekan baris peserta untuk melihat rincian per hakim dan per bidang.',
       'Tekan Unduh Excel untuk mengunduh rekap, lengkap dengan potongan dan nilai tiap hakim.'
     ],

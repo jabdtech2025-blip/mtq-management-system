@@ -99,7 +99,7 @@ export const CopyErrorCategoriesModal: React.FC<{
       isOpen={isOpen}
       onClose={onClose}
       isBusy={busy}
-      title="Salin Kategori Kesalahan dari Rubrik Lain"
+      title="Salin Kategori"
       subtitle="Kategori dicocokkan ke bidang bernama sama di rubrik tujuan."
       icon={
         <div className="w-10 h-10 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center">

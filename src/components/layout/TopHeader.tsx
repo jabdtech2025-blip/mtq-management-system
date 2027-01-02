@@ -149,7 +149,7 @@ export const TopHeader: React.FC = () => {
 
   return (
     <header className="surface-glass border-b border-slate-200 sticky top-0 z-30 shrink-0 select-none">
-      <div className="px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+      <div className="px-4 lg:px-6 h-14 flex items-center justify-between gap-3">
         {/* Left: AppShell Breadcrumb Routing Header */}
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -171,7 +171,7 @@ export const TopHeader: React.FC = () => {
               {routeInfo.section}
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-300 hidden md:inline shrink-0" />
-            <span className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight truncate">
+            <span className="text-sm font-medium text-slate-900 truncate">
               {routeInfo.title}
             </span>
           </nav>
@@ -237,7 +237,7 @@ export const TopHeader: React.FC = () => {
               data-testid="header-connection-status"
               role="status"
               title="Mode Demo lokal (data contoh, tidak tersimpan ke server)"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold shadow-sm"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-200 bg-white text-slate-700 text-xs font-medium"
             >
               <span className="w-2 h-2 rounded-full bg-amber-500" />
               <span>Mode Demo</span>
@@ -260,7 +260,7 @@ export const TopHeader: React.FC = () => {
               className={`relative w-10 h-10 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer ${
                 isNotificationOpen
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 shadow-sm'
+                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900'
               }`}
             >
               <Bell className="w-4 h-4" />

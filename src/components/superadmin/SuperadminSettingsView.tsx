@@ -164,7 +164,7 @@ export const SuperadminSettingsView: React.FC = () => {
                 placeholder="#06201F"
                 data-testid="seo-input-theme-color"
               />
-              <div className="flex items-center gap-2 h-10">
+              <div className="flex items-center gap-2 h-10 md:h-9">
                 <span className="w-8 h-8 rounded-md border border-slate-200" style={{ backgroundColor: isThemeColorValid ? form.themeColor : '#ffffff' }} aria-hidden="true" />
                 <span className="text-xs text-slate-500">{isThemeColorValid ? 'Pratinjau warna' : 'Kode warna belum valid'}</span>
               </div>
@@ -186,7 +186,7 @@ export const SuperadminSettingsView: React.FC = () => {
               data-testid="seo-input-favicon"
             />
             <div className="p-3 rounded-md bg-slate-100/80 border border-slate-200">
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Pratinjau tab peramban</p>
+              <p className="text-[11px] font-bold text-slate-500 mb-2">Pratinjau tab peramban</p>
               <div className="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-t-md bg-white border border-slate-200 text-xs">
                 <img
                   src={isFaviconValid ? form.faviconUrl : '/favicon.svg'}
@@ -224,7 +224,7 @@ export const SuperadminSettingsView: React.FC = () => {
                 className="block w-full h-auto"
               />
               <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-0.5">
-                <p className="text-[11px] uppercase tracking-wider text-slate-500">{LANDING_SEO.domain}</p>
+                <p className="text-[11px] text-slate-500">{LANDING_SEO.domain}</p>
                 <p className="text-sm font-semibold text-slate-900">{LANDING_SEO.title}</p>
                 <p className="text-xs text-slate-600 leading-relaxed">{LANDING_SEO.description}</p>
               </div>

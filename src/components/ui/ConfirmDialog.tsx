@@ -1,5 +1,4 @@
 import React from 'react';
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
 
@@ -31,27 +30,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmDisabled = false,
   children
 }) => {
-  const icon =
-    variant === 'primary' ? (
-      <div className="w-10 h-10 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center">
-        <ShieldCheck className="w-5 h-5" />
-      </div>
-    ) : (
-      <div
-        className={`w-10 h-10 rounded-md flex items-center justify-center ${
-          variant === 'danger' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
-        }`}
-      >
-        <AlertTriangle className="w-5 h-5" />
-      </div>
-    );
-
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      icon={icon}
       size="sm"
       isBusy={isLoading}
       footer={

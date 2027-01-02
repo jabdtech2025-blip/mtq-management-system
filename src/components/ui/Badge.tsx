@@ -9,14 +9,14 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const badgeVariantClasses: Record<BadgeVariant, string> = {
-  success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200',
-  danger: 'bg-rose-50 text-rose-800 border-rose-200',
-  info: 'bg-sky-50 text-sky-800 border-sky-200',
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-  primary: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  success: 'bg-emerald-50 text-emerald-800 border-transparent',
+  warning: 'bg-amber-50 text-amber-800 border-transparent',
+  danger: 'bg-rose-50 text-rose-800 border-transparent',
+  info: 'bg-sky-50 text-sky-800 border-transparent',
+  neutral: 'bg-slate-100 text-slate-700 border-transparent',
+  primary: 'bg-emerald-50 text-emerald-800 border-transparent',
   /** @deprecated disamakan dengan hijau */
-  purple: 'bg-emerald-50 text-emerald-800 border-emerald-200'
+  purple: 'bg-emerald-50 text-emerald-800 border-transparent'
 };
 
 const dotVariantClasses: Record<BadgeVariant, string> = {
@@ -83,12 +83,12 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ${badgeVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 h-[22px] px-2 rounded-full border text-xs font-medium whitespace-nowrap shrink-0 ${badgeVariantClasses[variant]} ${className}`}
       {...rest}
     >
       {/* DESIGN.md §4.7: satu bentuk label status (titik warna, tanpa ikon) */}
       {void icon}
-      {(dot || variant !== 'neutral') && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotVariantClasses[variant]}`} />}
+      {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotVariantClasses[variant]}`} />}
       <span>{children}</span>
     </span>
   );

@@ -125,7 +125,7 @@ export const SuperadminAuditView: React.FC = () => {
               setSelectedOutcome('Semua Status');
               setSelectedTenantId('');
             }}
-            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 cursor-pointer transition-colors"
+            className="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -140,7 +140,7 @@ export const SuperadminAuditView: React.FC = () => {
       <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[820px] text-[13px]">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="text-slate-500 border-b border-slate-200 font-medium text-[13px] ">
               <tr>
                 <th className="px-5 py-2.5 w-40 whitespace-nowrap">Waktu</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Pengguna</th>

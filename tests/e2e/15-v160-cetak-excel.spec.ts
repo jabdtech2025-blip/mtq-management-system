@@ -46,12 +46,12 @@ test.describe('E2E v1.6.0: Unduh Excel, Cetak hasil, Pengumuman juara', () => {
     await page.getByTestId('print-place').fill('Purwokerto');
     await page.getByTestId('print-results-submit').click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __printedHtml?: string }).__printedHtml || '')).toContain(
-      'BERITA ACARA PENGESAHAN HASIL'
+      '<h1>Berita Acara Pengesahan Hasil</h1>'
     );
     const html = await page.evaluate(() => (window as unknown as { __printedHtml?: string }).__printedHtml || '');
     expect(html).toContain('KH. Ahmad Dahlan, M.Ag');
     expect(html).toContain('Purwokerto');
-    expect(html).toContain('DRAF');
+    expect(html).toContain('Draf.');
 
     // Dibuka lagi: penanda tangan dan tempat masih terisi
     await page.getByTestId('hasil-print').click();

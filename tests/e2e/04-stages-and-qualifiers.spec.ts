@@ -17,8 +17,8 @@ test.describe('E2E: Manajemen Babak, Kualifikasi Peserta & Pengumuman Kelulusan'
     await expect(page.getByText(/Final/i).first()).toBeVisible();
 
     // Verifikasi kolom kuota dan kelengkapan penilaian
-    await expect(page.getByText(/Kuota lolos/i).first()).toBeVisible();
-    await expect(page.getByText(/Penilaian lengkap/i).first()).toBeVisible();
+    await expect(page.getByText(/^Lolos$/).first()).toBeVisible();
+    await expect(page.getByText(/Sudah dinilai/i).first()).toBeVisible();
   });
 
   test('02. Memeriksa Modul Pengumuman Hasil Kelulusan & Penetapan Peringkat', async ({ page }) => {

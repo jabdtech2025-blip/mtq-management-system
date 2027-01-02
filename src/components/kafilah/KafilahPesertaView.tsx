@@ -21,7 +21,7 @@ import {
   UserCheck,
   ChevronDown,
   Info
-} from 'lucide-react';
+, UserX } from 'lucide-react';
 import { useMtq } from '../../context/MtqContext';
 import { Kafilah, Participant } from '../../types/mtq';
 import { ageFromBirthDate, formatBirthDate, validateBirthDate } from '../../utils/birthDate';
@@ -29,6 +29,10 @@ import { applyStageLotteryNumbers, stageLotteryHistory } from '../../utils/parti
 import { AppModal } from '../common/AppModal';
 import { ConfirmDialog, PageHeader, Tabs } from '../ui';
 import { ui } from '../ui/formStyles';
+import { DetailRows } from '../ui/DetailRows';
+import { RowActions } from '../ui/RowActions';
+import { SaringHp } from '../ui/SaringHp';
+import { RowMenu } from '../ui/RowMenu';
 import { StatusPill } from '../ui/StatusPill';
 import { stageNamesForBranch } from '../../utils/stageOptions';
 import { enrichMaqra, maqraFullLabel, maqraPageLabel } from '../../utils/maqraLabel';
@@ -637,7 +641,7 @@ export const KafilahPesertaView: React.FC = () => {
               className={ui.btnSecondary}
             >
               <Upload className="w-4 h-4" />
-              <span>Import</span>
+              <span>Impor</span>
               <ChevronDown className="w-4 h-4 text-slate-500" />
             </button>
 
@@ -655,7 +659,7 @@ export const KafilahPesertaView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Import Peserta (.xlsx)</span>
+                  <span>Impor Peserta (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -669,7 +673,7 @@ export const KafilahPesertaView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Import Kafilah (.xlsx)</span>
+                  <span>Impor Kafilah (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -681,7 +685,7 @@ export const KafilahPesertaView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Template Peserta</span>
+                  <span>Unduh Templat Peserta</span>
                 </button>
                 <button
                   type="button"
@@ -693,7 +697,7 @@ export const KafilahPesertaView: React.FC = () => {
                   className="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Download className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Template Kafilah</span>
+                  <span>Unduh Templat Kafilah</span>
                 </button>
               </div>
             )}
@@ -753,7 +757,7 @@ export const KafilahPesertaView: React.FC = () => {
       )}
 
       {/* 2. Switch Tab above Filter Bar: 1st = Tampilan Per Peserta, 2nd = Tampilan Kafilah */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           variant="underline"
           className="border-b-0"
@@ -792,7 +796,7 @@ export const KafilahPesertaView: React.FC = () => {
               <div className="space-y-3">
                 {/* Baris 1 (Utama): Pencarian, Cabang, Babak, dan Toggle Filter Lanjutan */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="relative flex-[2] min-w-[220px]">
+                  <div className="relative flex-[2] min-w-0 md:min-w-[220px]">
                     <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
@@ -807,6 +811,7 @@ export const KafilahPesertaView: React.FC = () => {
                     />
                   </div>
 
+                  <SaringHp aktif={(filterBranch !== 'ALL' ? 1 : 0) + (filterStage !== 'ALL' ? 1 : 0) + advancedFilterCount}>
                   <select
                     value={filterBranch}
                     onChange={(e) => {
@@ -845,7 +850,7 @@ export const KafilahPesertaView: React.FC = () => {
                     type="button"
                     onClick={() => setShowAdvancedFilters((prev) => !prev)}
                     aria-expanded={isAdvancedExpanded}
-                    className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-md border text-[13px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 h-10 md:h-9 px-3 rounded-md border text-[13px] font-semibold transition-colors cursor-pointer shrink-0 ${
                       isAdvancedExpanded || advancedFilterCount > 0
                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300'
@@ -864,6 +869,7 @@ export const KafilahPesertaView: React.FC = () => {
                       }`}
                     />
                   </button>
+                  </SaringHp>
 
                   {hasAnyFilter && (
                     <button
@@ -877,7 +883,7 @@ export const KafilahPesertaView: React.FC = () => {
                         setSortBy('adminSeq');
                         setCurrentPage(1);
                       }}
-                      className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 cursor-pointer transition-colors"
+                      className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
                     >
                       Reset
                     </button>
@@ -975,7 +981,7 @@ export const KafilahPesertaView: React.FC = () => {
                   setSearchQuery('');
                   setFilterGroupBranch('ALL');
                 }}
-                className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 cursor-pointer transition-colors"
+                className="text-[13px] font-semibold text-slate-500 hover:text-slate-800 px-2.5 h-10 md:h-9 cursor-pointer transition-colors"
               >
                 Reset
               </button>
@@ -997,54 +1003,40 @@ export const KafilahPesertaView: React.FC = () => {
               </p>
             )}
             {filteredKafilahs.map((k, idx) => (
-              <div key={`m-${k.id}-${idx}`} className="p-4 space-y-2.5 text-[13px]">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className={ui.codeChip}>{k.code}</span>
-                    <p className="font-semibold text-sm text-slate-900 mt-1.5">{k.name}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {[k.region, k.contactPerson, k.contactPhone].filter(Boolean).join(' · ') || '—'}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <StatusPill tone={k.status === 'Aktif' ? 'green' : 'gray'}>{k.status}</StatusPill>
-                    <p className="text-xs text-slate-500 mt-1 tabular-nums">
-                      {filterGroupBranch === 'ALL' ? k.participantCount : groupBranchCounts.get(k.id) || 0} peserta
-                    </p>
-                  </div>
+              <div key={`m-${k.id}-${idx}`} className="flex items-start justify-between gap-3 px-4 py-3 text-[13px]">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium text-slate-900">
+                    {k.name}
+                    {k.status !== 'Aktif' && <StatusPill tone="gray" className="ml-2">{k.status}</StatusPill>}
+                  </p>
+                  <p className="text-slate-500 tabular-nums">
+                    {filterGroupBranch === 'ALL' ? k.participantCount : groupBranchCounts.get(k.id) || 0} peserta
+                    {k.region ? ` · ${k.region}` : ''}
+                  </p>
+                  {(k.contactPerson || k.contactPhone) && <p className="text-slate-500">{[k.contactPerson, k.contactPhone].filter(Boolean).join(' · ')}</p>}
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <button type="button" onClick={() => setSelectedKafilah(k)} className={`${ui.btnSmall} !h-10`}>
-                    Detail
-                  </button>
-                  <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => handleOpenEditKafilah(k)} className={`${ui.iconBtn} !w-10 !h-10`} title={`Edit data ${groupLabel.toLowerCase()}`} aria-label={`Edit data ${groupLabel.toLowerCase()}`}>
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button type="button" onClick={() => setDeletingKafilah(k)} className={`${ui.iconBtnDanger} !w-10 !h-10`} title={`Hapus ${groupLabel.toLowerCase()} ini`} aria-label={`Hapus ${groupLabel.toLowerCase()} ini`}>
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                <RowActions label={`Tindakan kafilah ${k.name}`}>
+                  <button type="button" onClick={() => setSelectedKafilah(k)} title="Lihat peserta"><Eye className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => handleOpenEditKafilah(k)} title={`Ubah ${groupLabel.toLowerCase()}`}><Edit3 className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setDeletingKafilah(k)} title={`Hapus ${groupLabel.toLowerCase()}`}><Trash2 className="w-4 h-4" /></button>
+                </RowActions>
               </div>
             ))}
           </div>
           <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[760px] text-[13px]">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-[0.05em]">
+            <thead className="border-b border-slate-200 text-slate-500 font-medium text-[13px] ">
                 <tr>
-                  <th className="py-2.5 px-5 whitespace-nowrap">Kode</th>
-                  <th className="py-2.5 px-4">Kafilah</th>
+                  <th className="py-2.5 px-5">Kafilah</th>
                   <th className="py-2.5 px-4 text-right whitespace-nowrap">Peserta</th>
                   <th className="py-2.5 px-4">Penanggung jawab</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
-                  <th className="relative py-2.5 px-5"><span className="sr-only">Aksi</span></th>
+                  <th className="relative py-2.5 px-5 w-16"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredKafilahs.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-10 px-5 text-center text-slate-500">
+                    <td colSpan={4} className="py-10 px-5 text-center text-slate-500">
                       {filterGroupBranch === 'ALL'
                         ? 'Tidak ada kafilah yang sesuai pencarian.'
                         : `Belum ada kafilah dengan peserta di cabang ${filterGroupBranch}.`}
@@ -1054,31 +1046,25 @@ export const KafilahPesertaView: React.FC = () => {
                 {filteredKafilahs.map((k, idx) => (
                   <tr key={`${k.id}-${idx}`} className="hover:bg-slate-50/50 transition-colors">
                     <td className="py-3 px-5">
-                      <span className={ui.codeChip}>{k.code}</span>
+                      <span className="font-medium text-slate-900">{k.name}</span>
+                      <span className="ml-2 text-xs text-slate-400">{k.code}</span>
+                      {k.status !== 'Aktif' && <StatusPill tone="gray" className="ml-2">{k.status}</StatusPill>}
+                      {k.region && <p className="text-slate-500 mt-0.5">{k.region}</p>}
                     </td>
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-slate-900">{k.name}</p>
-                      {k.region && <p className="text-xs text-slate-500 mt-0.5">{k.region}</p>}
-                    </td>
-                    <td className="py-3 px-4 text-right font-semibold text-slate-800 tabular-nums">
+                    <td className="py-3 px-4 text-right text-slate-900 tabular-nums">
                       {filterGroupBranch === 'ALL' ? k.participantCount : groupBranchCounts.get(k.id) || 0}
                     </td>
                     <td className="py-3 px-4">
                       <p className="text-slate-800">{k.contactPerson || '—'}</p>
                       {k.contactPhone && <p className="text-xs text-slate-500">{k.contactPhone}</p>}
                     </td>
-                    <td className="py-3 px-4">
-                      <StatusPill tone={k.status === 'Aktif' ? 'green' : 'gray'}>
-                        {k.status}
-                      </StatusPill>
-                    </td>
                     <td className="py-3 px-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
+                      <RowActions label={`Tindakan kafilah ${k.name}`}>
                         <button
                           type="button"
                           onClick={() => setSelectedKafilah(k)}
                           className={ui.btnSmall}
-                          title="Lihat daftar peserta kafilah ini"
+                          title="Lihat peserta"
                         >
                           <span>Detail</span>
                         </button>
@@ -1086,17 +1072,17 @@ export const KafilahPesertaView: React.FC = () => {
                           type="button"
                           onClick={() => handleOpenEditKafilah(k)}
                           className={ui.iconBtn}
-                          title="Edit data kafilah" aria-label="Edit data kafilah">
+                          title="Ubah kafilah" aria-label="Edit data kafilah">
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeletingKafilah(k)}
                           className={ui.iconBtnDanger}
-                          title="Hapus kafilah ini" aria-label="Hapus kafilah ini">
+                          title="Hapus kafilah" aria-label="Hapus kafilah ini">
                           <Trash2 className="w-4 h-4" />
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -1153,7 +1139,7 @@ export const KafilahPesertaView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDetailParticipant(p)}
-                        className={`${ui.btnSmall} !h-10`}
+                        className={`${ui.btnSmall} !h-10 md:h-9`}
                       >
                         <span>Detail</span>
                       </button>
@@ -1170,24 +1156,28 @@ export const KafilahPesertaView: React.FC = () => {
                                   text: res.message
                                 });
                               }}
-                              className={`${ui.btnSmallPrimary} !h-10`}
+                              className={`${ui.btnSmallPrimary} !h-10 md:h-9`}
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                               <span>Verifikasi</span>
                             </button>
                           )}
                           {verStatus !== 'Ditolak' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRejectModalPart(p);
-                                setRejectNote(p.verificationNote || '');
-                                setRejectError('');
-                              }}
-                              className={`${ui.btnSmallDanger} !h-10`}
-                            >
-                              <span>Tolak</span>
-                            </button>
+                            <RowMenu
+                              label={`Tindakan lain untuk ${p.name}`}
+                              items={[
+                                {
+                                  label: 'Tolak berkas',
+                                  danger: true,
+                                  icon: <UserX />,
+                                  onClick: () => {
+                                    setRejectModalPart(p);
+                                    setRejectNote(p.verificationNote || '');
+                                    setRejectError('');
+                                  }
+                                }
+                              ]}
+                            />
                           )}
                         </div>
                       )}
@@ -1201,7 +1191,7 @@ export const KafilahPesertaView: React.FC = () => {
           {/* Desktop Table (hidden md:block) */}
           <TableScroll className="hidden md:block">
             <table className="w-full text-left border-collapse min-w-[680px] text-[13px]">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-[0.05em]">
+              <thead className="border-b border-slate-200 text-slate-500 font-medium text-[13px] ">
                 <tr>
                   <th className="py-2.5 px-4 w-20 whitespace-nowrap">No.</th>
                   <th className="py-2.5 px-4">
@@ -1247,18 +1237,17 @@ export const KafilahPesertaView: React.FC = () => {
                           <p className="text-xs text-slate-500 mt-0.5">{p.stageName}</p>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <StatusPill
+                          {verStatus === 'Diverifikasi' ? <span className="text-slate-500">Diverifikasi</span> : (
+<StatusPill
                             tone={
-                              verStatus === 'Diverifikasi'
-                                ? 'green'
-                                : verStatus === 'Ditolak'
+                              verStatus === 'Ditolak'
                                 ? 'red'
                                 : 'amber'
                             }
                             title={p.verificationNote || undefined}
                           >
                             {verStatus}
-                          </StatusPill>
+                          </StatusPill>)}
                           {p.verificationNote && (
                             <div className="text-xs text-slate-500 max-w-[160px] truncate mt-1">
                               {p.verificationNote}
@@ -1294,18 +1283,22 @@ export const KafilahPesertaView: React.FC = () => {
                               </button>
                             )}
                             {canVerifyParticipants && verStatus !== 'Ditolak' && (
-                              <button
-                                type="button"
-                                data-testid={`verify-reject-${p.id}`}
-                                onClick={() => {
-                                  setRejectModalPart(p);
-                                  setRejectNote(p.verificationNote || '');
-                                  setRejectError('');
-                                }}
-                                className={ui.btnSmallDanger}
-                                title="Tolak berkas peserta dengan catatan" aria-label="Tolak berkas peserta dengan catatan">
-                                Tolak
-                              </button>
+                              <RowMenu
+                                label={`Tindakan lain untuk ${p.name}`}
+                                items={[
+                                  {
+                                    label: 'Tolak berkas',
+                                    danger: true,
+                                    icon: <UserX />,
+                                    testId: `verify-reject-${p.id}`,
+                                    onClick: () => {
+                                      setRejectModalPart(p);
+                                      setRejectNote(p.verificationNote || '');
+                                      setRejectError('');
+                                    }
+                                  }
+                                ]}
+                              />
                             )}
                           </div>
                         </td>
@@ -1362,7 +1355,7 @@ export const KafilahPesertaView: React.FC = () => {
             <>
               <button type="button" onClick={() => handleOpenEditKafilah(selectedKafilah)} className={ui.btnSecondary}>
                 <Edit3 className="w-4 h-4" />
-                <span>Edit Kafilah</span>
+                <span>Ubah Kafilah</span>
               </button>
               <button type="button" onClick={() => openAddParticipantModal(selectedKafilah)} className={ui.btnPrimary}>
                 <UserPlus className="w-4 h-4" />
@@ -1371,9 +1364,7 @@ export const KafilahPesertaView: React.FC = () => {
             </>
           }
         >
-          <div className="space-y-3">
-            <div className={ui.sectionLabel}>Peserta terdaftar · {kafilahParticipants.length}</div>
-
+          <div>
             {kafilahParticipants.length > 0 ? (
               <>
                 {/* Desktop: tabel */}
@@ -1385,7 +1376,7 @@ export const KafilahPesertaView: React.FC = () => {
                         <th className="py-2.5 px-4">Peserta</th>
                         <th className="py-2.5 px-4">Cabang · Babak</th>
                         <th className="py-2.5 px-4">Status</th>
-                        <th className="py-2.5 px-4 text-right">Aksi</th>
+                        <th className="relative py-2.5 px-4 w-16"><span className="sr-only">Aksi</span></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1415,11 +1406,12 @@ export const KafilahPesertaView: React.FC = () => {
                               <StatusPill tone={participantStatusTone(p.status)}>{p.status}</StatusPill>
                             </td>
                             <td className="py-3 px-4 text-right whitespace-nowrap">
+<RowActions label={`Tindakan ${p.name}`}>
                               <button
                                 type="button"
                                 onClick={() => setDetailParticipant(p)}
                                 className={ui.iconBtn}
-                                title="Lihat detail peserta"
+                                title="Lihat rincian"
                                 aria-label={`Lihat detail ${p.name}`}
                               >
                                 <Eye className="w-4 h-4" />
@@ -1428,7 +1420,7 @@ export const KafilahPesertaView: React.FC = () => {
                                 type="button"
                                 onClick={() => handleOpenEditParticipant(p)}
                                 className={ui.iconBtn}
-                                title="Edit peserta"
+                                title="Ubah peserta"
                                 aria-label={`Edit ${p.name}`}
                               >
                                 <Edit3 className="w-4 h-4" />
@@ -1442,7 +1434,7 @@ export const KafilahPesertaView: React.FC = () => {
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
-                            </td>
+</RowActions></td>
                           </tr>
                         );
                       })}
@@ -1505,39 +1497,12 @@ export const KafilahPesertaView: React.FC = () => {
         const verifTone = dp.verificationStatus === 'Diverifikasi' ? 'green' : dp.verificationStatus === 'Ditolak' ? 'red' : 'amber';
         const statusTone =
           dp.status === 'Lolos' || dp.status === 'Final' ? 'green' : dp.status === 'Gugur' ? 'red' : dp.status === 'Berlangsung' ? 'amber' : 'gray';
-        const rows = (items: [string, React.ReactNode, string?][]) => (
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
-            {items.map(([k, v, testId]) => (
-              <div key={k} className="flex items-baseline justify-between gap-3 py-2.5 border-b border-slate-100 text-[13px]">
-                <dt className="text-slate-500 shrink-0">{k}</dt>
-                <dd className="font-semibold text-slate-900 text-right min-w-0 break-words" data-testid={testId}>
-                  {v || <span className="text-slate-300 font-normal">—</span>}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        );
         return (
           <AppModal
             isOpen
             onClose={() => setDetailParticipant(null)}
-            icon={
-              <div className="w-[52px] h-[52px] rounded-md bg-emerald-800 text-white flex flex-col items-center justify-center leading-none">
-                <span className="text-[8.5px] font-semibold tracking-[0.06em] opacity-75 mb-1">UNDIAN</span>
-                <span className="font-bold text-[17px]">{lottery || '–'}</span>
-              </div>
-            }
             title={dp.name}
-            subtitle={
-              <div>
-                <div className="truncate">{[dp.participantId, dp.kafilahName, dp.branchName].filter(Boolean).join(' · ')}</div>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {dp.verificationStatus && <StatusPill tone={verifTone}>{dp.verificationStatus}</StatusPill>}
-                  <StatusPill tone="blue">{dp.stageName}</StatusPill>
-                  <StatusPill tone={statusTone}>{dp.status}</StatusPill>
-                </div>
-              </div>
-            }
+            subtitle={[dp.participantId, dp.branchName, dp.stageName].filter(Boolean).join(' · ')}
             size="md"
             footer={
               <>
@@ -1552,68 +1517,58 @@ export const KafilahPesertaView: React.FC = () => {
                   }}
                   className={ui.btnPrimary}
                 >
-                  <Edit3 className="w-4 h-4" />
-                  Edit data
+                  Ubah data
                 </button>
               </>
             }
           >
-            <div className="space-y-5">
-              <section>
-                <h4 className={`${ui.sectionLabel} mb-1`}>Identitas</h4>
-                {rows([
-                  ['Nama ayah', dp.fatherName],
+            <div className="space-y-6">
+              <DetailRows
+                title="Lomba"
+                missing={false}
+                rows={[
+                  [
+                    'Nomor undian',
+                    <span data-testid="detail-lottery-history" className="tabular-nums">
+                      {(history.length > 0 ? history : [{ stageName: dp.stageName, number: lottery }])
+                        .map((h) => (history.length > 1 ? `${h.number || 'belum'} (${h.stageName})` : h.number || 'Belum diundi'))
+                        .join(', ')}
+                    </span>
+                  ],
+                  [
+                    'Maqra',
+                    maqras.length === 0 ? (
+                      dp.assignedMaqra || 'Belum ditetapkan'
+                    ) : (
+                      <span className="block space-y-1.5">
+                        {maqras.map((raw, i) => {
+                          const q = enrichMaqra(raw, bankQuestions);
+                          return (
+                            <span key={`${q.questionId}-${i}`} className="block">
+                              {maqraFullLabel(q)}
+                              <span className="block text-[13px] text-slate-500">{[maqraPageLabel(q), q.code].filter(Boolean).join(' · ')}</span>
+                            </span>
+                          );
+                        })}
+                      </span>
+                    )
+                  ],
+                  ['Penilaian', <StatusPill tone={statusTone}>{dp.status}</StatusPill>],
+                  ['Berkas', dp.verificationStatus && <StatusPill tone={verifTone}>{dp.verificationStatus}</StatusPill>]
+                ]}
+              />
+              <DetailRows
+                title="Identitas"
+                rows={[
                   ['Jenis kelamin', dp.gender],
-                  ['Tanggal lahir', dp.birthDate ? `${formatBirthDate(dp.birthDate)}${age !== undefined ? ` · ${age} tahun` : ''}` : '', 'detail-birth-date'],
-                  ['No. urut administrasi', dp.adminSequenceNumber],
-                  ['ID peserta', <span className="font-mono">{dp.participantId}</span>]
-                ])}
-              </section>
-              <section>
-                <h4 className={`${ui.sectionLabel} mb-1`}>Asal</h4>
-                {rows([
+                  ['Nama ayah', dp.fatherName],
+                  ['Tanggal lahir', dp.birthDate ? `${formatBirthDate(dp.birthDate)}${age !== undefined ? ` (${age} tahun)` : ''}` : '', 'detail-birth-date'],
+                  [groupLabel, dp.kafilahName],
                   ['Lembaga', dp.originInstitution],
-                  ['Kota / kabupaten', dp.originCity],
-                  ['Provinsi / daerah', dp.originRegion],
-                  [groupLabel, dp.kafilahName]
-                ])}
-              </section>
-              <section>
-                <h4 className={`${ui.sectionLabel} mb-2`}>Nomor undian per babak</h4>
-                <div className="flex flex-wrap gap-2" data-testid="detail-lottery-history">
-                  {(history.length > 0 ? history : [{ stageName: dp.stageName, number: lottery }]).map((h, i) => (
-                    <div key={`${h.stageName}-${i}`} className="rounded-md border border-slate-200 px-3 py-2 min-w-[96px]">
-                      <div className="text-xs text-slate-500">{h.stageName}</div>
-                      {h.number ? (
-                        <div className="font-bold text-base text-emerald-800 mt-0.5">#{h.number}</div>
-                      ) : (
-                        <div className="text-[13px] font-semibold text-slate-500 mt-0.5">Belum diundi</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <section>
-                <h4 className={`${ui.sectionLabel} mb-2`}>Maqra babak {dp.stageName}</h4>
-                {maqras.length === 0 ? (
-                  <p className="text-[13px] text-slate-500 rounded-lg border border-dashed border-slate-200 px-4 py-3">
-                    {dp.assignedMaqra || 'Belum ditetapkan.'}
-                  </p>
-                ) : (
-                  <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
-                    {maqras.map((raw, i) => {
-                      const q = enrichMaqra(raw, bankQuestions);
-                      return (
-                        <div key={`${q.questionId}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 text-[13px]">
-                          {q.code && <span className={ui.codeChip}>{q.code}</span>}
-                          <b className="font-semibold text-slate-900">{maqraFullLabel(q)}</b>
-                          {maqraPageLabel(q) && <span className="ml-auto text-slate-500 whitespace-nowrap">{maqraPageLabel(q)}</span>}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
+                  ['Kota asal', [dp.originCity, dp.originRegion].filter(Boolean).join(', ')],
+                  ['No. administrasi', dp.adminSequenceNumber]
+                ]}
+              />
             </div>
           </AppModal>
         );
@@ -1627,7 +1582,7 @@ export const KafilahPesertaView: React.FC = () => {
             setIsAddParticipantOpen(false);
             setEditingParticipant(null);
           }}
-          title={editingParticipant ? 'Edit Data Peserta' : 'Daftarkan Peserta Baru'}
+          title={editingParticipant ? 'Ubah Data Peserta' : 'Daftarkan Peserta'}
           subtitle={
             editingParticipant
               ? `${editingParticipant.name} · ${editingParticipant.participantId}`
@@ -1701,7 +1656,7 @@ export const KafilahPesertaView: React.FC = () => {
                   <span className={ui.label}>
                     Jenis kelamin <span className={ui.required}>*</span>
                   </span>
-                  <div className="flex h-10 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Jenis kelamin">
+                  <div className="flex h-10 md:h-9 rounded-md bg-slate-100 p-1" role="radiogroup" aria-label="Jenis kelamin">
                     {(['Putra', 'Putri'] as const).map((g) => (
                       <button
                         key={g}
@@ -1890,7 +1845,7 @@ export const KafilahPesertaView: React.FC = () => {
           isOpen={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
           isBusy={isImporting}
-          title="Import Peserta dari Excel"
+          title="Impor Peserta dari Excel"
           subtitle="Kafilah, cabang, dan babak diperiksa sebelum disimpan."
           size="md"
           footerStart={
@@ -1934,12 +1889,9 @@ export const KafilahPesertaView: React.FC = () => {
         >
           <div className="space-y-4">
             <div className="px-5 py-5 border-2 border-dashed border-slate-200 rounded-lg flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <div className="w-12 h-12 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-6 h-6" />
-              </div>
               <div className="flex-1 min-w-0 text-[13px] text-slate-600">
                 <p className="text-sm font-semibold text-slate-900 break-words">{importFileName || 'Pilih file .xlsx atau .csv'}</p>
-                <p>Gunakan Template Peserta. Nama kafilah, cabang, dan babak harus sama dengan Master Data. Golongan dan jenis kelamin ikut nama cabang (mis. Tilawah Anak Putra).</p>
+                <p>Gunakan Templat Peserta. Nama kafilah, cabang, dan babak harus sama dengan Master Data. Golongan dan jenis kelamin ikut nama cabang (mis. Tilawah Anak Putra).</p>
               </div>
               <label className={`${ui.btnSecondary} shrink-0`}>
                 <Upload className="w-4 h-4" />
@@ -2072,7 +2024,7 @@ export const KafilahPesertaView: React.FC = () => {
           isOpen={isKafilahImportOpen}
           onClose={() => setIsKafilahImportOpen(false)}
           isBusy={isImportingKafilah}
-          title="Import Kafilah dari Excel"
+          title="Impor Kafilah dari Excel"
           subtitle="Impor kafilah lebih dulu, lalu impor peserta. Kode kafilah yang sudah ada diperbarui, bukan digandakan."
           size="md"
           footerStart={
@@ -2114,12 +2066,9 @@ export const KafilahPesertaView: React.FC = () => {
         >
           <div className="space-y-4">
             <div className="px-5 py-5 border-2 border-dashed border-slate-200 rounded-lg flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <div className="w-12 h-12 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-6 h-6" />
-              </div>
               <div className="flex-1 min-w-0 text-[13px] text-slate-600">
                 <p className="text-sm font-semibold text-slate-900 break-words">{kafilahImportFileName || 'Pilih file .xlsx atau .csv'}</p>
-                <p>Gunakan Template Kafilah. Kolom wajib: Kode_Grup dan Nama_Grup. Kolom lain boleh kosong.</p>
+                <p>Gunakan Templat Kafilah. Kolom wajib: Kode_Grup dan Nama_Grup. Kolom lain boleh kosong.</p>
               </div>
               <label className={`${ui.btnSecondary} shrink-0`}>
                 <Upload className="w-4 h-4" />
@@ -2385,7 +2334,7 @@ export const KafilahPesertaView: React.FC = () => {
           }
           title={`Tolak berkas ${rejectModalPart.name}?`}
           subtitle={`${rejectModalPart.participantId} · ${rejectModalPart.branchName}`}
-          size="sm"
+          size="md"
           footer={
             <>
               <button

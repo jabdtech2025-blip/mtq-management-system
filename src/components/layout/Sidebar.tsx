@@ -276,14 +276,14 @@ export const Sidebar: React.FC = () => {
     <aside
       className={`${
         collapsed ? 'w-16' : 'w-64'
-      } bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 select-none h-full max-h-screen z-50 overflow-hidden transition-all duration-200 ease-out`}
+      } bg-slate-50 border-r border-slate-200 flex flex-col justify-between shrink-0 select-none h-full max-h-screen z-50 overflow-hidden transition-all duration-200 ease-out`}
     >
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         {/* Brand Lockup & Collapse Toggle */}
         <div
           className={`${
             collapsed ? 'p-2.5 flex-col gap-2' : 'p-4 flex-row'
-          } flex items-center justify-between border-b border-slate-100`}
+          } flex items-center justify-between`}
         >
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
             <div
@@ -336,14 +336,14 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Navigation Groups by Stage */}
-        <nav className={collapsed ? 'p-2 space-y-2' : 'p-3 space-y-4'} aria-label="Menu Utama">
+        <nav className={collapsed ? 'p-2 space-y-2' : 'px-3 pb-3 pt-1 space-y-3'} aria-label="Menu Utama">
           {navGroups.map((group, groupIdx) => (
-            <div key={group.groupLabel} className="space-y-1">
+            <div key={group.groupLabel} className="space-y-0.5">
               {collapsed ? (
                 groupIdx > 0 && <div className="h-px bg-slate-100 my-1.5 mx-1" />
               ) : (
-                <div className="px-3 py-1">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <div className="px-2.5 py-1">
+                  <span className="text-xs font-medium text-slate-500">
                     {group.groupLabel}
                   </span>
                 </div>
@@ -351,9 +351,9 @@ export const Sidebar: React.FC = () => {
               {group.items.map((item, idx) => {
                 const isActive = currentView === item.id;
                 const activeClasses = isSuperadmin
-                  ? 'bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/80'
-                  : 'bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/70';
-                const activeIconClass = isSuperadmin ? 'text-emerald-700' : 'text-emerald-700';
+                  ? 'bg-slate-200/60 text-slate-900 font-medium border border-transparent'
+                  : 'bg-slate-200/60 text-slate-900 font-medium border border-transparent';
+                const activeIconClass = 'text-slate-900';
 
                 return (
                   <button
@@ -363,12 +363,12 @@ export const Sidebar: React.FC = () => {
                     data-nav-id={item.id}
                     aria-label={item.label}
                     title={item.label}
-                    className={`w-full min-h-10 flex items-center ${
-                      collapsed ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-2 text-left'
-                    } rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                    className={`w-full min-h-10 md:min-h-9 flex items-center ${
+                      collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5 text-left'
+                    } rounded-sm text-sm transition-colors duration-150 cursor-pointer ${
                       isActive
                         ? activeClasses
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/40 border border-transparent'
                     }`}
                   >
                     <span className={`${isActive ? activeIconClass : 'text-slate-500'} ${item.id === 'log_aktivitas' ? 'relative' : ''}`}>
@@ -386,38 +386,38 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Discrete Locked Bottom Persona Footer (without visible "Ganti" badge) */}
-      <div className={`${collapsed ? 'p-2' : 'p-3'} border-t border-slate-200 bg-white shrink-0 z-20 mt-auto`}>
+      <div className={`${collapsed ? 'p-2' : 'p-3'} border-t border-slate-200 bg-slate-50 shrink-0 z-20 mt-auto`}>
         <button
           type="button"
           onClick={() => setIsDemoAccountModalOpen(true)}
           aria-label={`Profil ${currentUser.name} - Ganti Akun`}
           title={`${currentUser.name} (${roleLabel})`}
-          className={`w-full rounded-md bg-white border border-slate-200 transition-all duration-150 flex items-center cursor-pointer ${
-            collapsed ? 'justify-center p-1.5' : 'text-left p-2.5 justify-between'
+          className={`w-full rounded-md border border-transparent transition-all duration-150 flex items-center cursor-pointer ${
+            collapsed ? 'justify-center p-1.5' : 'text-left p-1.5 justify-between'
           } ${
             isSuperadmin
-              ? 'hover:border-emerald-500 hover:bg-emerald-50/40'
-              : 'hover:border-emerald-500 hover:bg-emerald-50/40'
+              ? 'hover:bg-slate-200/50'
+              : 'hover:bg-slate-200/50'
           }`}
         >
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5 min-w-0'}`}>
             <div
               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 border ${
                 isSuperadmin
-                  ? 'bg-emerald-100 text-emerald-900 border-emerald-200'
-                  : 'bg-emerald-100 text-emerald-900 border-emerald-200'
+                  ? 'bg-slate-200 text-slate-700 border-transparent'
+                  : 'bg-slate-200 text-slate-700 border-transparent'
               }`}
             >
               {getInitials(currentUser.name)}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">
+                <p className="text-sm font-medium text-slate-900 truncate">
                   {currentUser.name.split(',')[0]}
                 </p>
                 <p
-                  className={`text-xs font-semibold truncate capitalize ${
-                    isSuperadmin ? 'text-emerald-800' : 'text-emerald-800'
+                  className={`text-xs truncate capitalize ${
+                    isSuperadmin ? 'text-slate-500' : 'text-slate-500'
                   }`}
                 >
                   {roleLabel}

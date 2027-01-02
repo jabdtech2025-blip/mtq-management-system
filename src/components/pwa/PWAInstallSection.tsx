@@ -37,28 +37,25 @@ export const PWAInstallSection: React.FC = () => {
   return (
     <div
       data-testid="pwa-install-section"
-      className="p-3.5 bg-slate-50 border border-slate-200 rounded-md space-y-2.5"
+      className="pb-4 border-b border-slate-200 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-            <Smartphone className="w-4 h-4" />
-          </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold text-slate-900">
-              Instal Aplikasi Manajemen MTQ
+            <p className="text-sm font-medium text-slate-900">
+              Pasang aplikasi
             </p>
             <p className="text-xs text-slate-500">
               {isIOS
                 ? 'Pasang di Layar Utama iPad / iPhone untuk akses cepat di mimbar'
-                : 'Akses layar penuh di tablet dewan hakim & tetap terbuka saat jaringan putus sesaat'}
+                : 'Layar penuh di tablet, tetap terbuka saat jaringan terputus'}
             </p>
           </div>
         </div>
 
         <Button
           size="sm"
-          variant="primary"
+          variant="secondary"
           onClick={handleInstallClick}
           data-testid="pwa-install-btn"
           leftIcon={<Download className="w-3.5 h-3.5" />}
